@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0036 · Kysely dasar: query builder yang type-safe</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0036 · Node.js · Modul Data lanjutan · ±20 menit</div>
+  <h1>Kysely dasar: SQL yang ditulis dengan TypeScript, dicek oleh compiler</h1>
+  <p class="subtitle">Query builder vs ORM vs raw SQL, interface <code>Database</code>, <code>Kysely&lt;DB&gt;</code> + <code>PostgresDialect</code>, dan empat operasi CRUD</p>
+</header>
+
+<p>
+  Modul Data &amp; auth memakai Prisma, sebuah ORM. Modul ini memperkenalkan pendekatan kedua yang makin sering ditemui di codebase TypeScript: <strong>Kysely</strong>, sebuah <em>type-safe SQL query builder</em>.
+  Kysely tidak menggantikan Prisma di track ini. Tujuannya supaya Anda bisa membaca dan menulis kode Kysely, dan bisa menjawab "kenapa query builder, bukan ORM?".
+</p>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa <em>menulis di kertas</em> interface tabel, instance <code>Kysely&lt;Database&gt;</code> untuk PostgreSQL, dan query select/insert/update/delete,
+  lalu menjelaskan dalam 60 detik beda <code>execute</code>, <code>executeTakeFirst</code>, dan <code>executeTakeFirstOrThrow</code>.
+</div>
+
+<p class="note">
+  <strong>Versi.</strong> Lesson ini memakai <strong>Kysely 0.29</strong>. Kysely masih 0.x, dan rilis minor bisa membawa perubahan yang tidak kompatibel: 0.29.0 misalnya memindahkan ekspor migrasi ke <code>'kysely/migration'</code> dan berhenti mengirim file CommonJS. <sup class="cite"><a href="https://github.com/kysely-org/kysely/releases/tag/v0.29.0">[1]</a></sup>
+  Cek catatan rilis sebelum menaikkan versi. Kysely juga mensyaratkan TypeScript ≥ 5.4 dengan <code>"strict": true</code>. <sup class="cite"><a href="https://kysely.dev/docs/getting-started">[2]</a></sup>
+</p>
+
+<!-- ============ 1 ============ -->
+<h2>1. Tiga cara bicara dengan database</h2>
+<table>
+  <tr><th>Pendekatan</th><th>Contoh</th><th>Kelebihan</th><th>Harga yang dibayar</th></tr>
+  <tr><td>Raw SQL</td><td><code>pool.query('select …', [id])</code></td><td>Kontrol penuh atas SQL</td><td>Hasil bertipe <code>any</code>; salah ketik kolom baru ketahuan saat runtime</td></tr>
+  <tr><td>ORM</td><td>Prisma</td><td>Relasi, schema, dan migrasi diurus tool</td><td>SQL tersembunyi di balik abstraksi; query rumit sering kembali ke raw SQL</td></tr>
+  <tr><td>Query builder</td><td>Kysely</td><td>API berbentuk SQL dan dicek compiler</td><td>Tidak ada konsep relasi; Anda menulis join sendiri</td></tr>
+</table>
+<p>
+  Dokumentasi Kysely menegaskan: <em>"Kysely IS NOT an ORM. Kysely DOES NOT have the concept of relations."</em> <sup class="cite"><a href="https://kysely.dev/docs/recipes/relations">[3]</a></sup>
+  Yang ia tawarkan adalah SQL apa adanya (<code>selectFrom</code>, <code>where</code>, <code>innerJoin</code>), tetapi nama tabel, nama kolom, dan tipe hasilnya diperiksa TypeScript berdasarkan satu interface.
+</p>
+
+<!-- ============ 2 ============ -->
+<h2>2. Interface <code>Database</code>: sumber semua tipe</h2>
+<p>
+  Kysely tidak membaca database saat compile. Anda (atau generator seperti <code>kysely-codegen</code>, lesson 0037) menulis interface: satu properti per tabel, satu properti per kolom.
+  <code>Generated&lt;T&gt;</code> menandai kolom yang diisi database (mis. <code>serial</code>), sehingga kolom itu opsional saat insert dan update. <code>ColumnType&lt;Select, Insert, Update&gt;</code> memberi tipe berbeda per operasi. <sup class="cite"><a href="https://kysely.dev/docs/getting-started">[2]</a></sup>
+</p>
+<pre><code>import { ColumnType, Generated, Insertable, Selectable, Updateable } from 'kysely';
+
+interface UsersTable {
+  id: Generated&lt;number&gt;;
+  email: string;
+  name: string | null;                                   // nullable: T | null, bukan name?
+  created_at: ColumnType&lt;Date, string | undefined, never&gt;; // tidak bisa di-update
+}
+
+export interface Database {
+  users: UsersTable;
+}
+
+export type User = Selectable&lt;UsersTable&gt;;       // bentuk saat dibaca
+export type NewUser = Insertable&lt;UsersTable&gt;;    // id dan created_at opsional
+export type UserUpdate = Updateable&lt;UsersTable&gt;; // semua opsional, created_at tidak ada</code></pre>
+<p>
+  Dokumentasi meminta kolom nullable ditulis <code>T | null</code>, bukan properti opsional (<code>name?</code>). Properti opsional di interface tabel membuat tipe insert dan select tidak akurat. <sup class="cite"><a href="https://kysely.dev/docs/getting-started">[2]</a></sup>
+</p>
+
+<!-- ============ 3 ============ -->
+<h2>3. Instance <code>Kysely&lt;Database&gt;</code> untuk PostgreSQL</h2>
+<p>
+  Instance dibuat sekali per aplikasi. <strong>Dialect</strong> adalah adapter ke satu jenis database: ia tahu cara menulis SQL untuk database itu dan cara mengirimnya lewat driver.
+  Untuk PostgreSQL, <code>PostgresDialect</code> menerima <code>Pool</code> dari paket <code>pg</code> (node-postgres). <sup class="cite"><a href="https://kysely.dev/docs/getting-started">[2]</a></sup> <sup class="cite"><a href="https://node-postgres.com/apis/pool">[4]</a></sup>
+</p>
+<pre><code>import { Pool } from 'pg';
+import { Kysely, PostgresDialect } from 'kysely';
+import { Database } from './database';
+
+export const db = new Kysely&lt;Database&gt;({
+  dialect: new PostgresDialect({
+    pool: new Pool({ connectionString: process.env.DATABASE_URL, max: 10 }),
+  }),
+});
+
+// saat aplikasi berhenti:
+await db.destroy();</code></pre>
+<div class="flow">
+  <span class="box">interface Database</span><span class="arrow">→</span>
+  <span class="box">Kysely&lt;Database&gt;</span><span class="arrow">→</span>
+  <span class="box">PostgresDialect</span><span class="arrow">→</span>
+  <span class="box">pg Pool</span><span class="arrow">→</span>
+  <span class="box">PostgreSQL</span>
+</div>
+<p>
+  <code>destroy()</code> melepas semua resource dan memutus koneksi. Jangan panggil kalau pool-nya dipakai bersama atau lifecycle-nya diatur di tempat lain. <sup class="cite"><a href="https://kysely-org.github.io/kysely-apidoc/classes/Kysely.html">[5]</a></sup>
+</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Interface dan instance</h2>
+  <p>Jawab tanpa scroll ke atas. Modul ini diuji ulang lewat mock interview 0041.</p>
+  <p class="note">Kuis di lesson ini adalah feedback cepat, bukan bukti penguasaan.</p>
+  <div class="quiz" data-bank-lesson="0036" data-bank-topic="kysely-dasar-tipe" data-stack></div>
+</section>
+
+<!-- ============ 4 ============ -->
+<h2>4. Empat operasi: insert, select, update, delete</h2>
+<p>
+  Builder Kysely <strong>immutable</strong>: setiap method mengembalikan builder baru, jadi hasilnya harus disimpan atau di-chain. <sup class="cite"><a href="https://kysely.dev/docs/getting-started">[2]</a></sup>
+  Di PostgreSQL, <code>returning</code>/<code>returningAll</code> mengambil baris hasil insert, update, atau delete dalam query yang sama.
+</p>
+<pre><code>const created = await db
+  .insertInto('users')
+  .values({ email: 'ani@contoh.id', name: 'Ani' })   // id, created_at boleh tidak diisi
+  .returningAll()
+  .executeTakeFirstOrThrow();                          // User
+
+const found = await db
+  .selectFrom('users')
+  .select(['id', 'email', 'name'])
+  .where('id', '=', created.id)
+  .executeTakeFirst();                                 // { id, email, name } | undefined</code></pre>
+<pre><code>const renamed = await db
+  .updateTable('users')
+  .set({ name: 'Ani S.' })
+  .where('id', '=', id)
+  .returning(['id', 'name'])
+  .executeTakeFirst();                 // undefined kalau id tidak ada
+
+const result = await db
+  .deleteFrom('users')
+  .where('id', '=', id)
+  .executeTakeFirst();
+console.log(result.numDeletedRows);   // bigint, mis. 1n atau 0n</code></pre>
+<p>
+  Salah ketik <code>'emial'</code> atau membandingkan <code>id</code> dengan string adalah <em>compile error</em>. Hasil <code>select</code> juga hanya berisi kolom yang dipilih, jadi kolom seperti hash password tidak ikut kecuali Anda memilihnya.
+</p>
+<table>
+  <tr><th>Method</th><th>Hasil</th><th>Pakai untuk</th></tr>
+  <tr><td><code>execute()</code></td><td>array baris</td><td>daftar (list)</td></tr>
+  <tr><td><code>executeTakeFirst()</code></td><td>baris pertama atau <code>undefined</code></td><td>"cari satu", Anda sendiri yang memutuskan 404</td></tr>
+  <tr><td><code>executeTakeFirstOrThrow()</code></td><td>baris pertama, atau melempar <code>NoResultError</code></td><td>baris yang <em>wajib</em> ada (mis. hasil insert)</td></tr>
+</table>
+<p>
+  Tanpa <code>returning</code>, query tulis mengembalikan objek ringkasan: <code>UpdateResult.numUpdatedRows</code> dan <code>DeleteResult.numDeletedRows</code> bertipe <code>bigint</code>.
+  Di PostgreSQL, <code>InsertResult.insertId</code> selalu <code>undefined</code>, jadi id baru diambil lewat <code>returning</code>. <sup class="cite"><a href="https://kysely-org.github.io/kysely-apidoc/interfaces/SelectQueryBuilder.html">[6]</a></sup> <sup class="cite"><a href="https://kysely-org.github.io/kysely-apidoc/classes/InsertResult.html">[7]</a></sup>
+</p>
+
+<section class="exercise">
+  <h2>Latihan 2 — Query CRUD</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <div class="quiz" data-bank-lesson="0036" data-bank-topic="kysely-query-crud" data-stack></div>
+</section>
+
+<!-- ============ ORAL ============ -->
+<section class="exercise">
+  <h2>Latihan tulis kode — di kertas, tanpa IDE</h2>
+  <p>Pasang timer 5 menit. Tulis kodenya di kertas, lalu jelaskan dengan suara keras seolah sedang live coding. Jangan buka jawaban contoh sebelum selesai.</p>
+  <blockquote>"Tulis interface tabel <code>posts</code> (id auto increment, <code>title</code>, <code>author_id</code>, <code>published_at</code> yang boleh kosong), interface <code>Database</code>, lalu fungsi <code>publish(id)</code> yang mengisi <code>published_at</code> dengan waktu sekarang dan mengembalikan <code>id</code> + <code>published_at</code>, atau <code>undefined</code> kalau post tidak ada."</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>interface PostsTable {
+  id: Generated&lt;number&gt;;
+  title: string;
+  author_id: number;
+  published_at: Date | null;
+}
+interface Database { posts: PostsTable; }
+
+const db = new Kysely&lt;Database&gt;({
+  dialect: new PostgresDialect({ pool: new Pool({ connectionString: process.env.DATABASE_URL }) }),
+});
+
+function publish(id: number) {
+  return db
+    .updateTable('posts')
+    .set({ published_at: new Date() })
+    .where('id', '=', id)
+    .returning(['id', 'published_at'])
+    .executeTakeFirst();
+}</code></pre>
+    <p>"Interface tabel jadi sumber tipe; id memakai Generated karena diisi database, published_at nullable ditulis Date | null. Update memakai returning supaya baris hasilnya kembali dalam satu query, dan executeTakeFirst mengembalikan undefined kalau tidak ada baris yang cocok, jadi pemanggil bisa memutuskan 404."</p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menulis <code>id</code> sebagai <code>Generated&lt;number&gt;</code>?</li>
+      <li>menulis kolom nullable sebagai <code>Date | null</code>, bukan properti opsional?</li>
+      <li>membuat <code>Kysely&lt;Database&gt;</code> dengan <code>PostgresDialect</code> + <code>Pool</code>?</li>
+      <li>memakai <code>updateTable</code> + <code>set</code> + <code>where</code> dengan nama tabel/kolom yang benar?</li>
+      <li>memakai <code>returning</code> untuk mengambil hasil dalam query yang sama?</li>
+      <li>memakai <code>executeTakeFirst</code> (bukan <code>OrThrow</code>) karena "tidak ada" adalah hasil yang sah?</li>
+    </ul>
+    <p class="note">Lulus jika minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, <a href="0037-kysely-lanjutan.html">lesson 0037</a>: join, filter opsional, raw SQL yang aman, transaksi, dan migrasi.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Data lanjutan: Kysely &amp; CRUD") · Indeks: <a href="../index.html">semua lesson Node.js</a></p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke saya (agent) di terminal, misalnya: "kenapa numDeletedRows bertipe bigint?", "bagaimana Kysely menulis tabel yang namanya reserved word?", atau "apa beda Selectable dan tipe hasil select tertentu?"</p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/kysely-org/kysely/releases/tag/v0.29.0">[1] Kysely release notes: v0.29.0</a> ·
+  <a href="https://kysely.dev/docs/getting-started">[2] Kysely docs: Getting started</a> ·
+  <a href="https://kysely.dev/docs/recipes/relations">[3] Kysely docs: Relations</a> ·
+  <a href="https://node-postgres.com/apis/pool">[4] node-postgres: Pool</a> ·
+  <a href="https://kysely-org.github.io/kysely-apidoc/classes/Kysely.html">[5] Kysely API: class Kysely (destroy)</a> ·
+  <a href="https://kysely-org.github.io/kysely-apidoc/interfaces/SelectQueryBuilder.html">[6] Kysely API: SelectQueryBuilder (execute, executeTakeFirst, executeTakeFirstOrThrow)</a> ·
+  <a href="https://kysely-org.github.io/kysely-apidoc/classes/InsertResult.html">[7] Kysely API: InsertResult</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0035-review-data-testing.html">← 0035 · Review 4: Data &amp; auth + Testing &amp; produksi</a>
+  <a href="0037-kysely-lanjutan.html">0037 · Kysely lanjutan →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0036.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

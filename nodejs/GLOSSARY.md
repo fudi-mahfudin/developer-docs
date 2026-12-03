@@ -384,7 +384,48 @@ _Avoid_: exactly-once
 
 ## Data lanjutan: Kysely & CRUD
 
-Slug topik bank soal modul ini memakai prefix `kysely-` (0036–0038) dan `crud-` (0039–0040). Istilah dan slug ditambahkan oleh agent yang membuat lesson-nya.
+Slug topik bank soal modul ini: `kysely-dasar-tipe`, `kysely-query-crud` (0036), `kysely-join-filter`, `kysely-transaksi-migrasi` (0037), `kysely-nest-provider`, `kysely-vs-prisma` (0038). Lesson CRUD (0039–0040) memakai prefix `crud-`.
+
+**Query builder**:
+Library yang menyusun SQL lewat method berbentuk SQL (`selectFrom`, `where`, `innerJoin`) tanpa konsep relasi atau entity; Kysely menambahkan pengecekan tipe dari interface tabel (lesson 0036).
+_Avoid_: ORM (untuk Kysely)
+
+**Interface `Database`**:
+Interface TypeScript yang memetakan nama tabel ke interface kolomnya; parameter `Kysely<Database>` dan satu-satunya sumber tipe Kysely. Ditulis manual atau di-generate (lesson 0036).
+
+**`Generated<T>` / `ColumnType<S, I, U>`**:
+Penanda tipe kolom: `Generated` = diisi database, opsional saat insert/update; `ColumnType` = tipe berbeda untuk select, insert, dan update (`never` = tidak bisa diubah) (lesson 0036).
+
+**`Selectable` / `Insertable` / `Updateable`**:
+Helper yang menurunkan tipe baris saat dibaca, saat di-insert, dan saat di-update dari interface tabel (lesson 0036).
+
+**Dialect**:
+Adapter Kysely untuk satu jenis database: cara menulis SQL-nya dan driver untuk mengirimnya; `PostgresDialect` memakai `Pool` dari `pg` (lesson 0036).
+
+**`executeTakeFirst` / `executeTakeFirstOrThrow`**:
+`executeTakeFirst` mengembalikan baris pertama atau `undefined`; `executeTakeFirstOrThrow` melempar `NoResultError` kalau kosong. `execute` mengembalikan array (lesson 0036).
+
+**Builder immutable**:
+Setiap method Kysely mengembalikan builder baru; filter opsional harus di-assign ulang (`query = query.where(…)`) atau memakai `$if` (lesson 0037).
+
+**Template `sql`**:
+Tagged template untuk SQL mentah; nilai `${…}` dikirim sebagai parameter terikat. `sql.raw` menyisipkan teks tanpa parameter, jangan untuk input pengguna (lesson 0037).
+_Avoid_: string concatenation SQL
+
+**`jsonArrayFrom`**:
+Helper `kysely/helpers/postgres` yang mengambil data terkait sebagai array JSON dalam satu query, pengganti `include` ORM (lesson 0037).
+
+**Migrator**:
+Runner migrasi Kysely (`kysely/migration` sejak 0.29) yang menjalankan file `up`/`down` menurut urutan alfanumerik dan mencatatnya di tabel `kysely_migration`; file migrasi memakai `Kysely<any>` (lesson 0037).
+
+**`kysely-codegen`**:
+CLI yang membaca struktur database yang sudah dimigrasi dan menulis interface `DB` untuk Kysely (lesson 0037).
+
+**Token `KYSELY`**:
+Injection token (biasanya `Symbol`) untuk custom provider yang membuat instance Kysely lewat `useFactory`; di-inject dengan `@Inject(KYSELY)` (lesson 0038).
+
+**Repository (Kysely)**:
+Class yang hanya berisi query untuk satu tabel/agregat dan menerima `trx` opsional, sehingga service bisa membungkus beberapa repository dalam satu transaksi dan mudah di-mock (lesson 0038).
 
 ## Penutup
 

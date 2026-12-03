@@ -1,6 +1,6 @@
 # 02: Modul Data lanjutan, bagian Kysely (0036–0038)
 
-Status: ready-for-agent
+Status: resolved
 
 **Blocked by:** 01
 
@@ -21,6 +21,10 @@ Catatan dari prefactor:
 - Review 0035 diuji `allBanks`: setiap bank baru harus ditambahkan sebagai `<script>` di 0035, sebelum `review.js`.
 - Nav diuji ke lesson tersedia sebelum/sesudahnya: perbarui nav 0035 dan 0041 saat lesson di sebelahnya muncul.
 
-- [ ] 0036, 0037, 0038 + bank soal; nav 0035 → 0036 diperbarui
-- [ ] Istilah di `GLOSSARY.md`, sumber di `RESOURCES.md`, status "tersedia" di index
-- [ ] Test modul; seluruh `tests/` lulus
+- [x] 0036, 0037, 0038 + bank soal; nav 0035 → 0036 diperbarui
+- [x] Istilah di `GLOSSARY.md`, sumber di `RESOURCES.md`, status "tersedia" di index
+- [x] Test modul; seluruh `tests/` lulus
+
+## Comments
+
+- 2026-12-03: Selesai. API diverifikasi di kysely.dev / apidoc (lihat sumber di tiap lesson). Temuan penting: sejak 0.29 `Migrator` diimpor dari `'kysely/migration'`, Kysely 0.29 ESM-only (dibahas di 0038 lewat `require(esm)`), dan tipe hasil `kysely-codegen` bernama `DB`. Untuk sementara nav 0038 → 0041 dan 0041 ← 0038, dan kalimat "Berikutnya" di 0038 belum ditautkan (0039 belum ada). Bank 0036–0038 sudah dimuat di 0035. Test: `tests/nodejs/modul-data-lanjutan.test.js`.

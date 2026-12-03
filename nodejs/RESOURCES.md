@@ -240,9 +240,21 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): dokumentasi resmi, RF
 
 Sumber primer yang dipakai modul ini. Agent lesson menambahkan halaman spesifik dan "Use for" saat menulis lesson.
 
-- [Kysely: dokumentasi](https://kysely.dev/docs/intro) dan [API reference](https://kysely-org.github.io/kysely-apidoc/): `Kysely<DB>`, dialect, query builder, transaksi, `Migrator` (0036–0038).
-- [kysely-codegen](https://github.com/RobinBlomberg/kysely-codegen): generate interface `Database` dari skema (0037).
-- [node-postgres](https://node-postgres.com/): `Pool` untuk `PostgresDialect` (0036).
+- [Kysely: Getting started](https://kysely.dev/docs/getting-started)
+  Use for: TypeScript ≥ 5.4 strict, interface tabel, `Generated`/`ColumnType`, `Selectable`/`Insertable`/`Updateable`, `PostgresDialect`, builder immutable (0036).
+- [Kysely API reference](https://kysely-org.github.io/kysely-apidoc/): `execute`/`executeTakeFirst`/`executeTakeFirstOrThrow`, `InsertResult`/`UpdateResult`/`DeleteResult` (bigint), `destroy()`, `TransactionBuilder.setIsolationLevel`, `Transaction` extends `Kysely`, `LeftJoinedBuilder` (0036–0038).
+- [Kysely release notes v0.29.0](https://github.com/kysely-org/kysely/releases/tag/v0.29.0)
+  Use for: migrasi pindah ke `kysely/migration`, tidak lagi mengirim CommonJS, TS ≥ 5.4 (0036, 0038).
+- [Kysely recipes: Relations](https://kysely.dev/docs/recipes/relations), [Expressions](https://kysely.dev/docs/recipes/expressions), [Conditional selects](https://kysely.dev/docs/recipes/conditional-selects), [Raw SQL](https://kysely.dev/docs/recipes/raw-sql)
+  Use for: "Kysely IS NOT an ORM", `jsonArrayFrom`, assign ulang vs `$if`, `eb.or`, parameter di template `sql`, bahaya `sql.raw` (0036–0038).
+- [Kysely examples: Simple transaction](https://kysely.dev/docs/examples/transactions/simple-transaction) dan [Controlled transaction](https://kysely.dev/docs/examples/transactions/controlled-transaction)
+  Use for: commit/rollback otomatis, `startTransaction`, savepoint (0037).
+- [Kysely: Migrations](https://kysely.dev/docs/migrations) dan [Generating types](https://kysely.dev/docs/generating-types)
+  Use for: `Migrator` + `FileMigrationProvider`, `Kysely<any>` "frozen in time", urutan alfanumerik, `kysely_migration`, `kysely-ctl`; generator tipe termasuk `prisma-kysely` (0037–0038).
+- [NestJS: Custom providers](https://docs.nestjs.com/fundamentals/custom-providers) dan [Lifecycle events](https://docs.nestjs.com/fundamentals/lifecycle-events): token + `useFactory` + `inject`, `onModuleDestroy`, `enableShutdownHooks` (0038).
+- [Node.js v24: require(esm)](https://nodejs.org/docs/latest-v24.x/api/modules.html#loading-ecmascript-modules-using-require): memuat Kysely (ESM-only) dari aplikasi CommonJS (0038).
+- [kysely-codegen](https://github.com/RobinBlomberg/kysely-codegen): CLI `--out-file`, interface `DB` dari database yang dimigrasi (0037).
+- [node-postgres: Pool](https://node-postgres.com/apis/pool): `Pool` untuk `PostgresDialect` (0036).
 - [PostgreSQL: error codes](https://www.postgresql.org/docs/current/errcodes-appendix.html): `23505` unique_violation (0040).
 - [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) dan [RFC 5789: PATCH](https://www.rfc-editor.org/rfc/rfc5789): `PUT` vs `PATCH`, 404, 409, 412 (0039–0040).
 

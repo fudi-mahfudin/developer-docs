@@ -18,7 +18,7 @@ Status: ready-for-agent
 - **Versi 2 menit:** isinya identik di tiga tempat (kotak 0039, bagian atas reference, `sample` oral bank 0039).
 - **Reference:** susunannya mengikuti spec. Tautkan dari 0039, 0040, index, dan ROADMAP ("baca ulang menjelang interview").
 - **Bank:** slug `crud-`, ≥ 4 mc + ≥ 1 oral "tulis kode" per lesson (mis. 0040: query cursor pagination dengan Kysely).
-- **Test:** lengkapi `tests/nodejs/modul-data-lanjutan.test.js` untuk 0039–0040, reference, tidak ada `prisma` di 0039, dan versi 2 menit di tiga tempat.
+- **Test:** lengkapi `tests/nodejs/modul-data-lanjutan.test.js` (perbarui juga ekspektasi nav 0041 di `modul-penutup.test.js`, sekarang 0038) untuk 0039–0040, reference, tidak ada `prisma` di 0039, dan versi 2 menit di tiga tempat.
 
 Catatan dari prefactor:
 - Ubah `<li class="segera">` menjadi `tersedia` di `nodejs/index.html` untuk lesson yang selesai.
@@ -27,5 +27,6 @@ Catatan dari prefactor:
 
 - [ ] 0039, 0040 + bank soal
 - [ ] `reference/tahapan-crud.html` + tautan
+- [ ] Tautkan lagi "Berikutnya, lesson 0039" di 0038 (sekarang teks biasa) dan nav 0038 → 0039
 - [ ] Hapus `PENDING_OK` / izin `segera` dari `tests/nodejs/track.test.js` setelah 0040 tersedia
 - [ ] GLOSSARY, RESOURCES, index; seluruh `tests/` lulus

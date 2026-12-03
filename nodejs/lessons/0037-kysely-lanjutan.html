@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0037 · Kysely lanjutan: join, filter dinamis, transaksi, migrasi</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0037 · Node.js · Modul Data lanjutan · ±20 menit</div>
+  <h1>Kysely lanjutan: join, filter opsional, raw SQL yang aman, transaksi, dan migrasi</h1>
+  <p class="subtitle">Inferensi tipe hasil join, <code>where</code> dinamis, template <code>sql</code>, <code>db.transaction()</code>, <code>Migrator</code>, dan <code>kysely-codegen</code></p>
+</header>
+
+<p>
+  Lesson 0036 membahas query satu tabel. Endpoint nyata hampir selalu butuh lebih: data dari dua tabel, filter yang hanya dipakai kalau query string-nya diisi, beberapa write yang harus berhasil bersama, dan skema yang berubah seiring waktu.
+  Semua contoh memakai Kysely 0.29 dan PostgreSQL, dengan tabel <code>users</code> (ditambah kolom <code>role</code>) dan <code>posts</code> dari lesson 0036.
+</p>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa <em>menulis di kertas</em> query dengan filter opsional dan sebuah transaksi Kysely yang memindahkan saldo,
+  lalu menjelaskan kenapa template <code>sql</code> aman dari SQL injection tetapi <code>sql.raw</code> tidak.
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1. Join, dan tipe hasilnya ikut dihitung</h2>
+<p>
+  Join ditulis seperti di SQL: tabel, kolom kiri, kolom kanan. <sup class="cite"><a href="https://kysely.dev/docs/examples/join/simple-inner-join">[1]</a></sup>
+  Setelah join, kolom bisa dirujuk dengan awalan tabel, dan TypeScript menghitung bentuk baris hasilnya dari kolom yang dipilih.
+</p>
+<pre><code>const rows = await db
+  .selectFrom('posts')
+  .innerJoin('users', 'users.id', 'posts.author_id')
+  .select(['posts.id', 'posts.title', 'users.name as author'])
+  .execute();
+// { id: number; title: string; author: string | null }[]</code></pre>
+<p>
+  Dengan <code>leftJoin</code>, kolom tabel yang di-join otomatis menjadi nullable di tipe hasil, karena barisnya mungkin tidak ada. <sup class="cite"><a href="https://kysely-org.github.io/kysely-apidoc/types/LeftJoinedBuilder.html">[2]</a></sup>
+  Karena Kysely tidak punya konsep relasi, "user beserta daftar post-nya" ditulis sebagai subquery JSON dengan helper <code>jsonArrayFrom</code> dari <code>'kysely/helpers/postgres'</code>. Hasilnya tetap satu query, jadi tidak ada N+1. <sup class="cite"><a href="https://kysely.dev/docs/recipes/relations">[3]</a></sup>
+</p>
+<pre><code>import { jsonArrayFrom } from 'kysely/helpers/postgres';
+
+const users = await db
+  .selectFrom('users')
+  .select((eb) => [
+    'users.id',
+    'users.name',
+    jsonArrayFrom(
+      eb.selectFrom('posts')
+        .select(['posts.id', 'posts.title'])
+        .whereRef('posts.author_id', '=', 'users.id'),
+    ).as('posts'),
+  ])
+  .execute();</code></pre>
+
+<!-- ============ 2 ============ -->
+<h2>2. Filter opsional: <code>where</code> dinamis</h2>
+<p>
+  <code>GET /users?name=ani&amp;role=admin</code>: setiap filter hanya dipakai kalau diisi. Karena builder immutable, pola paling sederhana adalah menyimpan query di variabel lalu <strong>meng-assign ulang</strong>. <sup class="cite"><a href="https://kysely.dev/docs/recipes/expressions">[4]</a></sup>
+</p>
+<pre><code>function findUsers(f: { name?: string; role?: string; limit: number }) {
+  let query = db.selectFrom('users').select(['id', 'email', 'name', 'role']);
+  if (f.name) query = query.where('name', 'ilike', `%${f.name}%`);
+  if (f.role) query = query.where('role', '=', f.role);
+  return query.orderBy('id').limit(f.limit).execute();
+}</code></pre>
+<p>
+  Assign ulang aman untuk <code>where</code>, <code>orderBy</code>, dan <code>groupBy</code>, karena method itu tidak mengubah tipe builder. Untuk <code>select</code> atau join yang opsional, pakai <code>$if</code>. Kolom yang dipilih lewat <code>$if</code> muncul sebagai properti opsional di tipe hasil. <sup class="cite"><a href="https://kysely.dev/docs/recipes/conditional-selects">[5]</a></sup>
+  Gabungan kondisi <code>OR</code> ditulis dengan expression builder: <code>.where((eb) =&gt; eb.or([eb('email', 'ilike', q), eb('name', 'ilike', q)]))</code>. <sup class="cite"><a href="https://kysely.dev/docs/recipes/expressions">[4]</a></sup>
+</p>
+
+<!-- ============ 3 ============ -->
+<h2>3. Raw SQL dengan template <code>sql</code></h2>
+<p>
+  Untuk fitur yang tidak punya method (fungsi khusus PostgreSQL, query laporan), pakai tagged template <code>sql</code>. Nilai yang diselipkan dengan <code>${…}</code> dikirim sebagai <strong>parameter</strong>, bukan digabung ke string SQL, jadi tetap aman dari SQL injection. <sup class="cite"><a href="https://kysely.dev/docs/recipes/raw-sql">[6]</a></sup>
+</p>
+<pre><code>import { sql } from 'kysely';
+
+const { rows } = await sql&lt;{ day: Date; total: number }&gt;`
+  select date_trunc('day', created_at) as day, count(*)::int as total
+  from posts
+  where author_id = ${authorId}
+  group by 1 order by 1
+`.execute(db);</code></pre>
+<p>
+  Tipe <code>&lt;{ day; total }&gt;</code> adalah janji Anda sendiri, karena Kysely tidak bisa memeriksa SQL mentah. Nama kolom yang baru diketahui saat runtime memakai <code>sql.ref</code>. <code>sql.raw</code> menyisipkan teks apa adanya tanpa parameter, jadi <strong>jangan</strong> pernah dipakai untuk input pengguna. <sup class="cite"><a href="https://kysely.dev/docs/recipes/raw-sql">[6]</a></sup>
+</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Join, filter, raw SQL</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <p class="note">Kuis di lesson ini adalah feedback cepat, bukan bukti penguasaan.</p>
+  <div class="quiz" data-bank-lesson="0037" data-bank-topic="kysely-join-filter" data-stack></div>
+</section>
+
+<!-- ============ 4 ============ -->
+<h2>4. Transaksi: <code>db.transaction().execute()</code></h2>
+<p>
+  Semua query di dalam callback harus memakai <code>trx</code>, bukan <code>db</code>. Kalau callback selesai normal, transaksi di-commit. Kalau callback melempar error, transaksi di-rollback dan error-nya dilempar ulang. <sup class="cite"><a href="https://kysely.dev/docs/examples/transactions/simple-transaction">[7]</a></sup>
+</p>
+<pre><code>const order = await db.transaction().execute(async (trx) =&gt; {
+  const stock = await trx
+    .updateTable('products')
+    .set((eb) =&gt; ({ stock: eb('stock', '-', qty) }))
+    .where('id', '=', productId)
+    .where('stock', '&gt;=', qty)
+    .executeTakeFirst();
+  if (stock.numUpdatedRows === 0n) throw new Error('Stok tidak cukup'); // → rollback
+
+  return trx.insertInto('orders')
+    .values({ product_id: productId, qty })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+});</code></pre>
+<p>
+  Perhatikan <code>numUpdatedRows === 0n</code>. Update tanpa <code>returning</code> selalu mengembalikan satu <code>UpdateResult</code>, walaupun tidak ada baris yang berubah. Karena itu, <code>executeTakeFirstOrThrow()</code> di query itu <em>tidak</em> melempar error saat <code>where</code> tidak cocok.
+  Isolation level diatur lewat <code>db.transaction().setIsolationLevel('serializable')</code>. Kalau commit dan rollback perlu dikendalikan manual (mis. dengan savepoint), ada <code>db.startTransaction()</code>. <sup class="cite"><a href="https://kysely-org.github.io/kysely-apidoc/classes/TransactionBuilder.html">[8]</a></sup> <sup class="cite"><a href="https://kysely.dev/docs/examples/transactions/controlled-transaction">[9]</a></sup>
+</p>
+
+<!-- ============ 5 ============ -->
+<h2>5. Migrasi dengan <code>Migrator</code>, tipe dengan <code>kysely-codegen</code></h2>
+<p>
+  Kysely tidak menurunkan migrasi dari schema seperti Prisma. Anda menulis setiap migrasi sendiri sebagai file dengan fungsi <code>up</code> dan <code>down</code>. Migrasi dijalankan menurut urutan alfanumerik nama file (dokumentasi menyarankan awalan tanggal ISO 8601) dan dicatat di tabel <code>kysely_migration</code>.
+  Di file migrasi, parameter-nya bertipe <code>Kysely&lt;any&gt;</code>, bukan <code>Kysely&lt;Database&gt;</code>. Migrasi harus "frozen in time": isinya tidak boleh ikut rusak saat interface aplikasi berubah. <sup class="cite"><a href="https://kysely.dev/docs/migrations">[10]</a></sup>
+</p>
+<pre><code>// migrations/2026-12-01T10-00_create_posts.ts
+import { Kysely, sql } from 'kysely';
+
+export async function up(db: Kysely&lt;any&gt;): Promise&lt;void&gt; {
+  await db.schema
+    .createTable('posts')
+    .addColumn('id', 'serial', (col) =&gt; col.primaryKey())
+    .addColumn('title', 'text', (col) =&gt; col.notNull())
+    .addColumn('author_id', 'integer', (col) =&gt; col.notNull().references('users.id'))
+    .addColumn('published_at', 'timestamptz')
+    .addColumn('created_at', 'timestamptz', (col) =&gt; col.notNull().defaultTo(sql`now()`))
+    .execute();
+}
+
+export async function down(db: Kysely&lt;any&gt;): Promise&lt;void&gt; {
+  await db.schema.dropTable('posts').execute();
+}</code></pre>
+<p>
+  Sejak 0.29, <code>Migrator</code> dan <code>FileMigrationProvider</code> diimpor dari <code>'kysely/migration'</code>, bukan <code>'kysely'</code>. <sup class="cite"><a href="https://kysely.dev/docs/migrations">[10]</a></sup>
+  CLI resmi <code>kysely-ctl</code> tersedia, tetapi bukan bagian dari paket inti. Script kecil seperti di bawah sudah cukup, dan biasanya dijalankan di pipeline deploy sebelum aplikasi start.
+</p>
+<pre><code>import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { FileMigrationProvider, Migrator } from 'kysely/migration';
+
+const migrator = new Migrator({
+  db,
+  provider: new FileMigrationProvider({
+    fs, path, migrationFolder: path.join(import.meta.dirname, 'migrations'), // path absolut
+  }),
+});
+const { error, results } = await migrator.migrateToLatest();
+results?.forEach((r) =&gt; console.log(r.status, r.migrationName));
+if (error) { console.error(error); process.exit(1); }</code></pre>
+<p>
+  Interface <code>Database</code> dari lesson 0036 bisa ditulis manual atau di-generate. <code>kysely-codegen</code> terhubung ke database yang sudah dimigrasi, membaca strukturnya, lalu menulis interface bernama <code>DB</code>:
+  <code>npx kysely-codegen --out-file ./src/db/types.ts</code>. <sup class="cite"><a href="https://kysely.dev/docs/generating-types">[11]</a></sup> <sup class="cite"><a href="https://github.com/RobinBlomberg/kysely-codegen">[12]</a></sup>
+  Alurnya: tulis migrasi → jalankan → generate tipe → compiler menunjukkan query yang rusak. Tipe manual tidak butuh database saat build, tetapi mudah tertinggal dari skema yang sebenarnya.
+</p>
+<div class="flow">
+  <span class="box">tulis migrasi up/down</span><span class="arrow">→</span>
+  <span class="box">migrateToLatest()</span><span class="arrow">→</span>
+  <span class="box">kysely-codegen</span><span class="arrow">→</span>
+  <span class="box">interface DB</span><span class="arrow">→</span>
+  <span class="box">compile error di query yang rusak</span>
+</div>
+
+<section class="exercise">
+  <h2>Latihan 2 — Transaksi dan migrasi</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <div class="quiz" data-bank-lesson="0037" data-bank-topic="kysely-transaksi-migrasi" data-stack></div>
+</section>
+
+<!-- ============ ORAL ============ -->
+<section class="exercise">
+  <h2>Latihan tulis kode — di kertas, tanpa IDE</h2>
+  <p>Pasang timer 5 menit. Tulis kodenya di kertas, lalu jelaskan dengan suara keras seolah sedang live coding. Jangan buka jawaban contoh sebelum selesai.</p>
+  <blockquote>"Tabel <code>accounts</code> punya kolom <code>id</code> dan <code>balance</code>. Tulis <code>transfer(fromId, toId, amount)</code> dengan Kysely: kurangi saldo pengirim hanya kalau cukup, tambah saldo penerima, dan pastikan keduanya terjadi atau tidak sama sekali. Gagal kalau saldo kurang atau penerima tidak ada."</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>function transfer(fromId: number, toId: number, amount: number) {
+  return db.transaction().execute(async (trx) =&gt; {
+    const debit = await trx
+      .updateTable('accounts')
+      .set((eb) =&gt; ({ balance: eb('balance', '-', amount) }))
+      .where('id', '=', fromId)
+      .where('balance', '&gt;=', amount)
+      .executeTakeFirst();
+    if (debit.numUpdatedRows === 0n) throw new Error('Saldo tidak cukup');
+
+    const credit = await trx
+      .updateTable('accounts')
+      .set((eb) =&gt; ({ balance: eb('balance', '+', amount) }))
+      .where('id', '=', toId)
+      .executeTakeFirst();
+    if (credit.numUpdatedRows === 0n) throw new Error('Penerima tidak ada');
+  });
+}</code></pre>
+    <p>"Dua update dibungkus db.transaction().execute, dan semua query memakai trx. Syarat saldo cukup ada di where, jadi pengecekan dan pengurangan terjadi atomik di database, bukan baca-lalu-tulis di Node. Kalau salah satu update tidak mengenai baris, saya lempar error dan Kysely me-rollback semuanya."</p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>membungkus kedua update dengan <code>db.transaction().execute(async (trx) =&gt; …)</code>?</li>
+      <li>memakai <code>trx</code> (bukan <code>db</code>) untuk semua query di dalam callback?</li>
+      <li>menaruh syarat <code>balance &gt;= amount</code> di <code>where</code>, bukan select lalu cek di JavaScript?</li>
+      <li>mengubah saldo secara relatif (<code>eb('balance', '-', amount)</code>), bukan menulis nilai hasil hitungan di Node?</li>
+      <li>mengecek <code>numUpdatedRows</code> untuk kedua update?</li>
+      <li>melempar error untuk memicu rollback, bukan sekadar <code>return</code>?</li>
+    </ul>
+    <p class="note">Lulus jika minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, <a href="0038-kysely-di-nestjs.html">lesson 0038</a>: memasang Kysely di NestJS sebagai provider, repository, transaksi lintas repository, dan kapan memilih Kysely atau Prisma.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Data lanjutan: Kysely &amp; CRUD") · Indeks: <a href="../index.html">semua lesson Node.js</a></p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke saya (agent) di terminal, misalnya: "kapan perlu isolation level serializable?", "bagaimana menulis migrasi yang menambah kolom NOT NULL ke tabel yang sudah berisi data?", atau "apa beda jsonArrayFrom dengan join biasa?"</p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://kysely.dev/docs/examples/join/simple-inner-join">[1] Kysely docs: Simple inner join</a> ·
+  <a href="https://kysely-org.github.io/kysely-apidoc/types/LeftJoinedBuilder.html">[2] Kysely API: LeftJoinedBuilder</a> ·
+  <a href="https://kysely.dev/docs/recipes/relations">[3] Kysely docs: Relations</a> ·
+  <a href="https://kysely.dev/docs/recipes/expressions">[4] Kysely docs: Expressions</a> ·
+  <a href="https://kysely.dev/docs/recipes/conditional-selects">[5] Kysely docs: Conditional selects</a> ·
+  <a href="https://kysely.dev/docs/recipes/raw-sql">[6] Kysely docs: Raw SQL</a> ·
+  <a href="https://kysely.dev/docs/examples/transactions/simple-transaction">[7] Kysely docs: Simple transaction</a> ·
+  <a href="https://kysely-org.github.io/kysely-apidoc/classes/TransactionBuilder.html">[8] Kysely API: TransactionBuilder</a> ·
+  <a href="https://kysely.dev/docs/examples/transactions/controlled-transaction">[9] Kysely docs: Controlled transaction</a> ·
+  <a href="https://kysely.dev/docs/migrations">[10] Kysely docs: Migrations</a> ·
+  <a href="https://kysely.dev/docs/generating-types">[11] Kysely docs: Generating types</a> ·
+  <a href="https://github.com/RobinBlomberg/kysely-codegen">[12] kysely-codegen README</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0036-kysely-dasar.html">← 0036 · Kysely dasar</a>
+  <a href="0038-kysely-di-nestjs.html">0038 · Kysely di NestJS →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0037.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

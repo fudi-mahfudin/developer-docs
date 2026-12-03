@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0038 · Kysely di NestJS: DatabaseModule dan repository</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0038 · Node.js · Modul Data lanjutan · ±20 menit</div>
+  <h1>Kysely di NestJS: satu instance sebagai provider, query di repository</h1>
+  <p class="subtitle">Custom provider dengan token <code>KYSELY</code>, <code>useFactory</code>, menutup pool di <code>onModuleDestroy</code>, repository, transaksi lintas repository, dan Kysely vs Prisma</p>
+</header>
+
+<p>
+  Kysely tidak punya paket integrasi Nest resmi, dan memang tidak perlu. Instance <code>Kysely&lt;Database&gt;</code> hanyalah objek, jadi bisa didaftarkan sebagai <strong>custom provider</strong> dengan pola DI yang sama seperti lesson 0017–0018.
+  Lesson ini menyusunnya menjadi tiga lapis: <code>DatabaseModule</code> menyediakan instance, repository menyimpan query, dan service menyimpan aturan bisnis.
+</p>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa <em>menulis di kertas</em> <code>DatabaseModule</code> yang menyediakan Kysely lewat token, dan repository yang meng-inject-nya,
+  lalu menjelaskan dalam 60 detik kapan memilih Kysely dan kapan Prisma.
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1. <code>DatabaseModule</code>: token, factory, dan penutupan pool</h2>
+<p>
+  Karena yang di-inject bukan class buatan Anda, provider memakai <strong>injection token</strong>, yaitu nilai unik (di sini <code>Symbol</code>) yang menjadi kunci di DI container.
+  Nilainya dibuat oleh <code>useFactory</code>. Factory bisa meminta dependency lewat <code>inject</code>, mis. <code>ConfigService</code> untuk membaca URL database. <sup class="cite"><a href="https://docs.nestjs.com/fundamentals/custom-providers">[1]</a></sup>
+</p>
+<pre><code>export const KYSELY = Symbol('KYSELY'); // file database.constants.ts
+
+@Global()
+@Module({
+  providers: [{
+    provide: KYSELY,
+    inject: [ConfigService],
+    useFactory: (config: ConfigService) =&gt; new Kysely&lt;Database&gt;({
+      dialect: new PostgresDialect({
+        pool: new Pool({ connectionString: config.getOrThrow&lt;string&gt;('DATABASE_URL') }),
+      }),
+    }),
+  }],
+  exports: [KYSELY],
+})
+export class DatabaseModule implements OnModuleDestroy {
+  constructor(@Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;) {}
+  onModuleDestroy() { return this.db.destroy(); }
+}</code></pre>
+<p>
+  Provider default bersifat singleton, jadi seluruh aplikasi berbagi satu instance dan satu pool. <code>onModuleDestroy</code> memanggil <code>destroy()</code> agar koneksi ditutup saat aplikasi berhenti. Hook ini baru dipanggil untuk sinyal seperti <code>SIGTERM</code> kalau <code>app.enableShutdownHooks()</code> diaktifkan. <sup class="cite"><a href="https://docs.nestjs.com/fundamentals/lifecycle-events">[2]</a></sup>
+  <code>@Global()</code> bersifat opsional. Tanpanya, setiap feature module meng-<code>imports</code> <code>DatabaseModule</code>.
+</p>
+<p class="note">
+  <strong>ESM.</strong> Kysely 0.29 tidak lagi mengirim file CommonJS. <sup class="cite"><a href="https://github.com/kysely-org/kysely/releases/tag/v0.29.0">[3]</a></sup>
+  Aplikasi Nest yang dikompilasi ke CommonJS tetap bisa memakainya lewat <code>require(esm)</code>, yang di Node 24 aktif tanpa flag. Syaratnya, modul ESM itu tidak memakai top-level <code>await</code>. <sup class="cite"><a href="https://nodejs.org/docs/latest-v24.x/api/modules.html#loading-ecmascript-modules-using-require">[4]</a></sup>
+</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Provider dan DatabaseModule</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <p class="note">Kuis di lesson ini adalah feedback cepat, bukan bukti penguasaan.</p>
+  <div class="quiz" data-bank-lesson="0038" data-bank-topic="kysely-nest-provider" data-stack></div>
+</section>
+
+<!-- ============ 2 ============ -->
+<h2>2. Repository: tempat query tinggal</h2>
+<p>
+  Repository adalah class kecil yang hanya berisi query untuk satu tabel atau agregat. Service tidak menulis <code>selectFrom</code> sendiri, ia memanggil <code>users.findById()</code>.
+  Ada dua manfaatnya. Unit test service cukup me-mock method repository (<code>{ provide: UsersRepository, useValue: { findById: jest.fn() } }</code>), tanpa meniru rantai builder Kysely yang panjang. Query-nya sendiri diuji dengan integration test ke PostgreSQL sungguhan.
+</p>
+<pre><code>@Injectable()
+export class UsersRepository {
+  constructor(@Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;) {}
+
+  findById(id: number, conn: Kysely&lt;Database&gt; = this.db) {
+    return conn.selectFrom('users')
+      .select(['id', 'email', 'name'])
+      .where('id', '=', id)
+      .executeTakeFirst();
+  }
+
+  create(data: NewUser, conn: Kysely&lt;Database&gt; = this.db) {
+    return conn.insertInto('users').values(data)
+      .returning(['id', 'email', 'name'])
+      .executeTakeFirstOrThrow();
+  }
+}</code></pre>
+
+<!-- ============ 3 ============ -->
+<h2>3. Transaksi lintas repository: oper <code>trx</code></h2>
+<p>
+  Perhatikan parameter <code>conn</code> di atas. <code>Transaction&lt;DB&gt;</code> adalah turunan <code>Kysely&lt;DB&gt;</code>, jadi objek <code>trx</code> bisa dioper ke method repository mana pun. <sup class="cite"><a href="https://kysely-org.github.io/kysely-apidoc/classes/Transaction.html">[5]</a></sup>
+  Service membuka transaksi, lalu setiap repository menjalankan query-nya di koneksi yang sama.
+</p>
+<pre><code>@Injectable()
+export class SignupService {
+  constructor(
+    @Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;,
+    private readonly users: UsersRepository,
+    private readonly profiles: ProfilesRepository,
+  ) {}
+
+  signup(dto: SignupDto) {
+    return this.db.transaction().execute(async (trx) =&gt; {
+      const user = await this.users.create({ email: dto.email, name: dto.name }, trx);
+      await this.profiles.create({ user_id: user.id }, trx);
+      return user; // error di mana pun → kedua insert di-rollback
+    });
+  }
+}</code></pre>
+<div class="flow">
+  <span class="box">Controller</span><span class="arrow">→</span>
+  <span class="box">Service (aturan bisnis, buka transaksi)</span><span class="arrow">→</span>
+  <span class="box">Repository (query, terima trx)</span><span class="arrow">→</span>
+  <span class="box">KYSELY provider</span><span class="arrow">→</span>
+  <span class="box">pg Pool</span>
+</div>
+<p>
+  Lupa mengoper <code>trx</code> adalah bug klasik pola ini: query diam-diam berjalan di luar transaksi karena default <code>conn = this.db</code>. Beri nama parameter yang jelas, dan uji jalur rollback-nya di integration test.
+</p>
+
+<!-- ============ 4 ============ -->
+<h2>4. Kysely vs Prisma: kapan memilih yang mana</h2>
+<table>
+  <tr><th>Aspek</th><th>Prisma</th><th>Kysely</th></tr>
+  <tr><td>Sumber tipe</td><td><code>schema.prisma</code> → <code>prisma generate</code></td><td>Interface TypeScript, ditulis manual atau di-generate dari database (<code>kysely-codegen</code>)</td></tr>
+  <tr><td>Relasi</td><td><code>include</code>/nested <code>select</code></td><td>Tidak ada konsep relasi: join atau <code>jsonArrayFrom</code> <sup class="cite"><a href="https://kysely.dev/docs/recipes/relations">[6]</a></sup></td></tr>
+  <tr><td>Migrasi</td><td>Di-generate dari perubahan schema</td><td>Ditulis tangan (<code>up</code>/<code>down</code>)</td></tr>
+  <tr><td>Bentuk query</td><td>API objek, SQL tersembunyi</td><td>Berbentuk SQL, SQL yang dihasilkan bisa ditebak</td></tr>
+  <tr><td>Query rumit (laporan, CTE, window function)</td><td>Sering pindah ke raw SQL tanpa tipe</td><td>Tetap di builder, atau template <code>sql</code></td></tr>
+</table>
+<p>
+  Jawaban interview yang matang menyebut <strong>konteks</strong>, bukan pemenang. Prisma cocok untuk CRUD dengan banyak relasi, tim yang ingin schema dan migrasi diurus tool, dan iterasi cepat.
+  Kysely cocok saat tim nyaman dengan SQL, query-nya rumit atau sensitif performa, database sudah ada lebih dulu (skema tidak dimiliki aplikasi), atau Anda ingin tahu persis SQL apa yang dijalankan.
+  Keduanya juga bisa dipakai bersama. Dokumentasi Kysely, misalnya, menyebut generator <code>prisma-kysely</code> yang membuat tipe Kysely dari <code>schema.prisma</code>. <sup class="cite"><a href="https://kysely.dev/docs/generating-types">[7]</a></sup>
+</p>
+
+<section class="exercise">
+  <h2>Latihan 2 — Kysely vs Prisma</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <div class="quiz" data-bank-lesson="0038" data-bank-topic="kysely-vs-prisma" data-stack></div>
+</section>
+
+<!-- ============ ORAL ============ -->
+<section class="exercise">
+  <h2>Latihan tulis kode — di kertas, tanpa IDE</h2>
+  <p>Pasang timer 6 menit. Tulis kodenya di kertas, lalu jelaskan dengan suara keras seolah sedang live coding. Jangan buka jawaban contoh sebelum selesai.</p>
+  <blockquote>"Tulis <code>DatabaseModule</code> NestJS yang menyediakan instance Kysely untuk PostgreSQL lewat token, menutup pool saat aplikasi berhenti, lalu <code>UsersRepository.findByEmail(email)</code> yang meng-inject instance itu dan mengembalikan <code>id</code>, <code>email</code>, <code>name</code> atau <code>undefined</code>."</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>export const KYSELY = Symbol('KYSELY');
+
+@Module({
+  providers: [{
+    provide: KYSELY,
+    useFactory: () =&gt; new Kysely&lt;Database&gt;({
+      dialect: new PostgresDialect({ pool: new Pool({ connectionString: process.env.DATABASE_URL }) }),
+    }),
+  }, UsersRepository],
+  exports: [KYSELY, UsersRepository],
+})
+export class DatabaseModule implements OnModuleDestroy {
+  constructor(@Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;) {}
+  onModuleDestroy() { return this.db.destroy(); }
+}</code></pre>
+<pre><code>@Injectable()
+export class UsersRepository {
+  constructor(@Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;) {}
+  findByEmail(email: string) {
+    return this.db.selectFrom('users').select(['id', 'email', 'name'])
+      .where('email', '=', email).executeTakeFirst();
+  }
+}</code></pre>
+    <p>"Kysely bukan class buatan saya, jadi saya daftarkan dengan token Symbol dan useFactory; provider singleton berarti satu pool untuk seluruh aplikasi. Pool ditutup di onModuleDestroy, dan butuh enableShutdownHooks supaya jalan saat SIGTERM. Repository meng-inject token dengan @Inject, memilih kolom secara eksplisit, dan executeTakeFirst memberi undefined kalau email tidak ada."</p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>membuat token (<code>Symbol</code> atau string) dan mendaftarkannya dengan <code>provide</code> + <code>useFactory</code>?</li>
+      <li>membuat <code>Kysely&lt;Database&gt;</code> dengan <code>PostgresDialect</code> + <code>Pool</code> di dalam factory?</li>
+      <li>meng-<code>exports</code> token (dan/atau repository) supaya module lain bisa memakainya?</li>
+      <li>memanggil <code>destroy()</code> di <code>onModuleDestroy</code> (dan menyebut <code>enableShutdownHooks</code>)?</li>
+      <li>meng-inject dengan <code>@Inject(KYSELY)</code> di constructor repository?</li>
+      <li>memilih kolom eksplisit dan memakai <code>executeTakeFirst</code>?</li>
+    </ul>
+    <p class="note">Lulus jika minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0039 (segera): semua potongan tadi dirangkai menjadi tahapan membuat fitur CRUD, beserta versi jawaban 2 menit untuk interview.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Data lanjutan: Kysely &amp; CRUD") · Indeks: <a href="../index.html">semua lesson Node.js</a></p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke saya (agent) di terminal, misalnya: "bagaimana supaya tidak perlu mengoper trx ke setiap method?", "perlukah repository kalau service-nya kecil?", atau "bagaimana menulis integration test repository dengan database sungguhan?"</p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://docs.nestjs.com/fundamentals/custom-providers">[1] NestJS docs: Custom providers</a> ·
+  <a href="https://docs.nestjs.com/fundamentals/lifecycle-events">[2] NestJS docs: Lifecycle events</a> ·
+  <a href="https://github.com/kysely-org/kysely/releases/tag/v0.29.0">[3] Kysely release notes: v0.29.0</a> ·
+  <a href="https://nodejs.org/docs/latest-v24.x/api/modules.html#loading-ecmascript-modules-using-require">[4] Node.js v24 docs: Loading ECMAScript modules using require()</a> ·
+  <a href="https://kysely-org.github.io/kysely-apidoc/classes/Transaction.html">[5] Kysely API: class Transaction</a> ·
+  <a href="https://kysely.dev/docs/recipes/relations">[6] Kysely docs: Relations</a> ·
+  <a href="https://kysely.dev/docs/generating-types">[7] Kysely docs: Generating types</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0037-kysely-lanjutan.html">← 0037 · Kysely lanjutan</a>
+  <a href="0041-mock-interview.html">0041 · Mock interview tiga babak (opsional) →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0038.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
