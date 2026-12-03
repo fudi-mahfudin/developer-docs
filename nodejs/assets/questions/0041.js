@@ -1,6 +1,6 @@
-// Soal lesson 0036 (track Node.js, Penutup) · Mock interview tiga babak: konsep Node, konsep NestJS, live coding di kertas. Format: assets/README.md.
+// Soal lesson 0041 (track Node.js, Penutup) · Mock interview tiga babak: konsep Node, konsep NestJS, live coding di kertas. Format: assets/README.md.
 // Sumber: Node.js v24 API (process.nextTick, stream buffering), Node.js Learn (event loop), NestJS docs (Request lifecycle, Guards,
-// Injection scopes, Validation, Testing). Urutan output soal 0036-01 diverifikasi dengan menjalankannya di Node v24.21.0 (CommonJS).
+// Injection scopes, Validation, Testing). Urutan output soal 0041-01 diverifikasi dengan menjalankannya di Node v24.21.0 (CommonJS).
 QuestionBank.labelTopics({
   "mock-konsep-node": "Mock babak 1: event loop, urutan output, backpressure",
   "mock-konsep-nestjs": "Mock babak 2: DI dan scope, pipeline request, guard vs middleware",
@@ -63,7 +63,7 @@ const LIVE_CODING_SAMPLE = [
 
 QuestionBank.register([
   {
-    id: "0036-01", lesson: "0036", topic: "mock-konsep-node", type: "mc",
+    id: "0041-01", lesson: "0041", topic: "mock-konsep-node", type: "mc",
     prompt: "File CommonJS ini dijalankan dengan Node 24. Apa urutan outputnya?<pre><code>console.log('1');\nsetImmediate(() =&gt; console.log('2'));\nPromise.resolve().then(() =&gt; {\n  console.log('3');\n  process.nextTick(() =&gt; console.log('4'));\n});\nprocess.nextTick(() =&gt; console.log('5'));\n(async () =&gt; {\n  console.log('6');\n  await null;\n  console.log('7');\n})();\nconsole.log('8');</code></pre>",
     options: {
       a: "<code>1 6 8 3 7 5 4 2</code>",
@@ -75,7 +75,7 @@ QuestionBank.register([
     explain: "Kode sinkron dulu: 1, lalu badan async function sampai await (6), lalu 8. Next tick queue dikosongkan (5), lalu microtask queue: 3 dan lanjutan setelah await (7) sesuai urutan masuk antrean. nextTick yang dijadwalkan dari dalam microtask (4) baru jalan setelah microtask queue habis. setImmediate (2) menunggu fase check. Diverifikasi di Node v24.21.0.",
   },
   {
-    id: "0036-02", lesson: "0036", topic: "mock-konsep-node", type: "mc",
+    id: "0041-02", lesson: "0041", topic: "mock-konsep-node", type: "mc",
     prompt: "Saat menyalin file besar ke response HTTP secara manual, <code>res.write(chunk)</code> mengembalikan <code>false</code>. Apa yang seharusnya dilakukan kode Anda?",
     options: {
       a: "Terus menulis karena Node otomatis membuang chunk berlebih",
@@ -87,7 +87,7 @@ QuestionBank.register([
     explain: "false berarti buffer internal Writable sudah melewati highWaterMark: berhenti menulis sampai event 'drain' (Node.js v24 API, Stream buffering). Data tidak dibuang; kalau terus ditulis, memori proses yang membengkak. stream.pipeline() menangani ini otomatis.",
   },
   {
-    id: "0036-03", lesson: "0036", topic: "mock-konsep-nestjs", type: "mc",
+    id: "0041-03", lesson: "0041", topic: "mock-konsep-nestjs", type: "mc",
     prompt: "<code>OrdersService</code> (scope default) meng-inject <code>RequestContext</code> yang ditandai <code>@Injectable({ scope: Scope.REQUEST })</code>. Apa akibatnya pada <code>OrdersService</code>?",
     options: {
       a: "Service itu ikut menjadi request-scoped, dibuat ulang per request",
@@ -99,7 +99,7 @@ QuestionBank.register([
     explain: "Scope REQUEST naik ke atas rantai injeksi: class yang meng-inject provider request-scoped ikut menjadi request-scoped, begitu juga controller yang meng-inject service itu (NestJS docs, Injection scopes). Itu sebabnya scope REQUEST punya biaya performa.",
   },
   {
-    id: "0036-04", lesson: "0036", topic: "mock-konsep-nestjs", type: "mc",
+    id: "0041-04", lesson: "0041", topic: "mock-konsep-nestjs", type: "mc",
     prompt: "Route <code>POST /orders</code> dipasangi <code>RolesGuard</code> (hanya admin) dan <code>ValidationPipe</code> global. User yang sudah login tapi bukan admin mengirim body yang juga tidak valid. Response apa yang ia terima?",
     options: {
       a: "400 Bad Request, karena body divalidasi dulu",
@@ -111,7 +111,7 @@ QuestionBank.register([
     explain: "Urutan pipeline: middleware → guard → interceptor → pipe → handler. Guard dijalankan setelah middleware tetapi sebelum interceptor atau pipe (NestJS docs, Guards), dan guard yang mengembalikan false menghasilkan ForbiddenException (403). Pipe tidak pernah sempat memvalidasi body.",
   },
   {
-    id: "0036-05", lesson: "0036", topic: "mock-live-coding", type: "mc",
+    id: "0041-05", lesson: "0041", topic: "mock-live-coding", type: "mc",
     prompt: "<code>ValidationPipe({ whitelist: true })</code> dipasang global. Client mengirim <code>{ \"name\": \"Kopi\", \"price\": 20000, \"role\": \"admin\" }</code> ke endpoint yang memakai <code>CreateProductDto</code> (hanya <code>name</code> dan <code>price</code> yang berdecorator). Apa yang terjadi?",
     options: {
       a: "Request ditolak 400 karena ada properti tak dikenal",
@@ -123,7 +123,7 @@ QuestionBank.register([
     explain: "whitelist membuang properti yang tidak memakai decorator validasi; baru dengan forbidNonWhitelisted: true properti asing ditolak 400 (NestJS docs, Validation, Stripping properties).",
   },
   {
-    id: "0036-06", lesson: "0036", topic: "mock-live-coding", type: "mc",
+    id: "0041-06", lesson: "0041", topic: "mock-live-coding", type: "mc",
     prompt: "Dalam unit test <code>ProductsService</code> dengan <code>Test.createTestingModule</code>, cara paling sederhana agar <code>PrismaService</code> tidak menyentuh database adalah…",
     options: {
       a: "Jalankan PostgreSQL di Docker lalu kosongkan tabelnya setiap test",
@@ -135,7 +135,7 @@ QuestionBank.register([
     explain: "{ provide: PrismaService, useValue: prismaMock } mengganti provider asli dengan objek berisi jest.fn() (atau overrideProvider(PrismaService).useValue(...)) (NestJS docs, Testing). Database sungguhan untuk e2e/integration test, bukan unit test.",
   },
   {
-    id: "0036-oral-1", lesson: "0036", topic: "mock-konsep-node", type: "oral",
+    id: "0041-oral-1", lesson: "0041", topic: "mock-konsep-node", type: "oral",
     prompt: "Babak 1 (15 menit, lisan): \"Jelaskan event loop Node. Di mana process.nextTick dan Promise dijalankan relatif terhadap setTimeout dan setImmediate? Lalu jelaskan backpressure pada stream: apa yang terjadi kalau Anda mengabaikannya?\"",
     sample: "\"Node menjalankan JavaScript di satu thread; I/O diserahkan ke libuv, dan callback-nya dijalankan event loop. Satu putaran punya fase timers untuk setTimeout/setInterval, pending callbacks, poll untuk callback I/O, check untuk setImmediate, dan close callbacks. Di luar fase itu ada dua antrean yang selalu dikosongkan setiap kali satu callback selesai: next tick queue dulu, lalu microtask queue untuk Promise. Jadi nextTick dan then selalu mendahului timer dan immediate berikutnya. setTimeout 0 vs setImmediate di main module tidak deterministik, tetapi di dalam callback I/O setImmediate selalu duluan. Backpressure: write() mengembalikan false kalau buffer Writable melewati highWaterMark; produsen harus berhenti dan menunggu 'drain'. Kalau diabaikan, data menumpuk di memori sampai proses membengkak. Paling aman memakai stream.pipeline, yang menangani backpressure dan error sekaligus.\"",
     checklist: [
@@ -148,7 +148,7 @@ QuestionBank.register([
     ],
   },
   {
-    id: "0036-oral-2", lesson: "0036", topic: "mock-konsep-nestjs", type: "oral",
+    id: "0041-oral-2", lesson: "0041", topic: "mock-konsep-nestjs", type: "oral",
     prompt: "Babak 2 (15 menit, lisan): \"Bagaimana dependency injection bekerja di NestJS, dan apa beda scope DEFAULT, REQUEST, dan TRANSIENT? Sebutkan urutan pipeline request. Kenapa otorisasi role ditaruh di guard, bukan di middleware?\"",
     sample: "\"Class bertanda @Injectable didaftarkan sebagai provider di sebuah module; IoC container Nest membaca tipe parameter constructor dan menyuntikkan instance-nya. Provider bisa dipakai module lain kalau di-export. Scope DEFAULT berarti singleton, satu instance untuk seluruh aplikasi, dan itu yang direkomendasikan. REQUEST dibuat per request, dan scope itu naik ke atas rantai: siapa pun yang meng-inject-nya ikut request-scoped. TRANSIENT memberi instance baru untuk setiap consumer. Pipeline-nya: middleware, guard, interceptor bagian sebelum, pipe, handler, lalu interceptor bagian sesudah dengan urutan terbalik; exception yang lolos ditangani exception filter. Otorisasi di guard karena guard menerima ExecutionContext, jadi tahu handler mana yang akan jalan dan bisa membaca metadata @Roles lewat Reflector, sedangkan middleware tidak tahu handler berikutnya. Guard juga jalan sebelum pipe, jadi request yang tidak berhak ditolak 403 sebelum body divalidasi.\"",
     checklist: [
@@ -161,7 +161,7 @@ QuestionBank.register([
     ],
   },
   {
-    id: "0036-oral-3", lesson: "0036", topic: "mock-live-coding", type: "oral",
+    id: "0041-oral-3", lesson: "0041", topic: "mock-live-coding", type: "oral",
     prompt: "Babak 3 (15 menit, tulis kode di kertas): endpoint <code>POST /products</code> (hanya admin) dan <code>GET /products/:id</code>. Tulis DTO dengan validasi, <code>RolesGuard</code> beserta decorator <code>@Roles</code>, service yang memakai <code>PrismaService</code>, controller, dan satu unit test service.",
     sample: LIVE_CODING_SAMPLE,
     checklist: [

@@ -236,6 +236,16 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): dokumentasi resmi, RF
 - [BullMQ: Retrying failing jobs](https://docs.bullmq.io/guide/retrying-failing-jobs) dan [Job IDs](https://docs.bullmq.io/guide/jobs/job-ids)
   Use for: `attempts`, backoff fixed/exponential, jitter; `jobId` untuk mencegah job ganda (0034).
 
+### Data lanjutan: Kysely & CRUD (0036–0040)
+
+Sumber primer yang dipakai modul ini. Agent lesson menambahkan halaman spesifik dan "Use for" saat menulis lesson.
+
+- [Kysely: dokumentasi](https://kysely.dev/docs/intro) dan [API reference](https://kysely-org.github.io/kysely-apidoc/): `Kysely<DB>`, dialect, query builder, transaksi, `Migrator` (0036–0038).
+- [kysely-codegen](https://github.com/RobinBlomberg/kysely-codegen): generate interface `Database` dari skema (0037).
+- [node-postgres](https://node-postgres.com/): `Pool` untuk `PostgresDialect` (0036).
+- [PostgreSQL: error codes](https://www.postgresql.org/docs/current/errcodes-appendix.html): `23505` unique_violation (0040).
+- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) dan [RFC 5789: PATCH](https://www.rfc-editor.org/rfc/rfc5789): `PUT` vs `PATCH`, 404, 409, 412 (0039–0040).
+
 ## Bacaan lanjutan (di luar cakupan)
 
 Topik ini sengaja tidak diajarkan di track (MISSION, Out of scope). Baca kalau codebase atau interviewer memakainya.

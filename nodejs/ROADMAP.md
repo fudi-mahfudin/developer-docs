@@ -2,8 +2,8 @@
 
 **Profil:** developer yang pernah membuat API Express sederhana dan memakai TypeScript, tetapi belum mempelajari internals Node dan NestJS secara terstruktur
 **Format interview yang diantisipasi:** pertanyaan konsep lisan + live coding kecil
-**Alokasi:** self-paced, tanpa deadline. 36 lesson ±20 menit, **tanpa lab**: baca, diagram, contoh kode pendek, kuis, latihan lisan dan "tulis kode" di kertas (ADR 0003)
-**Versi:** Node.js 24 LTS, NestJS 12
+**Alokasi:** self-paced, tanpa deadline. 41 lesson ±20 menit, **tanpa lab**: baca, diagram, contoh kode pendek, kuis, latihan lisan dan "tulis kode" di kertas (ADR 0003)
+**Versi:** Node.js 24 LTS, NestJS 12, Kysely 0.29
 **Istilah:** [GLOSSARY.md](./GLOSSARY.md) · **Indeks lesson:** [index.html](./index.html)
 
 | Modul | Lesson | Fokus |
@@ -20,6 +20,7 @@
 | **Review 3** | 0029 | NestJS inti + Pipeline request |
 | Testing & produksi | 0030–0034 | Unit test (Jest), e2e (supertest), config dan logging, shutdown/health/throttle/cache, BullMQ |
 | **Review 4** | 0035 | Data & auth + Testing & produksi + topik lemah Review 1–3 |
-| Penutup | 0036 | Mock interview tiga babak ±45 menit (**opsional, pengecualian durasi**) |
+| Data lanjutan: Kysely & CRUD | 0036–0040 | Kysely dasar, Kysely lanjutan (join, filter dinamis, transaksi, migrasi), Kysely di NestJS, tahapan CRUD + versi jawaban 2 menit, keputusan desain CRUD. **Tanpa review terpisah** (pengecualian ADR 0003: modul sebelumnya sudah diuji di 0035), diuji lewat mock 0041 |
+| Penutup | 0041 | Mock interview tiga babak ±45 menit (**opsional, pengecualian durasi**) |
 
-Menjelang interview: baca ulang dua reference, [urutan event loop](reference/urutan-event-loop.html) dan [pipeline request NestJS](reference/pipeline-request-nestjs.html), lalu ulangi mock 0036.
+Menjelang interview: baca ulang dua reference, [urutan event loop](reference/urutan-event-loop.html) dan [pipeline request NestJS](reference/pipeline-request-nestjs.html), lalu ulangi mock 0041. (Reference tahapan CRUD ditambahkan bersama lesson 0039.)

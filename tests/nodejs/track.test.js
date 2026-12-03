@@ -1,6 +1,6 @@
 // Run from repo root: node --test
 // Track Node.js + NestJS (nodejs/): aturan ADR 0003 untuk setiap bank soal nodejs/assets/questions/NNNN.js,
-// dan setiap lesson 0001–0036 di nodejs/index.html tersedia, ada, memuat komponen bersama dari ../../assets/,
+// dan setiap lesson 0001–0041 di nodejs/index.html tersedia (kecuali yang masih "segera"), ada, memuat komponen bersama dari ../../assets/,
 // memuat bank soalnya sendiri (kecuali review), bernavigasi ke lesson sebelum/sesudahnya, dan tidak merujuk track lain.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -19,21 +19,26 @@ const lessons = [...index.matchAll(/<li class="tersedia[^"]*"><span class="num">
 const nums = [...index.matchAll(/<span class="num">(\d{4})<\/span>/g)].map(m => m[1]);
 const LAST = nums[nums.length - 1];
 const SEAMS = ["0012", "0020", "0029", "0035"];
-const MOCK = "0036";
+const MOCK = "0041";
 
-test("nodejs index lists lessons 0001–0036 in order, with the four delayed reviews as seams", () => {
-  assert.deepEqual(nums, Array.from({ length: 36 }, (_, i) => String(i + 1).padStart(4, "0")));
+test("nodejs index lists lessons 0001–0041 in order, with the four delayed reviews as seams", () => {
+  assert.deepEqual(nums, Array.from({ length: 41 }, (_, i) => String(i + 1).padStart(4, "0")));
   const seams = [...index.matchAll(/<li class="[a-z]+ seam"><span class="num">(\d{4})<\/span>/g)].map(m => m[1]);
   assert.deepEqual(seams, SEAMS);
 });
 
-test("nodejs: every lesson is tersedia, and every non-review lesson has its own question bank", () => {
-  assert.deepEqual(lessons.map(l => l.num), nums, "semua lesson di index harus tersedia");
-  assert.deepEqual(questionNums, nums.filter(n => !SEAMS.includes(n)), "bank soal per lesson non-review");
+// Lesson "segera" hanya boleh di modul yang sedang dikerjakan (Data lanjutan, 0036–0040).
+const PENDING_OK = ["0036", "0037", "0038", "0039", "0040"];
+const segera = [...index.matchAll(/<li class="segera"><span class="num">(\d{4})<\/span>/g)].map(m => m[1]);
+
+test("nodejs: every lesson is tersedia (or segera inside the module in progress), and every available non-review lesson has its own question bank", () => {
+  segera.forEach(n => assert.ok(PENDING_OK.includes(n), `${n} masih segera`));
+  assert.deepEqual(lessons.map(l => l.num), nums.filter(n => !segera.includes(n)), "semua lesson di index harus tersedia");
+  assert.deepEqual(questionNums, lessons.map(l => l.num).filter(n => !SEAMS.includes(n)), "bank soal per lesson non-review");
 });
 
-test("nodejs index marks the 0036 mock interview as optional, ±45 menit", () => {
-  const li = (index.match(/<li [^>]*><span class="num">0036<\/span>.*<\/li>/) || [])[0] || "";
+test("nodejs index marks the 0041 mock interview as optional, ±45 menit", () => {
+  const li = (index.match(/<li [^>]*><span class="num">0041<\/span>.*<\/li>/) || [])[0] || "";
   assert.match(li, /opsional/);
   assert.match(li, /±45 menit/);
 });
@@ -90,7 +95,7 @@ questionNums.forEach(num => {
   });
 });
 
-lessons.forEach(({ num, href }) => {
+lessons.forEach(({ num, href }, i) => {
   test(`nodejs ${num}: lesson page exists, loads shared assets, links its neighbours, stays self-contained`, () => {
     const html = read(href);
     assert.match(html, /href="\.\.\/\.\.\/assets\/style\.css"/);
@@ -106,8 +111,9 @@ lessons.forEach(({ num, href }) => {
     if (!SEAMS.includes(num)) assert.ok(scripts.includes(`../assets/questions/${num}.js`), `lesson belum memuat bank soal ${num}`);
     assert.doesNotMatch(html, /href="[^"]*\.\.\/(dotnet|fhir|sysdesign)\//, `${href}: track mandiri, jangan menautkan track lain`);
     const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    const prev = String(Number(num) - 1).padStart(4, "0");
-    const next = String(Number(num) + 1).padStart(4, "0");
+    // Tetangga = lesson tersedia sebelum/sesudahnya di index (lesson "segera" dilewati).
+    const prev = (lessons[i - 1] || {}).num;
+    const next = (lessons[i + 1] || {}).num;
     if (num !== "0001") assert.match(nav, new RegExp(`href="${prev}-[\\w-]+\\.html"`), `nav belum menautkan ${prev}`);
     if (num !== LAST) assert.match(nav, new RegExp(`href="${next}-[\\w-]+\\.html"`), `nav belum menautkan ${next}`);
     if (num === "0001" || num === LAST) assert.match(nav, /href="\.\.\/index\.html"/, `nav ${num} harus menautkan indeks`);
@@ -125,8 +131,8 @@ const references = listDir("reference").filter(f => f.endsWith(".html")).map(f =
   });
 });
 
-// Spec: contoh kode pendek, maksimal 20 baris per blok <pre>. Pengecualian: jawaban model lengkap di mock 0036.
-test("nodejs lessons keep every code block at 20 lines or fewer (except the 0036 model answer)", () => {
+// Spec: contoh kode pendek, maksimal 20 baris per blok <pre>. Pengecualian: jawaban model lengkap di mock 0041.
+test("nodejs lessons keep every code block at 20 lines or fewer (except the 0041 model answer)", () => {
   lessons.filter(l => l.num !== MOCK).forEach(({ href }) => {
     const html = read(href);
     [...html.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g)].forEach(m => {

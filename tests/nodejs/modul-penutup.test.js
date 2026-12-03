@@ -1,5 +1,5 @@
 // Run from repo root: node --test
-// Track Node.js, Penutup: mock interview 0036 (opsional, ±45 menit, pengecualian durasi, timer 3 segmen, tiga babak:
+// Track Node.js, Penutup: mock interview 0041 (opsional, ±45 menit, pengecualian durasi, timer 3 segmen, tiga babak:
 // konsep Node, konsep NestJS, live coding di kertas; jawaban contoh dan checklist penilaian per babak) dan dua cheat sheet
 // di nodejs/reference/ yang merangkum lesson yang sudah ada, ditautkan dari index dan ROADMAP.
 // Aturan umum (bank ≥ 4 mc + ≥ 1 oral, kata opsi, kicker, nav ke tetangga, sumber primer) diuji track.test.js.
@@ -13,13 +13,13 @@ const { ROOT, forTrack, assertCitesNumbered } = require("../helpers.js");
 
 const nj = forTrack("nodejs");
 const read = nj.read;
-const MOCK = "lessons/0036-mock-interview.html";
+const MOCK = "lessons/0041-mock-interview.html";
 const TOPICS = ["mock-konsep-node", "mock-konsep-nestjs", "mock-live-coding"];
 const REFS = ["urutan-event-loop.html", "pipeline-request-nestjs.html"];
 
-test("0036 bank: mock- topics, >=2 mc per topic, one oral per babak, live coding oral is a 'tulis kode' question", () => {
-  nj.assertModuleTopics({ "0036": { topics: TOPICS } }, "mock-");
-  const { oral } = nj.lessonQuestions("0036");
+test("0041 bank: mock- topics, >=2 mc per topic, one oral per babak, live coding oral is a 'tulis kode' question", () => {
+  nj.assertModuleTopics({ "0041": { topics: TOPICS } }, "mock-");
+  const { oral } = nj.lessonQuestions("0041");
   TOPICS.forEach(t => assert.ok(oral.some(q => q.topic === t), `butuh soal lisan untuk ${t}`));
   const code = oral.find(q => q.topic === "mock-live-coding");
   assert.match(code.sample, /<pre><code>/, "live coding: jawaban contoh berupa kode");
@@ -59,17 +59,17 @@ const babakParts = html => {
   return starts.map((s, i) => html.slice(s, starts[i + 1] || end));
 };
 
-test("0036 is an optional 45-minute mock with a 3-segment timer, one win, cites, no lab", () => {
+test("0041 is an optional 45-minute mock with a 3-segment timer, one win, cites, no lab", () => {
   const html = read(MOCK);
-  assert.match(html, /<div class="kicker">Lesson 0036 · Node\.js · Penutup · ±45 menit · opsional, pengecualian durasi<\/div>/);
+  assert.match(html, /<div class="kicker">Lesson 0041 · Node\.js · Penutup · ±45 menit · opsional, pengecualian durasi<\/div>/);
   assert.ok(html.includes('<div class="timer" data-segments="Konsep Node:15,Konsep NestJS:15,Live coding:15"></div>'), "timer 3 segmen");
   assert.ok(html.includes('<script src="../../assets/timer.js"></script>'), "memuat timer.js");
   assert.equal((html.match(/<div class="win">/g) || []).length, 1);
-  assertCitesNumbered(html, "0036");
+  assertCitesNumbered(html, "0041");
   assert.doesNotMatch(html, /hands-on\.js|class="script"|sql-exercise/, "tanpa lab");
 });
 
-test("0036 has three babak, each with a sample answer in <details> and a self-scoring checklist", () => {
+test("0041 has three babak, each with a sample answer in <details> and a self-scoring checklist", () => {
   const parts = babakParts(read(MOCK));
   parts.forEach((part, i) => {
     assert.match(part, new RegExp(`<details>\\s*<summary>Lihat jawaban contoh babak ${i + 1}</summary>`), `babak ${i + 1}: jawaban contoh`);
@@ -81,19 +81,19 @@ test("0036 has three babak, each with a sample answer in <details> and a self-sc
   ["scope", "dependency injection", "middleware", "guard", "pipe", "interceptor", "executioncontext"].forEach(k => assert.ok(t[1].includes(k), `babak 2 belum membahas ${k}`));
   ["dto", "validationpipe", "rolesguard", "prismaservice", "test.createtestingmodule", "jest.fn"].forEach(k => assert.ok(t[2].includes(k), `babak 3 belum membahas ${k}`));
   assert.match(parts[2], /<pre><code>/, "babak 3: jawaban contoh berupa kode");
-  assert.equal(nj.lessonQuestions("0036").oral.length, 3, "blok lisan statis = soal lisan bank");
+  assert.equal(nj.lessonQuestions("0041").oral.length, 3, "blok lisan statis = soal lisan bank");
 });
 
-test("0036 babak 1 has an output-order question whose key matches what Node 24 prints", () => {
+test("0041 babak 1 has an output-order question whose key matches what Node 24 prints", () => {
   const [babak1] = babakParts(read(MOCK));
   assert.equal(outputQuestions(babak1).length, 1, "babak 1: satu soal tebak urutan output");
-  assertOutputsMatchNode(babak1, "0036");
+  assertOutputsMatchNode(babak1, "0041");
 });
 
-test("0036 quizzes every mock topic and links both cheat sheets; nav: 0035 back, index last", () => {
+test("0041 quizzes every mock topic and links both cheat sheets; nav: 0035 back, index last", () => {
   const html = read(MOCK);
-  TOPICS.forEach(t => assert.match(html, new RegExp(`data-bank-lesson="0036" data-bank-topic="[^"]*${t}`), `kuis ${t}`));
-  REFS.forEach(f => assert.ok(html.includes(`href="../reference/${f}"`), `0036 belum menautkan ${f}`));
+  TOPICS.forEach(t => assert.match(html, new RegExp(`data-bank-lesson="0041" data-bank-topic="[^"]*${t}`), `kuis ${t}`));
+  REFS.forEach(f => assert.ok(html.includes(`href="../reference/${f}"`), `0041 belum menautkan ${f}`));
   const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
   assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ["0035-review-data-testing.html", "../index.html"]);
 });
@@ -144,9 +144,9 @@ test("pipeline reference: execution order flow and a 'kebutuhan → pakai yang m
     .forEach(([need, pick]) => assert.ok(rows.some(([n, p]) => n.includes(need) && p === pick), `baris ${need} → ${pick}`));
 });
 
-test("index and ROADMAP link 0036 and both references; glossary records the mock slugs", () => {
+test("index and ROADMAP link 0041 and both references; glossary records the mock slugs", () => {
   const index = read("index.html");
-  nj.assertListedAsTersedia({ "0036": { file: "0036-mock-interview.html" } });
+  nj.assertListedAsTersedia({ "0041": { file: "0041-mock-interview.html" } });
   const roadmap = read("ROADMAP.md");
   REFS.forEach(f => {
     assert.ok(index.includes(`href="reference/${f}"`), `index belum menautkan ${f}`);
