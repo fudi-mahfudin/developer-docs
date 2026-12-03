@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0025 · Review 2: Scope &amp; estimasi</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0025 · Sole Dev · Review · ±20 menit · seam penguasaan</div>
+  <h1>Review 2: Scope &amp; estimasi</h1>
+  <p class="subtitle">Tanpa materi baru: soal kuis dan lisan dari modul sebelumnya, diacak bersama (interleaving).</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> keluar dengan daftar jujur topik yang <em>benar-benar menempel</em> dari modul Scope &amp; estimasi (0012–0018), dan yang perlu diulang.
+</div>
+
+<p class="note">
+  Review ini <strong>sengaja tertunda satu modul</strong>: modul Scope &amp; estimasi (0012–0018) diuji setelah Anda menyelesaikan modul Keputusan teknis (0020–0024). Jeda itu membuat skornya mengukur ingatan (retensi), bukan hafalan beberapa menit sebelumnya (fluency). Tanpa materi baru.
+</p>
+
+<h2>Aturan main</h2>
+<ol>
+  <li><strong>Jangan buka catatan, lesson, reference, atau tab lain.</strong> Yang diuji adalah kemampuan Anda menjawab Pak Hendra saat ia meminta tanggal, menambah fitur di tengah jalan, atau ingin semuanya sekaligus, tanpa catatan. Kalau Anda mengintip, hasilnya tidak berarti.</li>
+  <li><strong>Soal kuis:</strong> pilih satu jawaban. Ada tepat satu soal kuis untuk setiap topik modul yang diuji (14 topik = 14 kuis), jadi setiap topik diuji minimal sekali.</li>
+  <li><strong>Soal lisan:</strong> setiap soal lisan adalah role-play mini: persona CV Maju Bersama mengucapkan sesuatu, dan Anda menjawab dengan suara keras (±60–90 detik, boleh direkam di ponsel) <em>sebelum</em> membuka checklist. Lalu centang hanya poin yang benar-benar Anda ucapkan, bukan yang "sebenarnya tahu".</li>
+  <li><strong>Kriteria lulus per topik:</strong> soal kuis acak dijawab benar, dan soal lisan topik itu lulus (minimal 2/3 poin checklist dicentang, misalnya 4 dari 6). Satu kesalahan di topik itu = topik lemah.
+    Topik yang kuisnya benar tapi tidak mendapat soal lisan tampil sebagai <em>Kuis lulus, lisan belum diuji</em> dan belum dihitung lulus.</li>
+</ol>
+
+<p class="note">
+  Urutan soal mengikuti seed yang tampil di bawah. Tombol "Acak ulang" membuat set baru, tapi kerjakan <strong>set pertama</strong> sampai selesai sebelum mengacak ulang; hasil set pertama itulah yang dilaporkan.
+  Untuk mengulang set yang sama nanti, tambahkan <code>?seed=NNN</code> di URL. Hanya 3 soal lisan yang ditarik dari 7 yang ada, jadi topik lain bisa diuji lewat <code>?seed=</code> berbeda di sesi berikutnya (pengulangan berjarak).
+</p>
+
+<!--
+  Pengaturan review (cara agent mengubahnya):
+  - data-lessons = lesson modul yang diuji (semua topiknya ikut).
+  - data-mc = jumlah topik kuis di pool (sekarang 14: scope- 14), supaya draw() menarik tepat satu kuis per topik.
+    Hitung ulang bila bank soal modul itu mendapat topik baru; tests/soledev/review.test.js memeriksanya.
+  - data-oral = 3, supaya review muat ±20 menit.
+  - data-topics: kosong. Untuk sesi ulang (topik lemah), isi slug lemah dan pakai ?seed= baru.
+-->
+<div class="review" data-title="Review 2: Scope &amp; estimasi" data-lessons="0012,0013,0014,0015,0016,0017,0018"
+     data-topics="" data-mc="14" data-oral="3"></div>
+
+<section class="exercise">
+  <h2>Setelah selesai: laporkan hasilnya ke agent</h2>
+  <ol>
+    <li>Setelah semua soal dijawab, ringkasan per topik muncul di bawah soal terakhir.</li>
+    <li>Tekan <strong>Salin</strong> (atau blok teks di kotak ringkasan), lalu <strong>tempel ke agent</strong> di terminal, misalnya:
+      <em>"Ini hasil review 0025 Sole Dev, tolong dicatat."</em></li>
+    <li>Agent menulis learning record "sudah dikuasai" di <code>soledev/learning-records/</code> <strong>hanya untuk topik yang lulus</strong> (kuis benar dan lisan lulus), dengan seed dan skor sebagai bukti.
+      Topik <em>Kuis lulus, lisan belum diuji</em> dicatat di NOTES saja, tanpa learning record.</li>
+    <li>Topik yang lemah dicatat sebagai baris "Topik lemah Sole Dev 0025: …" di <code>soledev/NOTES.md</code>, lalu dimasukkan ke <code>data-topics</code> Review 4 (0038) supaya diuji lagi sebelum mock.</li>
+  </ol>
+  <p class="note">Hanya hasil review 0019, 0025, 0032, dan 0038 yang dicatat sebagai bukti penguasaan Sole Dev. Skor kuis di lesson biasa tidak dihitung.</p>
+</section>
+
+<h2>Kalau ada topik lemah</h2>
+<p>
+  Jangan baca ulang seluruh modul. Buka hanya lesson yang memuat topik itu (label topik di ringkasan menyebut modul dan topiknya; slug yang dicatat agent ada di tabel ini), baca contoh lengkap dan bagian "Kenapa ini bekerja", lalu tutup dan jawab lagi soal lisannya dengan suara keras.
+</p>
+<table>
+  <thead><tr><th>Slug topik</th><th>Lesson</th></tr></thead>
+  <tbody>
+    <tr><td><code>scope-user-story</code>, <code>scope-acceptance-criteria</code></td><td>0012 · User story dan acceptance criteria</td></tr>
+    <tr><td><code>scope-non-fungsional</code>, <code>scope-hak-akses</code></td><td>0013 · Kebutuhan non-fungsional</td></tr>
+    <tr><td><code>scope-mvp-irisan</code>, <code>scope-memotong-scope</code></td><td>0014 · MVP sebagai irisan pertama</td></tr>
+    <tr><td><code>scope-moscow</code>, <code>scope-dampak-vs-usaha</code></td><td>0015 · Prioritisasi</td></tr>
+    <tr><td><code>scope-belum-sekarang</code>, <code>scope-change-request</code></td><td>0016 · "Belum sekarang"</td></tr>
+    <tr><td><code>scope-estimasi-rentang</code>, <code>scope-cone-of-uncertainty</code></td><td>0017 · Estimasi dalam rentang</td></tr>
+    <tr><td><code>scope-one-pager</code>, <code>scope-definisi-selesai</code></td><td>0018 · Kesepakatan tertulis</td></tr>
+  </tbody>
+</table>
+<p>
+  Kalau yang lemah adalah soal lisan (kuisnya benar), masalahnya biasanya bukan pemahaman, melainkan kebiasaan bicara: Anda tahu estimasi harus berupa rentang dengan asumsi, tapi saat Pak Hendra mendesak "saya perlu tanggal", Anda langsung menyebut satu angka; atau Anda tahu jawabannya "belum sekarang", tapi yang keluar adalah "bisa, Pak".
+  Latih lagi dengan agent: minta agent memerankan persona yang sama dan menilai jawaban Anda dengan checklist soal itu.
+</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> · Indeks: <a href="../index.html">semua lesson Sole Dev</a></p>
+
+<p class="ask">Ada yang belum jelas setelah review? Tanyakan ke saya (agent) di terminal, misalnya: "Kenapa definisi selesai ditentukan oleh centang user, bukan oleh saya?", "Perankan Pak Hendra untuk topik scope-belum-sekarang dan nilai jawaban saya."</p>
+
+<nav class="lesson-nav">
+  <a href="0024-mencatat-keputusan.html">← 0024 · Mencatat keputusan</a>
+  <a href="0026-rilis-bertahap.html">0026 · Rilis bertahap →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0012.js"></script>
+<script src="../assets/questions/0013.js"></script>
+<script src="../assets/questions/0014.js"></script>
+<script src="../assets/questions/0015.js"></script>
+<script src="../assets/questions/0016.js"></script>
+<script src="../assets/questions/0017.js"></script>
+<script src="../assets/questions/0018.js"></script>
+<script src="../../assets/review.js"></script>
+</body>
+</html>

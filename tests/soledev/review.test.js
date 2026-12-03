@@ -18,7 +18,7 @@ const lessonFile = num => fs.readdirSync(path.join(ROOT, TRACK, "lessons")).find
 const REVIEWS = [
   { num: "0019", sources: lessonRange(1, 11), prefixes: ["peran-", "gali-"] },
 
-  // { num: "0025", sources: lessonRange(12, 18), prefixes: ["scope-"] },
+  { num: "0025", sources: lessonRange(12, 18), prefixes: ["scope-"] },
 
   // { num: "0032", sources: lessonRange(20, 24), prefixes: ["putus-"] },
 
