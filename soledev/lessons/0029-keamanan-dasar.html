@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0029 · Keamanan dasar: akun per orang, MFA, least privilege, offboarding</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0029 · Sole Dev · Modul Delivery &amp; operasional · ±20 menit</div>
+  <h1>Keamanan dasar: akun per orang, MFA, least privilege, offboarding</h1>
+  <p class="subtitle">Sebagian besar keamanan di perusahaan kecil bukan soal serangan canggih, tetapi soal siapa memegang akun apa. Akun per orang, hak secukupnya, MFA di akun penting, dan akun ditutup di hari terakhir karyawan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyusun matriks hak akses CV Maju Bersama dari kebutuhan K9–K11, memilih di mana MFA dan password
+  manager wajib, dan menjalankan offboarding saat seorang sales berhenti, lalu menjelaskan alasannya ke Pak Hendra yang ingin "satu akun untuk semua sales, biar gampang".
+</div>
+
+<h2>1. Akun per orang dan least privilege</h2>
+<p>
+  Di modul Scope, Pak Hendra menyepakati tiga kebutuhan akses (lesson 0013): <strong>K9</strong> akun per orang, <strong>K10</strong> harga beli dan
+  margin hanya untuk Pak Hendra dan Bu Sari, <strong>K11</strong> harga nego hanya untuk sales pembuat order, Bu Sari, dan Pak Hendra. Pemicunya
+  nyata: bulan sebelumnya seorang pelanggan protes karena tahu harga nego temannya.
+</p>
+<p>
+  <strong>Akun per orang</strong> berarti tidak ada akun bersama seperti "sales" atau "gudang". Tiga alasannya bisa dijelaskan tanpa jargon: setiap
+  perubahan tercatat atas nama orang yang melakukannya; hak bisa diatur per orang (K10, K11); dan saat seseorang berhenti, cukup satu akun yang
+  ditutup tanpa mengganti password semua orang.
+</p>
+<p>
+  <strong>Least privilege</strong> adalah prinsip keamanan bahwa hak akses pengguna dibatasi pada yang minimum diperlukan untuk menyelesaikan
+  tugasnya<sup class="cite"><a href="https://csrc.nist.gov/glossary/term/least_privilege">[1]</a></sup>. Di CV Maju Bersama, artinya setiap peran
+  hanya melihat dan mengubah yang ia butuhkan untuk pekerjaannya, bukan "semua orang lihat semua, kan sesama karyawan".
+</p>
+<table>
+  <thead><tr><th>Peran</th><th>Stok bebas</th><th>Kirim order</th><th>Harga nego</th><th>Harga beli / margin</th><th>Catat muat</th><th>Kelola akun</th></tr></thead>
+  <tbody>
+    <tr><td>Sales (Dodi dan lima lainnya)</td><td>Lihat</td><td>Ya</td><td>Hanya order sendiri</td><td>Tidak</td><td>Tidak</td><td>Tidak</td></tr>
+    <tr><td>Admin order</td><td>Lihat</td><td>Masukkan order WA (rencana kembali)</td><td>Hanya order yang ia masukkan</td><td>Tidak</td><td>Tidak</td><td>Tidak</td></tr>
+    <tr><td>Bu Rina (gudang)</td><td>Lihat dan ubah</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya</td><td>Tidak</td></tr>
+    <tr><td>Bu Sari (akuntan)</td><td>Lihat</td><td>Tidak</td><td>Semua</td><td>Ya</td><td>Tidak</td><td>Tidak</td></tr>
+    <tr><td>Pak Hendra (owner)</td><td>Lihat</td><td>Tidak</td><td>Semua</td><td>Ya</td><td>Tidak</td><td>Ya</td></tr>
+    <tr><td>Dev</td><td colspan="5">Akses teknis untuk perawatan; perubahan data langsung hanya atas permintaan tertulis dan dicatat</td><td>Ya</td></tr>
+  </tbody>
+</table>
+<p>Matriks ini ditunjukkan ke Pak Hendra dan disetujui, karena yang menentukan siapa boleh melihat apa adalah pemilik usaha, bukan dev.</p>
+
+<h2>2. MFA dan password manager</h2>
+<p>
+  <strong>MFA</strong> (multi-factor authentication) meminta bukti kedua selain password, misalnya kode dari aplikasi di HP. CISA menyebut MFA
+  sebagai pendekatan berlapis untuk mengamankan akun, dan pengguna yang mengaktifkan MFA jauh lebih kecil kemungkinannya dibobol; kalau password
+  bocor, faktor kedua tetap menghalangi<sup class="cite"><a href="https://www.cisa.gov/MFA">[2]</a></sup>.
+</p>
+<p>
+  Di mana MFA wajib? Mulai dari akun yang kalau dibobol merusak semuanya: <strong>akun layanan</strong> (hosting, database, domain, repository kode,
+  email perusahaan, software akuntansi Bu Sari, dan password manager itu sendiri). Semua akun layanan itu atas nama perusahaan (lesson 0021),
+  dengan Pak Hendra sebagai pemilik dan Anda sebagai pengelola. Di aplikasi order–stok, MFA wajib untuk akun yang bisa melihat harga beli
+  (Pak Hendra, Bu Sari) dan akun pengelola. Untuk sales, password unik ditambah sesi yang bisa dikeluarkan dari jauh dulu; MFA untuk sales
+  ditinjau ulang kalau ada kejadian.
+</p>
+<p>
+  <strong>Password manager</strong> adalah program yang membuat, menyimpan, dan mengisi password; pemakainya hanya perlu mengingat satu password
+  kuat. CISA menyarankan password yang berbeda dan kuat untuk setiap akun, dibuat dengan password manager<sup class="cite"><a href="https://www.cisa.gov/secure-our-world/use-strong-passwords">[3]</a></sup>.
+  Untuk CV Maju Bersama: satu password manager perusahaan berisi semua akun layanan dan kunci backup (lesson 0027), dengan akses darurat untuk
+  Pak Hendra. Kalau Anda tertabrak motor besok, perusahaan tetap bisa masuk ke semua sistemnya.
+</p>
+
+<h2>3. Contoh lengkap: akun bersama dan sales yang berhenti</h2>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Akun per orang itu repot. Bikin satu akun "sales" saja, password-nya majubersama, semua sales pakai. Kan sama-sama orang kita.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya paham, Pak, lebih cepat di awal. Tapi ingat pelanggan yang protes karena tahu harga nego temannya bulan lalu? Kalau semua sales satu akun, semua sales melihat semua harga nego, dan kita kembali ke masalah itu.</p>
+  <p class="transcript-note">Dev menjawab dengan kejadian yang owner sendiri alami (K11), bukan dengan "itu tidak sesuai best practice".</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Hm. Ada lagi?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dua, Pak. Kalau ada order salah, kita tidak tahu siapa yang memasukkan. Dan kalau satu sales berhenti, password-nya harus diganti untuk lima sales lain, dan dia tetap bisa masuk sampai semua diberi tahu. Dengan akun per orang, saya tutup satu akun di hari terakhirnya, selesai.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke, per orang. Tapi jangan bikin sales ribet.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sales cukup password sendiri, HP-nya tetap login. Yang pakai kode tambahan di HP hanya Bapak, Bu Sari, dan saya, karena akun kita bisa melihat harga beli.</p>
+</div>
+<p>
+  Tiga bulan setelah cutover, salah satu sales mengundurkan diri. Ia memakai HP pribadi untuk aplikasi (lesson 0013), dan pelanggannya ada di
+  aplikasi. Checklist yang dijalankan di hari terakhirnya:
+</p>
+<table>
+  <thead><tr><th>Offboarding sales</th><th>Kapan</th><th>Siapa</th></tr></thead>
+  <tbody>
+    <tr><td>Pak Hendra memutuskan pelanggannya dipindah ke sales mana</td><td>Sebelum hari terakhir</td><td>Pak Hendra</td></tr>
+    <tr><td>Order yang masih berjalan dipindah ke sales pengganti</td><td>Hari terakhir</td><td>Dev + admin order</td></tr>
+    <tr><td>Akun dinonaktifkan (bukan dihapus: riwayat order tetap atas namanya)</td><td>Hari terakhir, sore</td><td>Dev</td></tr>
+    <tr><td>Semua sesi di HP pribadinya dikeluarkan dari jauh</td><td>Bersamaan dengan nonaktif akun</td><td>Dev</td></tr>
+    <tr><td>Dikeluarkan dari grup WA order; password bersama yang pernah ia tahu (wifi gudang) diganti</td><td>Hari terakhir</td><td>Admin order + dev</td></tr>
+    <tr><td>Daftar akun diperbarui, dicek ulang seminggu kemudian</td><td>Hari terakhir + 7 hari</td><td>Dev</td></tr>
+  </tbody>
+</table>
+<p>
+  Offboarding yang sama berlaku untuk Anda sendiri suatu hari nanti: karena semua akun layanan atas nama perusahaan dan tersimpan di password
+  manager perusahaan, Anda bisa pergi tanpa membawa kunci perusahaan. Topik penerus dibahas lagi di modul Komunikasi.
+</p>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: akun bersama, akun layanan atas nama dev</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Mas, ada order harga nego di bawah harga beli. Siapa yang masukkan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Masuknya dari akun "sales", Bu, jadi tidak ketahuan siapa. Dan sales yang kemarin keluar masih tahu password-nya.</p>
+  <p class="transcript-note">Tidak ada jejak, tidak ada batas hak, dan orang yang sudah keluar masih punya akses. Kalau akun hosting juga atas nama pribadi dev, perusahaan bahkan tidak memegang sistemnya sendiri.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: akun per orang, hak secukupnya, ditutup di hari terakhir</p>
+  <p class="line dev"><span class="speaker">Dev</span> Order itu dimasukkan dari akun Dodi kemarin pukul 10.12, Bu. Akun sales yang berhenti sudah nonaktif sejak Jumat sore dan sesinya di HP sudah dikeluarkan.</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Oke, saya tanya Dodi langsung.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Akun</td><td>Satu akun bersama per bagian</td><td>Akun per orang (K9)</td></tr>
+    <tr><td>Hak akses</td><td>Semua lihat semua</td><td>Least privilege, matriks disetujui owner (K10, K11)</td></tr>
+    <tr><td>Akun layanan</td><td>Atas nama dev, password di kepala dev</td><td>Atas nama perusahaan, MFA, di password manager dengan akses darurat owner</td></tr>
+    <tr><td>Karyawan berhenti</td><td>Ganti password semua orang, atau lupa</td><td>Checklist offboarding di hari terakhir</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Keamanan dijual lewat masalah yang owner kenal</strong>: harga nego yang bocor, order yang tidak jelas pembuatnya, mantan karyawan yang masih bisa masuk.</li>
+  <li><strong>MFA ditempatkan di mana kerugiannya paling besar</strong>, sehingga sales tidak dibebani tanpa alasan dan akun penting tetap terlindungi.</li>
+  <li><strong>Password manager perusahaan mengurangi risiko satu orang</strong>: perusahaan tetap memegang semua kuncinya walaupun dev tidak ada.</li>
+  <li><strong>Di interview</strong>, pertanyaan "bagaimana dengan keamanan?" dijawab paling kuat dengan matriks akses dan checklist offboarding, bukan daftar teknologi.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Akun per orang, least privilege, offboarding</h2>
+  <div class="quiz" data-bank-lesson="0029" data-bank-topic="ops-akun-dan-akses" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — MFA dan password manager</h2>
+  <div class="quiz" data-bank-lesson="0029" data-bank-topic="ops-mfa-password" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Bikin satu akun 'sales' saja buat semua sales, password-nya gampang. Kenapa harus ribet satu-satu?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya paham, Pak, satu akun lebih cepat di awal. Tapi ingat pelanggan yang protes karena tahu harga nego temannya? Dengan satu akun, semua
+      sales melihat semua harga nego, dan masalah itu kembali. Kalau ada order salah, kita juga tidak tahu siapa yang memasukkan. Dan kalau satu
+      sales berhenti, password harus diganti untuk semua, sementara dia masih bisa masuk. Dengan akun per orang, tiap sales hanya melihat order
+      dan harga nego miliknya, dan di hari terakhir saya tutup satu akun itu saja. Untuk sales tetap sederhana: password sendiri, HP tetap login.
+      Kode tambahan di HP hanya untuk Bapak, Bu Sari, dan saya, karena akun kita bisa melihat harga beli. Siapa boleh lihat apa, saya tuliskan
+      dalam satu tabel untuk Bapak setujui."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>mengakui alasan owner (lebih cepat, lebih mudah)?</li>
+      <li>menghubungkan dengan kejadian nyata (harga nego bocor, K11)?</li>
+      <li>menyebut jejak siapa melakukan apa?</li>
+      <li>menyebut menutup akun saat karyawan berhenti (offboarding)?</li>
+      <li>menempatkan MFA di akun penting tanpa membebani semua sales?</li>
+      <li>meminta owner menyetujui siapa boleh melihat apa?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0030: akun dan hak akses melindungi data. Data pelanggan sendiri, nama, nomor HP, alamat proyek, punya aturan hukumnya. Apa yang wajib Anda ketahui sebagai dev?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Delivery &amp; operasional") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://csrc.nist.gov/glossary/term/least_privilege">[1] NIST CSRC Glossary — least privilege</a> ·
+  <a href="https://www.cisa.gov/MFA">[2] CISA — More than a Password (MFA)</a> ·
+  <a href="https://www.cisa.gov/secure-our-world/use-strong-passwords">[3] CISA — Use Strong Passwords</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0028-monitoring-sederhana.html">← 0028 · Monitoring sederhana</a>
+  <a href="0030-data-pribadi.html">0030 · Data pribadi pelanggan →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0029.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

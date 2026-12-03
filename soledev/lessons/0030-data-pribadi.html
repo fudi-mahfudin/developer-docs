@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0030 · Data pribadi pelanggan dan UU PDP</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0030 · Sole Dev · Modul Delivery &amp; operasional · ±20 menit</div>
+  <h1>Data pribadi pelanggan dan UU PDP</h1>
+  <p class="subtitle">Nama, nomor HP, dan alamat proyek pelanggan adalah data pribadi. Dev tidak perlu menjadi ahli hukum, tetapi harus tahu data apa yang dipegang, untuk apa, siapa yang boleh melihat, berapa lama disimpan, dan apa yang terjadi kalau bocor.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membuat inventaris data pribadi aplikasi order–stok CV Maju Bersama (untuk apa, dasar pemrosesan,
+  siapa boleh melihat, retensi), menanggapi permintaan memakai data pelanggan untuk tujuan lain, dan menjelaskan kewajiban pemberitahuan
+  kebocoran menurut UU PDP ke Pak Hendra.
+</div>
+
+<p class="note">
+  Lesson ini menjelaskan isi undang-undang supaya Anda bisa bertanya dan merancang dengan benar. Ini bukan nasihat hukum. Keputusan tentang
+  kewajiban hukum perusahaan diambil Pak Hendra, sebaiknya bersama konsultan hukum. Pasal yang dikutip di bawah dicek pada salinan resmi
+  UU No. 27 Tahun 2022 di peraturan.go.id.
+</p>
+
+<h2>1. Data pribadi apa yang dipegang CV Maju Bersama</h2>
+<p>
+  <strong>UU PDP</strong> (Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi) mendefinisikan Data Pribadi sebagai data tentang
+  orang perseorangan yang teridentifikasi atau dapat diidentifikasi, sendiri atau dikombinasikan dengan informasi lain, lewat sistem elektronik
+  maupun nonelektronik (Pasal 1 angka 1)<sup class="cite"><a href="https://peraturan.go.id/id/uu-no-27-tahun-2022">[1]</a></sup>. Banyak pelanggan
+  CV Maju Bersama adalah kontraktor perorangan dan pemilik toko; nama, nomor HP, dan alamat proyek mereka masuk definisi itu.
+</p>
+<p>Tiga peran dari undang-undang yang perlu Anda kenali:</p>
+<ul>
+  <li><strong>Subjek Data Pribadi</strong>: orang perseorangan yang pada dirinya melekat data pribadi (Pasal 1 angka 6). Di sini: pelanggan perorangan, juga karyawan seperti Dodi.</li>
+  <li><strong>Pengendali Data Pribadi</strong>: pihak yang menentukan tujuan dan melakukan kendali pemrosesan (Pasal 1 angka 4). Di sini: CV Maju Bersama, bukan Anda pribadi.</li>
+  <li><strong>Prosesor Data Pribadi</strong>: pihak yang memproses data atas nama pengendali (Pasal 1 angka 5), misalnya penyedia layanan yang menjalankan
+    pemrosesan untuk perusahaan. Pemrosesan oleh prosesor atas perintah pengendali tetap termasuk tanggung jawab pengendali (Pasal 51 ayat (3)).</li>
+</ul>
+<p>
+  Undang-undang ini diundangkan 17 Oktober 2022 dan memberi masa penyesuaian paling lama 2 tahun sejak diundangkan (Pasal 74). Masa itu sudah lewat.
+</p>
+
+<h2>2. Dasar pemrosesan, tujuan, dan retensi</h2>
+<p>
+  <strong>Pasal 20</strong> ayat (1) mewajibkan pengendali memiliki <strong>dasar pemrosesan</strong>. Ayat (2) menyebut pilihannya, antara lain:
+  (a) persetujuan yang sah secara eksplisit dari subjek untuk tujuan tertentu yang sudah disampaikan; (b) pemenuhan kewajiban perjanjian, bila subjek
+  adalah salah satu pihak; (c) pemenuhan kewajiban hukum; dan (f) kepentingan yang sah lainnya dengan memperhatikan keseimbangan dengan hak
+  subjek<sup class="cite"><a href="https://peraturan.go.id/id/uu-no-27-tahun-2022">[1]</a></sup>. Dasar mana yang tepat untuk tiap data adalah
+  keputusan perusahaan; tugas Anda memastikan pertanyaannya ditanyakan dan jawabannya tercatat.
+</p>
+<p><strong>Pasal 16</strong> ayat (2) memuat prinsip pemrosesan. Yang paling sering menyentuh keputusan desain dev:</p>
+<ul>
+  <li>pengumpulan dilakukan secara terbatas dan spesifik, sah secara hukum, dan transparan (huruf a), jadi jangan menambah kolom "siapa tahu perlu";</li>
+  <li>pemrosesan dilakukan sesuai dengan tujuannya (huruf b), jadi data yang dikumpulkan untuk mengirim barang tidak otomatis boleh dipakai untuk hal lain;</li>
+  <li>dilakukan dengan melindungi keamanan data dari akses dan pengungkapan yang tidak sah (huruf e), yang sudah Anda kerjakan di lesson 0029;</li>
+  <li>data dimusnahkan dan/atau dihapus setelah <strong>masa retensi</strong> berakhir atau atas permintaan subjek, kecuali ditentukan lain oleh peraturan (huruf g).</li>
+</ul>
+<p>
+  Subjek juga punya hak, misalnya mendapatkan akses dan salinan data tentang dirinya (Pasal 7). Pengendali wajib memberikan akses itu paling lambat
+  3 x 24 jam sejak menerima permintaan (Pasal 32 ayat (2)). Untuk aplikasi kecil, artinya: Anda harus bisa menampilkan semua data satu pelanggan
+  dengan cepat, bukan mencarinya di lima tempat.
+</p>
+
+<h2>3. Contoh lengkap: inventaris data pribadi dan permintaan supplier</h2>
+<p>Artefak jadi, disusun bersama Pak Hendra dan Bu Sari, disimpan di folder <code>keputusan/</code>:</p>
+<table>
+  <thead><tr><th>Data</th><th>Subjek</th><th>Untuk apa</th><th>Dasar pemrosesan (usulan, diputuskan perusahaan)</th><th>Siapa boleh melihat</th><th>Retensi</th></tr></thead>
+  <tbody>
+    <tr><td>Nama dan nomor HP kontak pelanggan</td><td>Pelanggan perorangan / kontak toko</td><td>Menerima order, konfirmasi kirim</td><td>Perjanjian jual beli (Pasal 20 ayat (2) huruf b)</td><td>Sales pembuat, admin order, Bu Sari, Pak Hendra</td><td>Selama pelanggan aktif, lalu sesuai masa simpan dokumen transaksi yang ditetapkan perusahaan</td></tr>
+    <tr><td>Alamat proyek</td><td>Pelanggan perorangan</td><td>Mengirim barang</td><td>Perjanjian jual beli (huruf b)</td><td>Admin order, Bu Rina (saat muat)</td><td>Sama dengan di atas</td></tr>
+    <tr><td>Riwayat order dan harga nego</td><td>Pelanggan perorangan</td><td>Invoice, piutang</td><td>Perjanjian; kewajiban hukum pembukuan (huruf b, c), dicek Bu Sari</td><td>K11: sales pembuat, Bu Sari, Pak Hendra</td><td>Masa simpan dokumen pembukuan, ditanyakan ke Bu Sari / konsultan</td></tr>
+    <tr><td>Akun dan log aktivitas karyawan</td><td>Dodi dan staf lain</td><td>Masuk aplikasi, jejak perubahan</td><td>Perjanjian kerja (huruf b)</td><td>Dev, Pak Hendra</td><td>Akun nonaktif saat berhenti; log 30 hari (lesson 0028)</td></tr>
+    <tr><td>Foto KTP pelanggan</td><td>—</td><td>Tidak dibutuhkan untuk order</td><td>Tidak dikumpulkan</td><td>—</td><td>—</td></tr>
+  </tbody>
+</table>
+<p>
+  Baris terakhir sama pentingnya dengan yang lain: data yang tidak dikumpulkan tidak bisa bocor. Angka masa simpan dokumen transaksi dan pembukuan
+  sengaja tidak ditulis di lesson ini; itu diatur peraturan lain dan diputuskan perusahaan bersama akuntan atau konsultannya.
+</p>
+<p>Sebulan setelah cutover, supplier semen meminta daftar kontraktor pelanggan CV Maju Bersama beserta nomor HP untuk program promosi mereka:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Supplier semen minta daftar kontraktor kita, nama sama nomor HP. Katanya buat promo, kita juga untung. Bisa diekspor dari aplikasi, kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Secara teknis bisa, Pak, lima menit. Tapi sebelum saya ekspor, ada yang perlu Bapak putuskan. Nomor HP itu kita kumpulkan untuk mengirim barang. Memberikannya ke perusahaan lain untuk promosi adalah tujuan yang berbeda, dan Undang-Undang Pelindungan Data Pribadi mewajibkan perusahaan punya dasar untuk setiap pemrosesan.</p>
+  <p class="transcript-note">Dev tidak menolak dan tidak menceramahi. Ia memisahkan "bisa secara teknis" dari "boleh", lalu mengembalikan keputusan ke owner.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi tidak boleh?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya bukan ahli hukum, Pak, jadi saya tidak mau memutuskan itu. Yang saya tahu, salah satu dasar yang jelas adalah persetujuan pelanggannya sendiri. Usul saya: admin order kirim WA ke kontraktor, "Supplier semen punya promo, boleh nomor Bapak kami berikan?" Yang setuju saja yang kita berikan, dan persetujuannya saya catat. Kalau Bapak ingin lebih pasti, tanyakan ke konsultan hukum Bapak.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ya sudah, pakai cara itu. Kontraktor juga tidak suka ditelepon orang tidak dikenal.</p>
+</div>
+
+<h2>4. Kalau data bocor</h2>
+<p>
+  <strong>Pasal 46</strong> ayat (1): dalam hal terjadi kegagalan pelindungan data pribadi, pengendali wajib menyampaikan pemberitahuan
+  <strong>secara tertulis paling lambat 3 x 24 jam</strong> kepada subjek data pribadi dan kepada lembaga (lembaga penyelenggara pelindungan data
+  pribadi yang ditetapkan Presiden, Pasal 58). Ayat (2): pemberitahuan minimal memuat data pribadi yang terungkap, kapan dan bagaimana data itu
+  terungkap, dan upaya penanganan dan pemulihannya. Ayat (3): dalam hal tertentu, pengendali wajib memberitahu masyarakat<sup class="cite"><a href="https://peraturan.go.id/id/uu-no-27-tahun-2022">[1]</a></sup>.
+</p>
+<p>
+  Untuk dev, 3 x 24 jam berarti Anda harus bisa menjawab tiga pertanyaan ayat (2) dengan cepat: data apa, kapan dan bagaimana, apa yang sudah
+  dilakukan. Itu hanya mungkin kalau inventaris data dan log sudah ada <em>sebelum</em> kejadian. Rencana singkat yang disepakati dengan Pak Hendra:
+</p>
+<ol>
+  <li><strong>Hentikan penyebaran</strong>: tarik pesan, minta penerima menghapus, nonaktifkan akun atau tautan yang bocor.</li>
+  <li><strong>Kabari Pak Hendra hari itu juga</strong>, dengan fakta yang sudah diketahui dan yang belum.</li>
+  <li><strong>Kumpulkan jawaban ayat (2)</strong> dari inventaris dan log: data apa, berapa orang, kapan, bagaimana.</li>
+  <li><strong>Pak Hendra memutuskan pemberitahuan</strong>, bersama konsultan hukum; dev menyiapkan draf isinya.</li>
+  <li><strong>Catat dan cegah ulang</strong> lewat postmortem ringan (lesson 0031).</li>
+</ol>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: diam karena "cuma nomor HP"</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Mas, admin order tadi salah kirim file ekspor pelanggan ke grup WA yang ada orang luarnya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Waduh. Ya sudah, Bu, cuma nama sama nomor HP. Tidak usah dibesar-besarkan, nanti Pak Hendra panik.</p>
+  <p class="transcript-note">Kejadian disembunyikan dari pengambil keputusan, batas waktu 3 x 24 jam berjalan tanpa ada yang tahu, dan tidak ada yang mencatat data apa yang terungkap.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: hentikan, kabari owner, siapkan fakta</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak Hendra, pukul 14.10 file berisi nama, nomor HP, dan alamat proyek 58 pelanggan terkirim ke grup WA yang ada orang luarnya. Pesannya sudah ditarik dan anggota grup sudah diminta menghapus. Undang-undang mewajibkan pemberitahuan tertulis paling lambat tiga kali dua puluh empat jam. Drafnya saya siapkan sore ini; Bapak yang memutuskan, sebaiknya bersama konsultan hukum.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke. Kirim drafnya, saya telepon konsultan sekarang.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Mengumpulkan data</td><td>"Siapa tahu perlu" (KTP, tanggal lahir)</td><td>Hanya yang dibutuhkan tujuannya; tercatat di inventaris</td></tr>
+    <tr><td>Memakai untuk tujuan lain</td><td>Ekspor karena owner minta</td><td>Tanyakan dasar pemrosesan, owner memutuskan, persetujuan dicatat</td></tr>
+    <tr><td>Retensi</td><td>Simpan selamanya</td><td>Masa simpan per data, ditetapkan perusahaan; hapus setelahnya</td></tr>
+    <tr><td>Kebocoran</td><td>Disembunyikan atau ditunda</td><td>Hentikan, kabari owner hari itu, siapkan isi pemberitahuan dalam 3 x 24 jam</td></tr>
+    <tr><td>Peran dev</td><td>Memutuskan soal hukum sendiri</td><td>Menyiapkan fakta dan pertanyaan; keputusan hukum di owner dan konsultan</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Inventaris data membuat kewajiban hukum bisa dijawab cepat</strong>: permintaan akses, permintaan hapus, dan pemberitahuan kebocoran semuanya mulai dari "data apa, di mana".</li>
+  <li><strong>Memisahkan "bisa" dari "boleh" menjaga hubungan dengan owner</strong>: Anda tidak menolak, Anda memberi pilihan yang aman.</li>
+  <li><strong>Mengumpulkan lebih sedikit adalah pelindungan termurah.</strong> Data yang tidak ada tidak perlu dijaga, diberi akses, atau diberitahukan saat bocor.</li>
+  <li><strong>Di interview</strong>, menyebut pasal yang tepat dengan jujur tentang batas peran ("ini bukan nasihat hukum") terdengar jauh lebih matang daripada "kita pakai enkripsi, jadi aman".</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Data pribadi dan dasar pemrosesan</h2>
+  <div class="quiz" data-bank-lesson="0030" data-bank-topic="ops-data-pribadi" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Kebocoran data</h2>
+  <div class="quiz" data-bank-lesson="0030" data-bank-topic="ops-kebocoran-data" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Supplier semen minta daftar kontraktor kita sama nomor HP-nya, buat promo. Tolong ekspor dari aplikasi ya, hari ini." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Bisa secara teknis, Pak, tapi ada yang perlu Bapak putuskan dulu. Nomor HP itu kita kumpulkan untuk mengirim barang. Memberikannya ke
+      perusahaan lain untuk promosi adalah tujuan yang berbeda, dan Undang-Undang Pelindungan Data Pribadi mewajibkan perusahaan punya dasar untuk
+      setiap pemrosesan. Saya bukan ahli hukum, jadi saya tidak mau memutuskannya. Yang aman: admin order tanya dulu lewat WA ke tiap kontraktor,
+      boleh tidak nomornya diberikan ke supplier. Yang setuju saja yang kita berikan, persetujuannya saya catat, dan yang dikirim hanya nama dan
+      nomor, tanpa alamat proyek atau riwayat order. Kalau Bapak ingin lebih pasti, tanyakan ke konsultan hukum. Hari ini saya bisa siapkan
+      template pesannya."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>memisahkan "bisa secara teknis" dari "boleh"?</li>
+      <li>menyebut bahwa tujuan baru butuh dasar pemrosesan (UU PDP)?</li>
+      <li>mengembalikan keputusan ke owner dan menyarankan konsultan hukum?</li>
+      <li>menawarkan jalan yang aman (persetujuan pelanggan, dicatat)?</li>
+      <li>membatasi data yang dikirim seminimal mungkin?</li>
+      <li>menutup dengan langkah konkret yang bisa dikerjakan hari itu?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0031: kebocoran adalah satu jenis insiden. Yang lebih sering adalah aplikasi tidak bisa dipakai di jam ramai, dan hanya Anda yang bisa memperbaikinya. Apa urutan yang Anda lakukan?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Delivery &amp; operasional") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://peraturan.go.id/id/uu-no-27-tahun-2022">[1] Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (peraturan.go.id, salinan resmi)</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0029-keamanan-dasar.html">← 0029 · Keamanan dasar</a>
+  <a href="0031-insiden-seorang-diri.html">0031 · Insiden seorang diri →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0030.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

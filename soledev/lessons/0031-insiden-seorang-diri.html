@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0031 · Insiden seorang diri: triage, pesan ke staf, postmortem ringan</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0031 · Sole Dev · Modul Delivery &amp; operasional · ±20 menit</div>
+  <h1>Insiden seorang diri: triage, pesan ke staf, postmortem ringan</h1>
+  <p class="subtitle">Saat aplikasi gagal di jam ramai, Anda sekaligus teknisi, juru bicara, dan pencatat. Urutan yang benar: ukur dampak, kabari, pulihkan dulu, baru cari akar, lalu tulis apa yang dipelajari tanpa menyalahkan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menangani insiden aplikasi order–stok CV Maju Bersama seorang diri: menentukan tingkat keparahan,
+  mengirim pesan ke staf dan Pak Hendra dalam bahasa bisnis, memulihkan sebelum mencari akar, dan menulis postmortem ringan dengan tindakan yang jelas.
+</div>
+
+<h2>1. Triage: seberapa parah, siapa terdampak</h2>
+<p>
+  <strong>Insiden</strong> adalah kejadian yang mengganggu pekerjaan user atau mengancam data: aplikasi tidak bisa dibuka, order gagal terkirim,
+  stok tampil salah, atau data bocor (lesson 0030). <strong>Triage</strong> adalah memilah insiden menurut keparahannya, supaya Anda tahu apakah
+  harus meninggalkan semua pekerjaan lain sekarang.
+</p>
+<table>
+  <thead><tr><th>Tingkat</th><th>Contoh di CV Maju Bersama</th><th>Respons</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Berat</strong></td><td>Tidak ada yang bisa kirim order; stok bebas tampil salah; data pelanggan bocor</td><td>Tinggalkan semua; kabari staf dalam 10 menit; kabari Pak Hendra</td></tr>
+    <tr><td><strong>Sedang</strong></td><td>Sebagian sales tidak bisa kirim order, ada jalan lain (WA); laporan Bu Sari tidak muncul</td><td>Kabari yang terdampak; perbaiki hari itu</td></tr>
+    <tr><td><strong>Ringan</strong></td><td>Tampilan berantakan di satu HP; ejaan salah di tombol</td><td>Catat, jadwalkan bersama pekerjaan lain</td></tr>
+  </tbody>
+</table>
+<p>
+  Di jam ramai pukul delapan sampai sepuluh, insiden "sedang" pada form order diperlakukan seperti berat: setiap menit berarti order tertahan dan
+  sales yang mulai menjanjikan barang dari ingatan. Seorang diri, Anda tidak bisa memperbaiki dan menjawab telepon sekaligus. Karena itu pesan
+  pertama ke staf dikirim <em>sebelum</em> mulai memperbaiki: pesan itu yang menghentikan telepon masuk.
+</p>
+
+<h2>2. Pulihkan dulu, akar belakangan</h2>
+<p>
+  Saat insiden, tujuan pertama adalah <strong>layanan kembali bisa dipakai</strong>, bukan menemukan penyebab yang sebenarnya. Kalau masalah muncul
+  setelah perubahan yang Anda rilis, cara pulih tercepat biasanya mengembalikan aplikasi ke versi sebelumnya (rollback), lalu mencari akar
+  masalahnya dengan tenang. Memperbaiki langsung di aplikasi yang sedang dipakai, sambil terburu-buru, sering menambah masalah kedua.
+</p>
+<p>
+  Setelah pulih, <strong>postmortem ringan</strong>: catatan satu halaman tentang apa yang terjadi, dampaknya, kronologi, penyebab, dan tindakan
+  supaya tidak terulang. Ditulis <strong>tanpa menyalahkan</strong> (blameless): pertanyaannya "kenapa proses kita membiarkan ini lolos?", bukan
+  "siapa yang salah?". Itu berlaku juga saat yang membuat kesalahan adalah Anda sendiri; postmortem yang jujur tentang kesalahan Anda membangun
+  kepercayaan Pak Hendra, bukan merusaknya.
+</p>
+
+<h2>3. Contoh lengkap: Senin pagi, form order gagal</h2>
+<p>
+  Jumat sore, dev merilis perubahan kecil: tombol WA click-to-chat untuk admin order (tingkat 2 integrasi, lesson 0023). Senin pukul 08.04, alert
+  error berbunyi (lesson 0028). Uptime check tetap hijau: halaman login bisa dibuka, yang gagal adalah tombol kirim order.
+</p>
+<div class="transcript">
+  <p class="transcript-note">08.06. Log menunjukkan error hanya di kirim order, hanya dari tiga sales yang memakai HP Android lama. Sales lain berhasil. Tingkat: sedang, di jam ramai.</p>
+  <p class="line dev"><span class="speaker">Dev</span> (grup WA staf, 08.09) Teman-teman, sejak 08.04 kirim order dari sebagian HP sedang gagal. Kalau order Anda tidak terkirim, kirim lewat WA ke admin order seperti dulu. Tidak ada order yang hilang. Kabar berikutnya paling lambat 08.30.</p>
+  <p class="line dev"><span class="speaker">Dev</span> (WA ke Pak Hendra, 08.10) Pak, sejak 08.04 tiga sales tidak bisa kirim order dari aplikasi, karena perubahan yang saya rilis Jumat. Mereka sudah pakai WA, tidak ada order hilang. Saya kembalikan ke versi sebelumnya, target pulih sebelum 08.45. Kabar berikutnya 08.30.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke. Pastikan tidak ada janji barang yang salah.</p>
+  <p class="transcript-note">08.18–08.31. Dev mengembalikan aplikasi ke versi Kamis. Akar masalah belum dicari.</p>
+  <p class="line dev"><span class="speaker">Dev</span> (telepon, 08.33) Dod, coba kirim satu order dari HP-mu sekarang.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Masuk, Mas. Sudah normal.</p>
+  <p class="transcript-note">Pulih dipastikan dari HP user yang terdampak, bukan dari laptop dev.</p>
+  <p class="line dev"><span class="speaker">Dev</span> (telepon) Bu Rina, admin order sedang memasukkan sebelas order WA tadi. Sebelum muat, tolong cek stok bebas semen di aplikasi cocok dengan catatan Ibu.</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Cocok, Mas, seratus lima.</p>
+  <p class="line dev"><span class="speaker">Dev</span> (grup WA staf, 08.47) Kirim order dari aplikasi sudah normal untuk semua HP. Sebelas order lewat WA sudah dimasukkan admin order. Terima kasih sudah sabar. Penyebabnya saya jelaskan di catatan untuk Pak Hendra.</p>
+</div>
+<p>Postmortem ringan, ditulis siang itu dan dikirim ke Pak Hendra:</p>
+<table>
+  <thead><tr><th colspan="2">Postmortem: kirim order gagal di HP Android lama, Senin</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Dampak</strong></td><td>27 menit (08.04–08.31) tiga dari enam sales tidak bisa kirim order dari aplikasi. 11 order lewat WA, semua dimasukkan. 0 order hilang, 0 janji barang kosong.</td></tr>
+    <tr><td><strong>Kronologi</strong></td><td>Jumat 16.30 rilis tombol WA. Senin 08.04 alert error. 08.09 pesan ke staf, 08.10 ke Pak Hendra. 08.18 mulai rollback. 08.31 versi Kamis aktif. 08.33 Dodi berhasil kirim. 08.40 order WA mulai dimasukkan, stok dicek Bu Rina. 08.47 diumumkan pulih.</td></tr>
+    <tr><td><strong>Penyebab</strong></td><td>Perubahan Jumat memakai fitur browser yang tidak didukung browser di HP Android lama. Uji hanya dilakukan di HP dev dan satu HP sales pilot.</td></tr>
+    <tr><td><strong>Kenapa lolos</strong></td><td>Tidak ada daftar HP dan browser yang dipakai sales. Rilis Jumat sore, sehingga masalah baru terlihat Senin di jam ramai.</td></tr>
+    <tr><td><strong>Yang berjalan baik</strong></td><td>Alert berbunyi sebelum ada yang menelepon. Rencana kembali (WA) langsung dipakai. Rollback selesai dalam ±13 menit.</td></tr>
+    <tr><td><strong>Tindakan</strong></td><td>(1) Daftar HP dan browser keenam sales, satu HP Android lama untuk uji (dev, minggu ini; Pak Hendra menyetujui biaya HP bekas). (2) Rilis hanya Selasa–Kamis siang, tidak menjelang jam ramai atau akhir pekan (dev, mulai sekarang). (3) Langkah rollback ditulis di folder <code>keputusan/</code> (dev, Rabu).</td></tr>
+  </tbody>
+</table>
+
+<h2>4. Alur insiden</h2>
+<p>Latih urutannya sampai otomatis. Saat panik, urutan inilah yang mencegah Anda langsung menyelam ke kode sementara telepon terus berbunyi:</p>
+<div class="order">
+  <ol>
+    <li>Pastikan masalahnya dan ukur dampak: siapa, sejak kapan, apa yang tidak bisa</li>
+    <li>Kabari staf: cara kerja sementara dan jam kabar berikutnya</li>
+    <li>Kabari Pak Hendra singkat dalam bahasa bisnis</li>
+    <li>Pulihkan layanan dulu, misalnya kembali ke versi sebelumnya</li>
+    <li>Pastikan pulih dari HP user dan cocokkan order yang masuk lewat WA</li>
+    <li>Umumkan selesai ke staf dan Pak Hendra</li>
+    <li>Postmortem ringan tanpa menyalahkan, dengan tindak lanjut tercatat</li>
+  </ol>
+  <p class="explain">
+    Dampak dulu, karena tingkat keparahan menentukan semua langkah berikutnya. Staf dikabari sebelum memperbaiki supaya mereka berhenti menunggu
+    dan berhenti menelepon. Pemulihan mendahului akar masalah karena setiap menit order tertahan. Pulih dibuktikan dari sisi user dan data dicocokkan,
+    baru diumumkan. Postmortem terakhir, saat semua sudah tenang, dengan tindakan yang punya penanggung jawab dan tanggal.
+  </p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: memperbaiki diam-diam, lalu menyalahkan</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Tadi pagi kenapa? Tiga sales telepon saya, katanya aplikasinya rusak.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sudah beres, Pak. HP mereka memang jadul, Pak, browser-nya ketinggalan zaman. Harusnya ganti HP.</p>
+  <p class="transcript-note">Staf tidak dikabari sehingga menelepon owner, owner tahu paling akhir, penyebab dilempar ke HP sales, dan tidak ada yang berubah supaya tidak terulang.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: kabari lebih dulu, pulihkan, tulis apa yang dipelajari</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, catatan tadi pagi sudah saya kirim. Intinya: perubahan saya Jumat tidak saya uji di HP Android lama. Dua puluh tujuh menit, tidak ada order hilang. Mulai sekarang saya uji di HP seperti punya sales dan tidak merilis Jumat sore.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke. Yang penting saya tahu duluan dari kamu, bukan dari sales.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Langkah pertama</td><td>Langsung membuka kode</td><td>Ukur dampak, tentukan tingkat keparahan</td></tr>
+    <tr><td>Komunikasi</td><td>Diam sampai beres</td><td>Pesan ke staf sebelum memperbaiki, kabar berikutnya dengan jam</td></tr>
+    <tr><td>Memperbaiki</td><td>Menambal langsung di aplikasi yang dipakai</td><td>Pulihkan dulu (rollback), akar masalah setelah tenang</td></tr>
+    <tr><td>Selesai</td><td>"Sudah beres, Pak"</td><td>Pulih dipastikan dari HP user, data dicocokkan, diumumkan</td></tr>
+    <tr><td>Setelahnya</td><td>Menyalahkan HP atau orang</td><td>Postmortem ringan tanpa menyalahkan, tindakan dengan penanggung jawab dan tanggal</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Pesan pertama membeli waktu Anda.</strong> Staf yang tahu harus pakai WA dan kapan kabar berikutnya tidak menelepon, jadi Anda bisa fokus memulihkan.</li>
+  <li><strong>Rollback lebih cepat dan lebih aman daripada menambal saat panik.</strong> Akar masalah tetap dicari, tetapi saat tidak ada yang sedang menunggu.</li>
+  <li><strong>Postmortem tanpa menyalahkan mengubah kesalahan menjadi perbaikan proses</strong>: daftar HP sales dan jadwal rilis mencegah kesalahan yang sama, siapa pun yang merilis.</li>
+  <li><strong>Di interview</strong>, "ceritakan saat sistem down" dijawab dengan pendekatan ini sebagai urutan konkret, bukan klaim "saya tenang di bawah tekanan".</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Triage dan memulihkan</h2>
+  <div class="quiz" data-bank-lesson="0031" data-bank-topic="ops-triage-insiden" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Postmortem ringan</h2>
+  <div class="quiz" data-bank-lesson="0031" data-bank-topic="ops-postmortem" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Misalnya Senin pagi jam delapan, aplikasinya tidak bisa dipakai, sales semua menunggu. Kamu sendirian. Apa yang kamu lakukan, urut?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Pertama, saya pastikan apa yang tidak bisa dan siapa yang terdampak: semua sales atau sebagian, sejak kapan. Itu dua-tiga menit dari alert dan
+      log. Lalu sebelum memperbaiki apa pun, saya kirim pesan ke grup staf: kirim order lewat WA ke admin order seperti dulu, tidak ada order yang
+      hilang, kabar berikutnya jam sekian. Bapak juga saya kabari singkat: apa yang terganggu, dampaknya ke order, dan kapan target pulih. Setelah itu
+      saya pulihkan dulu. Kalau masalahnya muncul setelah perubahan saya, saya kembalikan ke versi sebelumnya; penyebabnya saya cari setelah sales
+      bisa kerja lagi. Pulihnya saya pastikan dari HP sales, order WA dimasukkan, dan Bu Rina cek stoknya cocok. Baru saya umumkan selesai. Hari itu
+      juga saya kirim catatan satu halaman ke Bapak: dampak, kronologi, penyebab, dan apa yang saya ubah supaya tidak terulang, tanpa menyalahkan siapa pun."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>mulai dari memastikan dampak (siapa, sejak kapan, apa)?</li>
+      <li>mengabari staf sebelum memperbaiki, dengan cara kerja sementara?</li>
+      <li>mengabari owner dalam bahasa bisnis dengan target waktu?</li>
+      <li>memulihkan dulu (misalnya rollback) sebelum mencari akar?</li>
+      <li>memastikan pulih dari sisi user dan mencocokkan data?</li>
+      <li>menutup dengan postmortem ringan tanpa menyalahkan dan tindakan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0032: Review 3. Modul Delivery &amp; operasional selesai; sekarang uji ulang modul Keputusan teknis yang tertunda satu modul.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Delivery &amp; operasional") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0030-data-pribadi.html">← 0030 · Data pribadi pelanggan</a>
+  <a href="0032-review-keputusan-teknis.html">0032 · Review 3 →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0031.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/order.js"></script>
+</body>
+</html>

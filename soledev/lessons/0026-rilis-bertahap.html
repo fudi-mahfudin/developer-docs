@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0026 · Rilis bertahap: pilot, berjalan paralel dengan Excel, cutover</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0026 · Sole Dev · Modul Delivery &amp; operasional · ±20 menit</div>
+  <h1>Rilis bertahap: pilot, berjalan paralel dengan Excel, cutover</h1>
+  <p class="subtitle">Aplikasi yang selesai dibuat belum berarti aplikasi yang dipakai. Rilis sedikit orang dulu, biarkan cara lama tetap hidup sebentar, lalu pindah sekaligus dengan rencana kembali yang sudah disepakati.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyusun rencana rilis bertahap untuk irisan pertama CV Maju Bersama (pilot, berjalan paralel
+  dengan Excel, cutover) dengan kriteria lanjut per tahap dan rencana kembali, lalu menjelaskannya ke Pak Hendra yang ingin "semua langsung pakai Senin".
+</div>
+
+<h2>1. Kenapa tidak semua orang sekaligus</h2>
+<p>
+  Di modul Scope Anda sudah menyepakati <strong>irisan pertama</strong>: order sampai barang dimuat, untuk Dodi dan satu sales pilot, tiga puluh
+  barang paling laku, satu gudang (lesson 0014). Modul ini membahas apa yang terjadi setelah kodenya jadi: merilis, menjaga, dan memulihkannya,
+  seorang diri.
+</p>
+<p>
+  Merilis ke enam sales, admin order, Bu Rina, dan Bu Sari pada hari yang sama disebut <strong>big bang</strong>. Kalau ada yang salah, semua orang
+  terdampak sekaligus, dan hanya ada satu orang yang bisa memperbaiki: Anda. Di perusahaan non-tech, satu pagi yang kacau cukup untuk membuat staf
+  menyimpulkan "aplikasinya tidak bisa dipakai" dan diam-diam kembali ke WA. Kepercayaan yang hilang di minggu pertama jauh lebih mahal daripada
+  dua minggu tambahan.
+</p>
+<p><strong>Rilis bertahap</strong> memecah perpindahan menjadi tahap yang masing-masing punya syarat untuk lanjut:</p>
+<ul>
+  <li><strong>Uji internal</strong>: Anda dan Bu Rina mencoba alur lengkap dengan data salinan, memakai acceptance criteria dari lesson 0012.</li>
+  <li><strong>Pilot</strong>: sedikit user sungguhan memakai aplikasi untuk pekerjaan sungguhan. Di CV Maju Bersama: Dodi dan satu sales pilot, dua minggu.</li>
+  <li><strong>Berjalan paralel</strong>: selama pilot, cara lama (Excel stok Bu Rina) tetap dijalankan di samping aplikasi. Setiap sore angka keduanya dicocokkan.
+    Kalau aplikasi salah, Excel menangkapnya sebelum sales menjanjikan barang kosong.</li>
+  <li><strong>Cutover</strong>: hari ketika aplikasi menjadi sumber kebenaran untuk semua orang dan Excel berhenti diperbarui. Cutover terjadi sekali, terencana, bukan pelan-pelan tanpa batas.</li>
+</ul>
+<p>
+  Berjalan paralel punya biaya: Bu Rina mencatat dua kali untuk barang pilot. Karena itu paralel dibatasi waktunya (dua minggu) dan cakupannya
+  (tiga puluh barang, dua sales). Paralel yang tidak pernah berakhir membuat staf lelah dan tidak ada sistem yang benar-benar dipercaya.
+</p>
+
+<h2>2. Kriteria lanjut dan rencana kembali</h2>
+<p>
+  Setiap tahap butuh <strong>kriteria lanjut</strong>: syarat yang bisa diperiksa, ditulis sebelum tahap dimulai, untuk memutuskan lanjut atau tidak.
+  Tanpa itu, keputusan lanjut jatuh ke perasaan ("sepertinya sudah oke"). Kriterianya diambil dari definisi selesai di one-pager (lesson 0018):
+  nol janji barang kosong dari dua sales pilot, Bu Sari tidak menelepon soal harga, backup sudah diuji dipulihkan.
+</p>
+<p>
+  Setiap tahap juga butuh <strong>rencana kembali</strong>: apa yang dilakukan staf kalau aplikasi tidak bisa dipakai, dan siapa yang memutuskan
+  kembali. Untuk CV Maju Bersama, kebutuhan K12 sudah menyebutnya: boleh mati setengah jam, sales kembali ke WA (lesson 0013). Rencana kembali
+  membuat cara lama itu resmi: sales mengirim order lewat WA seperti dulu, Bu Rina mencatat barang keluar di <strong>buku catatan keluar</strong>
+  yang masih ia simpan, dan admin order memasukkan semuanya ke aplikasi setelah pulih. Excel tidak dihapus; setelah cutover ia dibekukan menjadi
+  <em>hanya-baca</em> sebagai pegangan.
+</p>
+
+<h2>3. Contoh lengkap: rencana rilis dan percakapan dengan Pak Hendra</h2>
+<p>Artefak jadi, dibuat setelah irisan pertama lulus uji internal:</p>
+<table>
+  <thead><tr><th>Tahap</th><th>Siapa dan apa</th><th>Lama</th><th>Kriteria lanjut</th><th>Rencana kembali</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Uji internal</strong></td><td>Dev + Bu Rina, data salinan, semua acceptance criteria</td><td>±3 hari kerja</td><td>Semua criteria dicentang Bu Rina dan Dodi</td><td>Belum ada user, tidak perlu</td></tr>
+    <tr><td><strong>Pilot</strong> + <strong>Berjalan paralel</strong></td><td>Dodi + satu sales pilot kirim order lewat aplikasi; 30 barang; Bu Rina catat muat di aplikasi <em>dan</em> Excel, cocokkan setiap sore</td><td>2 minggu</td><td>0 janji barang kosong dari dua sales pilot; selisih aplikasi vs Excel selalu bisa dijelaskan; Bu Sari tidak menelepon soal harga; backup sudah sekali diuji dipulihkan (lesson 0027)</td><td>Dua sales kembali ke WA; Excel tetap berjalan, jadi tidak ada data yang hilang</td></tr>
+    <tr><td><strong>Cutover</strong></td><td>Semua sales, semua barang, satu gudang; Excel stok dibekukan</td><td>Satu akhir pekan + minggu pertama</td><td>Rekonsiliasi stok awal ditandatangani Bu Rina; Pak Hendra memutuskan go</td><td>Sales ke WA, Bu Rina ke buku catatan keluar, admin order memasukkan setelah pulih</td></tr>
+  </tbody>
+</table>
+<p>
+  Hasil pilot (fiktif): 64 order lewat aplikasi dalam dua minggu, nol janji barang kosong. Pencocokan sore menemukan satu selisih: Bu Rina
+  mencatat muat semen di Excel tapi lupa di aplikasi. Ketahuan sore itu juga, bukan saat pelanggan protes. Pilot juga menemukan dua hal yang
+  tidak muncul di uji internal: Dodi mencari pelanggan dengan nama pemilik, bukan nama toko, dan tampilan muat sebagian membingungkan sales
+  pilot kedua. Keduanya diperbaiki sebelum cutover.
+</p>
+<p>Percakapan saat Pak Hendra melihat rencana itu:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kenapa harus dua minggu dengan dua orang? Aplikasinya sudah jadi, kan. Senin semua sales langsung pakai saja.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sudah jadi dan sudah lulus uji saya dengan Bu Rina, Pak. Tapi uji saya pakai pesanan contoh. Yang belum kita tahu: apa yang terjadi kalau Dodi kirim order dari pojok gudang yang sinyalnya lemah, atau pelanggan minta muat sebagian. Kalau itu salah dengan enam sales sekaligus, pagi itu enam sales salah janji, dan saya sendirian memperbaikinya.</p>
+  <p class="transcript-note">Dev mengakui bahwa kodenya siap, lalu menjelaskan risikonya dengan kejadian yang dikenal owner (janji barang kosong), bukan dengan istilah "risiko rilis".</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Terus Excel-nya bagaimana? Bu Rina kerja dua kali?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dua minggu saja, Pak, dan hanya untuk tiga puluh barang. Setiap sore Bu Rina cocokkan angka aplikasi dengan Excel. Kalau aplikasinya salah, kita tahu sore itu, sebelum ada pelanggan yang dirugikan. Setelah dua minggu, kalau nol janji kosong dan semua selisih bisa dijelaskan, Bapak yang memutuskan tanggal pindah semua.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau hari pindah aplikasinya mati?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sales kembali kirim order lewat WA seperti sekarang, Bu Rina catat di buku catatan keluar, dan admin order memasukkan semuanya begitu aplikasi hidup lagi. Itu sudah kita sepakati di kebutuhan: boleh mati sebentar, order tidak boleh hilang. Saya juga ada di gudang pukul delapan sampai sepuluh di hari pertama, jam paling ramai.</p>
+  <p class="transcript-note">Kriteria lanjut ditulis sebelum pilot, keputusan go tetap di tangan owner, dan rencana kembali memakai cara kerja yang staf sudah kuasai.</p>
+</div>
+
+<h2>4. Alur cutover</h2>
+<p>
+  Cutover CV Maju Bersama dijadwalkan di akhir pekan, karena Minggu gudang sepi (lesson 0013). Urutannya penting: Excel dibekukan sebelum stok
+  dihitung, supaya tidak ada barang keluar yang tercatat di tempat yang salah di antara hitung fisik dan hari pertama. Latih urutannya:
+</p>
+<div class="order">
+  <ol>
+    <li>Pastikan kriteria lanjut pilot terpenuhi, lalu Pak Hendra menetapkan tanggal</li>
+    <li>Umumkan tanggal, cara kerja baru, dan rencana kembali ke semua staf</li>
+    <li>Bekukan Excel stok menjadi hanya-baca dan ambil backup terakhir</li>
+    <li>Hitung fisik semua barang dan masukkan sebagai stok awal</li>
+    <li>Rekonsiliasi dengan Bu Rina, lalu go/no-go bersama Pak Hendra</li>
+    <li>Hari pertama: semua sales pakai aplikasi, dev mendampingi jam ramai</li>
+    <li>Tinjau setelah seminggu, lalu arsipkan Excel sebagai pegangan</li>
+  </ol>
+  <p class="explain">
+    Keputusan dan pengumuman dulu, supaya staf tahu kapan cara lama berhenti dan apa yang dilakukan kalau aplikasi mati. Excel dibekukan sebelum
+    hitung fisik agar angka stok awal hanya punya satu sumber. Go/no-go diambil setelah rekonsiliasi, karena itu saat terakhir kembali masih murah.
+    Excel diarsipkan, tidak dihapus: kalau ada angka yang dipertanyakan, pegangannya masih ada.
+  </p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: big bang, Excel dihapus, tanpa rencana kembali</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, mulai Senin semua pakai aplikasi. File Excel sudah saya hapus dari folder bersama supaya tidak ada yang pakai lagi.</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Mas, aplikasinya tidak bisa dibuka dari tadi, truk sudah antre. Saya catat di mana? Excelnya juga tidak ada.</p>
+  <p class="transcript-note">Semua orang terdampak sekaligus, tidak ada cara kerja cadangan yang disepakati, dan pegangan lama sudah hilang. Staf belajar satu hal: aplikasi baru membuat pagi kacau.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: pilot kecil, paralel terbatas, cutover dengan rencana kembali</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bu Rina, kalau besok pagi aplikasinya tidak bisa dibuka lebih dari lima menit, langsung pakai buku catatan keluar seperti dulu, dan saya kabari di grup. Excel tetap ada tapi hanya-baca, untuk pegangan.</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Oke, bukunya saya taruh di meja muat.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Siapa duluan</td><td>Semua user sekaligus</td><td>Pilot dua sales, lalu semua</td></tr>
+    <tr><td>Cara lama</td><td>Langsung dimatikan</td><td>Berjalan paralel dua minggu, lalu dibekukan hanya-baca</td></tr>
+    <tr><td>Lanjut atau tidak</td><td>"Sepertinya sudah oke"</td><td>Kriteria lanjut tertulis, owner yang memutuskan go</td></tr>
+    <tr><td>Kalau gagal</td><td>Panik di grup WA</td><td>Rencana kembali yang sudah diumumkan (WA, buku catatan keluar)</td></tr>
+    <tr><td>Stok awal</td><td>Angka Excel terakhir</td><td>Hitung fisik setelah Excel dibekukan, direkonsiliasi</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Pilot memperkecil dampak kesalahan.</strong> Dua sales yang salah janji bisa ditelepon satu per satu; enam sales tidak.</li>
+  <li><strong>Berjalan paralel mengubah kesalahan aplikasi menjadi selisih yang ketahuan sore itu</strong>, bukan keluhan pelanggan minggu depan.</li>
+  <li><strong>Kriteria lanjut memindahkan keputusan dari perasaan ke bukti</strong>, dan membuat Pak Hendra memutuskan dengan informasi yang sama dengan Anda.</li>
+  <li><strong>Rencana kembali membuat staf berani mencoba.</strong> Mereka tahu apa yang dilakukan kalau aplikasi mati, jadi kegagalan kecil tidak berubah menjadi penolakan.</li>
+  <li><strong>Di interview</strong>, pertanyaan "bagaimana Anda merilisnya?" adalah kesempatan menunjukkan bahwa Anda memikirkan staf, bukan hanya kode.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Pilot dan berjalan paralel</h2>
+  <div class="quiz" data-bank-lesson="0026" data-bank-topic="ops-rilis-bertahap" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Cutover dan rencana kembali</h2>
+  <div class="quiz" data-bank-lesson="0026" data-bank-topic="ops-cutover" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Aplikasinya sudah jadi, kan? Ngapain pilot-pilot segala. Senin semua sales langsung pakai, Excel-nya dibuang saja biar tidak bingung." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Sudah jadi dan sudah lulus uji saya dengan Bu Rina, Pak. Yang belum teruji adalah pemakaian sungguhan: sinyal di lapangan, muat sebagian,
+      kebiasaan tiap sales. Kalau salahnya ketahuan dengan enam sales sekaligus, pagi itu bisa enam janji barang kosong, dan saya sendirian
+      memperbaikinya. Usul saya dua minggu dengan Dodi dan satu sales lain. Selama itu Excel tetap jalan untuk tiga puluh barang, dan tiap sore
+      Bu Rina cocokkan angkanya. Kalau dua minggu nol janji kosong dan semua selisih bisa dijelaskan, Bapak yang menentukan tanggal pindah semua.
+      Excel-nya tidak dibuang, hanya dikunci supaya tidak diubah, untuk pegangan. Dan kalau di hari pindah aplikasinya mati, sales kembali ke WA,
+      Bu Rina pakai buku catatan keluar, order dimasukkan setelah pulih."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menjelaskan risiko big bang dengan kejadian bisnis (janji barang kosong), bukan istilah teknis?</li>
+      <li>mengusulkan pilot dengan sedikit user dan waktu yang jelas?</li>
+      <li>menyebut berjalan paralel dengan Excel beserta batas waktunya?</li>
+      <li>menyebut kriteria lanjut yang bisa diperiksa?</li>
+      <li>menyerahkan keputusan tanggal pindah ke Pak Hendra?</li>
+      <li>menyebut rencana kembali dan tidak membuang Excel?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0027: rencana kembali berasumsi data tidak hilang. Dari mana jaminan itu, dan bagaimana Anda tahu backup benar-benar bisa dipulihkan?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Delivery &amp; operasional") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0025-review-scope.html">← 0025 · Review 2</a>
+  <a href="0027-backup-dan-restore.html">0027 · Backup dan restore →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0026.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/order.js"></script>
+</body>
+</html>

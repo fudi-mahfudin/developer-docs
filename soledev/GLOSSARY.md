@@ -270,6 +270,91 @@ Kondisi yang membuat keputusan layak dibuka lagi (misalnya SaaS sudah bisa muat 
 
 ## Delivery & operasional
 
+Slug topik bank soal modul ini: `ops-rilis-bertahap` (0026), `ops-cutover` (0026), `ops-aturan-3-2-1` (0027), `ops-uji-restore` (0027), `ops-uptime-alert` (0028), `ops-log-error` (0028), `ops-akun-dan-akses` (0029), `ops-mfa-password` (0029), `ops-data-pribadi` (0030), `ops-kebocoran-data` (0030), `ops-triage-insiden` (0031), `ops-postmortem` (0031).
+
+**Rilis bertahap**:
+Memindahkan user ke aplikasi baru dalam tahap (uji internal, pilot, cutover), masing-masing dengan kriteria lanjut dan rencana kembali. Lawannya big bang: semua user pindah di hari yang sama (lesson 0026).
+_Avoid_: big bang karena "aplikasinya sudah jadi"
+
+**Pilot**:
+Tahap ketika sedikit user sungguhan (Dodi dan satu sales pilot) memakai aplikasi untuk pekerjaan sungguhan dalam waktu terbatas, sebelum semua user (lesson 0014, 0026).
+
+**Berjalan paralel**:
+Cara lama (Excel stok) tetap dijalankan di samping aplikasi selama pilot, dan angka keduanya dicocokkan setiap sore. Dibatasi waktu dan cakupannya karena ada kerja dobel (lesson 0026).
+
+**Cutover**:
+Saat aplikasi menjadi sumber kebenaran untuk semua orang dan cara lama berhenti diperbarui. Excel dibekukan hanya-baca (tidak dihapus), stok awal dari hitung fisik, go/no-go diputuskan owner setelah rekonsiliasi (lesson 0026).
+
+**Kriteria lanjut**:
+Syarat yang bisa diperiksa, ditulis sebelum suatu tahap dimulai, untuk memutuskan lanjut ke tahap berikutnya (misalnya nol janji barang kosong selama pilot) (lesson 0026).
+_Avoid_: "sepertinya sudah oke"
+
+**Rencana kembali**:
+Cara kerja yang disepakati kalau aplikasi tidak bisa dipakai: sales kirim order lewat WA, Bu Rina mencatat di buku catatan keluar, admin order memasukkan setelah pulih (lesson 0026, 0031).
+
+**Aturan 3-2-1**:
+Tiga salinan data penting (satu utama, dua backup), di dua jenis media berbeda, satu di luar lokasi (offsite). Ditambah salinan offline terenkripsi untuk melindungi dari ransomware (lesson 0027).
+
+**Uji restore**:
+Memulihkan backup sungguhan ke tempat terpisah, mencocokkan datanya, dan mencatat lama pemulihan serta masalah yang ditemukan. Backup yang belum pernah dipulihkan belum terbukti bisa dipakai (lesson 0018, 0027).
+_Avoid_: "backup-nya jalan" tanpa bukti
+
+**RPO / RTO**:
+Istilah developer untuk berapa banyak data yang paling banyak bisa hilang (recovery point objective) dan berapa lama sampai pulih (recovery time objective). Ke owner disampaikan sebagai dua angka itu, tanpa singkatan (lesson 0027).
+
+**Uptime check**:
+Layanan di luar server yang membuka aplikasi dari internet setiap beberapa menit dan mengirim alert kalau gagal. Uptime = persentase waktu aplikasi bisa dibuka (lesson 0028).
+
+**Alert**:
+Pemberitahuan otomatis ke dev (atau owner, untuk hal seperti tagihan). Setiap alert harus menuntut tindakan dan punya tindakan tertulis; yang lain masuk laporan berkala (lesson 0028).
+
+**Pemeriksaan bisnis**:
+Pemeriksaan otomatis atas hasil kerja, bukan hanya mesin: nol order sampai pukul sembilan di hari kerja, backup tadi malam tidak ada. Menangkap kegagalan diam yang tidak terlihat sebagai error (lesson 0028).
+
+**Log**:
+Catatan kejadian aplikasi (waktu, akun, aksi, nomor order, pesan error) untuk menelusuri masalah. Tanpa password dan tanpa menyalin data pelanggan yang tidak perlu, disimpan terbatas (lesson 0028).
+
+**Akun per orang**:
+Setiap user punya akun sendiri, tanpa akun bersama per bagian: perubahan tercatat atas nama pembuatnya, hak bisa diatur per orang, dan satu akun bisa ditutup saat orangnya berhenti (K9; lesson 0013, 0029).
+_Avoid_: akun "sales" atau "gudang" bersama
+
+**Least privilege**:
+Prinsip bahwa hak akses dibatasi pada yang minimum diperlukan untuk tugasnya. Dituangkan dalam matriks hak akses per peran yang disetujui owner (K10, K11; lesson 0029).
+
+**MFA**:
+Multi-factor authentication: bukti kedua selain password, misalnya kode dari aplikasi di HP. Wajib dulu di akun layanan dan akun yang melihat harga beli (lesson 0029).
+
+**Password manager**:
+Program yang membuat, menyimpan, dan mengisi password unik untuk setiap akun. Password manager perusahaan menyimpan akun layanan dan kunci backup, dengan akses darurat untuk owner (lesson 0027, 0029).
+
+**Offboarding**:
+Checklist saat karyawan berhenti: akun dinonaktifkan (bukan dihapus), sesi di HP dikeluarkan, pekerjaan dipindah, password bersama yang ia tahu diganti, dicek ulang seminggu kemudian (lesson 0029).
+
+**UU PDP**:
+Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Data pribadi = data tentang orang perseorangan yang teridentifikasi atau dapat diidentifikasi (Pasal 1 angka 1) (lesson 0030).
+
+**Subjek Data Pribadi / Pengendali Data Pribadi / Prosesor Data Pribadi**:
+Orang yang datanya diproses (pelanggan, karyawan); pihak yang menentukan tujuan dan mengendalikan pemrosesan (CV Maju Bersama); pihak yang memproses atas nama pengendali (Pasal 1 angka 4–6) (lesson 0030).
+
+**Dasar pemrosesan**:
+Alasan sah yang wajib dimiliki pengendali untuk memproses data pribadi, misalnya persetujuan eksplisit, pemenuhan perjanjian, atau kewajiban hukum (Pasal 20 UU PDP). Tujuan baru butuh dasar sendiri (lesson 0030).
+
+**Retensi**:
+Berapa lama data disimpan; setelah masa retensi berakhir data dihapus atau dimusnahkan, kecuali ditentukan lain oleh peraturan (Pasal 16 ayat (2) huruf g UU PDP). Ditetapkan perusahaan per jenis data (lesson 0030).
+
+**Kebocoran data**:
+Kegagalan pelindungan data pribadi. Pengendali wajib memberi tahu subjek dan lembaga secara tertulis paling lambat 3 x 24 jam, minimal memuat data yang terungkap, kapan dan bagaimana, serta upaya penanganan (Pasal 46 UU PDP) (lesson 0030).
+
+**Triage insiden**:
+Memilah insiden menurut keparahan (berat, sedang, ringan) dan dampaknya, untuk menentukan apakah semua pekerjaan lain ditinggalkan. Di jam ramai, gangguan pada form order diperlakukan seperti berat (lesson 0031).
+
+**Rollback**:
+Mengembalikan aplikasi ke versi sebelumnya yang terbukti jalan. Cara pulih tercepat kalau masalah muncul setelah rilis; akar masalah dicari sesudahnya (lesson 0031).
+
+**Postmortem ringan**:
+Catatan satu halaman setelah insiden: dampak, kronologi, penyebab, kenapa lolos, yang berjalan baik, tindakan dengan penanggung jawab dan tanggal. Ditulis tanpa menyalahkan (blameless) (lesson 0031).
+_Avoid_: mencari siapa yang salah
+
 ## Komunikasi berkelanjutan
 
 ## Mock

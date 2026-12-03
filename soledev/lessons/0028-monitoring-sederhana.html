@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0028 · Monitoring sederhana: tahu lebih dulu sebelum user mengeluh</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0028 · Sole Dev · Modul Delivery &amp; operasional · ±20 menit</div>
+  <h1>Monitoring sederhana: tahu lebih dulu sebelum user mengeluh</h1>
+  <p class="subtitle">Kalau Anda tahu aplikasi bermasalah dari telepon Dodi, Anda sudah terlambat. Sedikit pemeriksaan otomatis yang tepat cukup untuk membuat Anda tahu lebih dulu, tanpa tim operasional.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyusun daftar monitoring untuk aplikasi order–stok CV Maju Bersama (uptime check, alert error,
+  pemeriksaan bisnis, log) di mana setiap pemeriksaan punya penerima dan tindakan, lalu menjelaskannya ke Pak Hendra dalam satu menit.
+</div>
+
+<h2>1. Tiga lapis: apakah hidup, apakah sehat, apakah dipakai</h2>
+<p>
+  Setelah cutover (lesson 0026), aplikasi dipakai enam sales, admin order, Bu Rina, dan Bu Sari, dengan jam paling ramai pukul delapan sampai
+  sepuluh pagi (lesson 0013). Di perusahaan besar ada tim yang menjaga sistem. Di CV Maju Bersama, yang menjaga adalah Anda, sambil mengerjakan
+  fitur berikutnya. Tujuan monitoring di sini sederhana: <strong>tahu lebih dulu</strong> sebelum user mengeluh, dan tahu cukup banyak untuk
+  langsung bertindak.
+</p>
+<ul>
+  <li><strong>Apakah hidup: uptime check.</strong> Layanan di luar server Anda membuka halaman aplikasi setiap beberapa menit, dari internet, seperti
+    yang dilakukan HP Dodi. Kalau gagal dua kali berturut-turut, Anda menerima <strong>alert</strong> (pemberitahuan otomatis) di HP. Uptime berarti
+    persentase waktu aplikasi bisa dibuka.</li>
+  <li><strong>Apakah sehat: alert error.</strong> Aplikasi melaporkan setiap error (permintaan yang gagal diproses) ke satu tempat. Satu error sesekali
+    wajar; lonjakan error dalam beberapa menit dikirim sebagai alert.</li>
+  <li><strong>Apakah dipakai: pemeriksaan bisnis.</strong> Aplikasi bisa hidup dan bebas error, tetapi order tidak masuk karena sesuatu yang tidak
+    terlihat sebagai error. Hari kerja biasa, sales mengirim belasan order sebelum pukul sembilan. Kalau sampai pukul sembilan belum ada satu pun,
+    itu tanda ada yang salah.</li>
+</ul>
+<p>
+  Di belakang ketiganya ada <strong>log</strong>: catatan kejadian aplikasi (waktu, siapa, aksi apa, error apa). Alert memberi tahu <em>ada</em>
+  masalah; log membantu mencari <em>apa</em> masalahnya.
+</p>
+
+<h2>2. Aturan alert untuk satu orang</h2>
+<p>Alert yang terlalu banyak sama buruknya dengan tidak ada alert: setelah seminggu berbunyi tanpa alasan, Anda berhenti membacanya. Aturannya:</p>
+<ul>
+  <li><strong>Setiap alert harus menuntut tindakan.</strong> Kalau tidak ada yang perlu Anda lakukan saat menerimanya, itu bukan alert; masukkan ke laporan mingguan.</li>
+  <li><strong>Setiap alert punya penerima dan tindakan tertulis.</strong> Penerima utama Anda. Untuk hal yang owner perlu tahu (misalnya tagihan), Pak Hendra ikut menerima.</li>
+  <li><strong>Pesan alert ditulis untuk Anda yang setengah bangun</strong>: apa yang gagal, sejak kapan, dan tautan ke tempat melihat detailnya.</li>
+  <li><strong>Saat Anda cuti</strong>, Pak Hendra tahu apa yang dilakukan staf (rencana kembali, lesson 0026) dan siapa yang dihubungi. Itu bagian dari monitoring juga.</li>
+</ul>
+<p>
+  Log juga punya aturan. Catat cukup untuk menelusuri masalah: waktu, akun yang melakukan, aksi, nomor order, pesan error. Jangan catat password,
+  dan jangan menyalin data yang tidak perlu (harga nego, nomor HP pelanggan) ke log, karena log sering dibaca lebih banyak orang dan disimpan di
+  tempat yang kurang dijaga. Simpan log secukupnya, misalnya 30 hari, lalu hapus otomatis. Data pelanggan dibahas lagi di lesson 0030.
+</p>
+
+<h2>3. Contoh lengkap: daftar monitoring CV Maju Bersama</h2>
+<p>Artefak jadi, disusun sebelum cutover dan disimpan di folder <code>keputusan/</code>. Angka ambang dan jadwal adalah contoh ilustratif:</p>
+<table>
+  <thead><tr><th>Yang dicek</th><th>Seberapa sering</th><th>Alert kalau</th><th>Diberi tahu</th><th>Tindakan</th></tr></thead>
+  <tbody>
+    <tr><td>Uptime: halaman login bisa dibuka dari internet</td><td>Tiap 5 menit</td><td>Gagal 2× berturut-turut</td><td>Dev (notifikasi HP)</td><td>Alur insiden (lesson 0031); kabari grup staf dalam 10 menit</td></tr>
+    <tr><td>Error aplikasi</td><td>Terus-menerus</td><td>Lebih dari 5 error dalam 10 menit</td><td>Dev (notifikasi HP)</td><td>Buka log, cari pola: satu user, satu halaman, atau semua</td></tr>
+    <tr><td>Order masuk (pemeriksaan bisnis)</td><td>Hari kerja, pukul 09.00</td><td>Nol order sejak pagi</td><td>Dev</td><td>Telepon Dodi: bisa kirim order? Coba kirim dari HP uji</td></tr>
+    <tr><td>Salinan backup tadi malam (lesson 0027)</td><td>Tiap pagi</td><td>Salinan tidak ada atau ukurannya jauh lebih kecil</td><td>Dev</td><td>Jalankan ulang, cari penyebab hari itu juga</td></tr>
+    <tr><td>Ruang penyimpanan database</td><td>Harian</td><td>Terpakai lebih dari 80%</td><td>Dev (email)</td><td>Rencanakan pembersihan atau naik paket; kabari Pak Hendra kalau ada biaya</td></tr>
+    <tr><td>Domain dan tagihan hosting jatuh tempo</td><td>Harian</td><td>30 hari sebelum jatuh tempo</td><td>Dev + Pak Hendra (email)</td><td>Pastikan kartu perusahaan aktif, perpanjang</td></tr>
+  </tbody>
+</table>
+<p>Percakapan saat menjelaskan daftar itu:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi kalau aplikasinya mati malam-malam, kamu tahu dari mana?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Ada layanan kecil, Pak, yang tiap lima menit membuka aplikasi kita dari internet, seperti HP Dodi. Kalau dua kali gagal, HP saya bunyi. Biayanya kecil, sudah masuk biaya hosting yang kita hitung dulu.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau aplikasinya hidup tapi ada yang salah?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Itu yang paling saya waspadai. Makanya ada pemeriksaan order: hari kerja, kalau sampai jam sembilan belum ada order masuk sama sekali, saya cek walaupun tidak ada yang mengeluh. Biasanya jam segitu sudah belasan order.</p>
+  <p class="transcript-note">Dev menjelaskan pemeriksaan bisnis dengan pola yang dikenal owner (belasan order sebelum jam sembilan), bukan dengan istilah teknis.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Saya perlu lihat apa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Satu email untuk Bapak: tagihan hosting dan domain, tiga puluh hari sebelum jatuh tempo, supaya kartu perusahaan dipastikan aktif. Sisanya ke saya. Tiap bulan saya kirim satu baris: berapa kali aplikasi tidak bisa dibuka dan berapa lama.</p>
+</div>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: tahu dari keluhan user</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Mas, dari tadi kirim order muter terus. Sudah empat puluh menit, pelanggan saya sudah tanya-tanya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Masa? Di laptop saya jalan kok. Coba restart HP-nya.</p>
+  <p class="transcript-note">Dev tahu paling akhir, menguji dari tempat yang bukan tempat user, dan secara tidak langsung menyalahkan HP Dodi. Empat puluh menit order tertahan dan kepercayaan turun.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: alert lebih dulu, kabari sebelum ditanya</p>
+  <p class="line dev"><span class="speaker">Dev</span> Teman-teman, sejak pukul 08.04 kirim order sedang gagal, saya sedang tangani. Sementara kirim order lewat WA seperti dulu ke admin order. Kabar berikutnya paling lambat pukul 08.30.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Siap, Mas. Pantas tadi muter. Saya kirim lewat WA dulu.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Siapa tahu duluan</td><td>User, lalu dev</td><td>Dev, lewat uptime check dan alert error</td></tr>
+    <tr><td>Kegagalan diam</td><td>Tidak terdeteksi sampai akhir bulan</td><td>Pemeriksaan bisnis: nol order, backup tidak ada</td></tr>
+    <tr><td>Jumlah alert</td><td>Semua dikirim, lama-lama diabaikan</td><td>Hanya yang menuntut tindakan, masing-masing dengan tindakan tertulis</td></tr>
+    <tr><td>Log</td><td>Tidak ada, atau berisi password dan data pelanggan</td><td>Cukup untuk menelusuri, tanpa rahasia, disimpan terbatas</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Uptime check melihat dari tempat user melihat</strong>, yaitu internet, bukan laptop Anda.</li>
+  <li><strong>Pemeriksaan bisnis menangkap yang tidak terlihat sebagai error.</strong> Aplikasi bisa hidup sementara tidak ada yang bisa mengirim order.</li>
+  <li><strong>Mengabari lebih dulu mengubah insiden menjadi gangguan biasa.</strong> Staf tahu harus berbuat apa, jadi mereka tidak menelepon satu per satu.</li>
+  <li><strong>Di interview</strong>, jawaban "saya pasang monitoring" lemah; jawaban kuat menyebut apa yang dicek, siapa yang menerima, dan apa tindakannya.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Uptime check, alert, pemeriksaan bisnis</h2>
+  <div class="quiz" data-bank-lesson="0028" data-bank-topic="ops-uptime-alert" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Log dan error</h2>
+  <div class="quiz" data-bank-lesson="0028" data-bank-topic="ops-log-error" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Kamu kan cuma sendiri. Kalau aplikasinya bermasalah waktu kamu lagi ngerjain yang lain, atau malam-malam, siapa yang tahu?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya yang tahu duluan, Pak, bukan dari telepon Dodi. Ada layanan yang tiap lima menit membuka aplikasi dari internet; kalau gagal dua kali,
+      HP saya bunyi. Aplikasinya juga melapor kalau error tiba-tiba banyak. Yang paling saya waspadai adalah aplikasi hidup tapi order tidak masuk,
+      jadi hari kerja kalau sampai jam sembilan belum ada order sama sekali, saya cek sendiri. Backup tadi malam juga dicek tiap pagi. Saya tidak
+      memasang banyak alarm, hanya yang memang harus saya tindak, supaya tidak saya abaikan. Kalau ada gangguan, saya kabari grup staf dalam
+      sepuluh menit: pakai WA dulu, kabar berikutnya jam berapa. Untuk Bapak, satu email kalau tagihan hosting mau jatuh tempo, dan satu baris tiap
+      bulan berapa lama aplikasi sempat tidak bisa dibuka."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menyebut pemeriksaan otomatis dari luar (uptime check)?</li>
+      <li>menyebut alert error atau lonjakan error?</li>
+      <li>menyebut pemeriksaan bisnis untuk kegagalan yang tidak terlihat sebagai error?</li>
+      <li>menyebut bahwa alert dibatasi pada yang menuntut tindakan?</li>
+      <li>menyebut mengabari staf lebih dulu beserta cara kerja sementara?</li>
+      <li>menjelaskan dalam bahasa owner, tanpa jargon yang tidak dijelaskan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0029: aplikasi hidup dan diawasi. Siapa saja yang boleh masuk, melihat apa, dan apa yang terjadi saat seorang sales berhenti bekerja?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Delivery &amp; operasional") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0027-backup-dan-restore.html">← 0027 · Backup dan restore</a>
+  <a href="0029-keamanan-dasar.html">0029 · Keamanan dasar →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0028.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

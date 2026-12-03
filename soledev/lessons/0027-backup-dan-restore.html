@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0027 · Backup dan restore: aturan 3-2-1 dan uji restore</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0027 · Sole Dev · Modul Delivery &amp; operasional · ±20 menit</div>
+  <h1>Backup dan restore: aturan 3-2-1 dan uji restore</h1>
+  <p class="subtitle">Backup yang belum pernah dipulihkan hanyalah harapan. Tentukan apa yang di-backup, simpan salinannya di tempat yang tidak ikut rusak, dan buktikan secara berkala bahwa data bisa kembali.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menerapkan aturan 3-2-1 pada aplikasi order–stok CV Maju Bersama, menjelaskan ke Pak Hendra berapa
+  data yang paling banyak bisa hilang dan berapa lama pemulihan, lalu menunjukkan catatan uji restore yang membuktikan backup benar-benar bisa dipakai.
+</div>
+
+<h2>1. Apa yang di-backup, dan apa yang tidak perlu</h2>
+<p>
+  Kebutuhan K12 berbunyi: order yang sudah terkirim tidak hilang walaupun server rusak (lesson 0013). Pak Hendra tidak meminta server cadangan,
+  tetapi meminta datanya selamat. Itu tugas <strong>backup</strong> (salinan data yang disimpan terpisah) dan <strong>restore</strong>
+  (memulihkan data dari salinan itu). Di perusahaan dengan satu developer, tidak ada tim lain yang mengingatkan kalau backup berhenti berjalan.
+</p>
+<p>Mulai dari daftar, bukan dari alat:</p>
+<table>
+  <thead><tr><th>Yang di-backup</th><th>Kenapa</th><th>Caranya</th></tr></thead>
+  <tbody>
+    <tr><td>Database aplikasi: order, stok, titipan, muat, pelanggan, harga nego</td><td>Satu-satunya tempat data ini ada setelah cutover</td><td>Backup otomatis layanan database + salinan harian ke tempat lain</td></tr>
+    <tr><td>Rahasia dan konfigurasi: kunci akses database, kunci enkripsi backup</td><td>Tanpa kunci, backup tidak bisa dibuka</td><td>Password manager perusahaan (lesson 0029), bukan laptop dev</td></tr>
+    <tr><td>Kode dan catatan keputusan</td><td>Untuk membangun ulang aplikasi dan memahami alasannya</td><td>Repository di layanan hosting kode atas nama perusahaan + folder bersama (lesson 0024)</td></tr>
+    <tr><td>Excel stok lama yang dibekukan</td><td>Pegangan kalau angka lama dipertanyakan (lesson 0026)</td><td>Folder bersama perusahaan, hanya-baca</td></tr>
+  </tbody>
+</table>
+<p>
+  Yang <em>tidak</em> perlu di-backup: server itu sendiri. Dengan managed hosting (lesson 0021), server bisa dibuat ulang dari kode. Yang tidak
+  bisa dibuat ulang hanyalah data dan kunci.
+</p>
+
+<h2>2. Aturan 3-2-1 untuk CV Maju Bersama</h2>
+<p>
+  Panduan backup yang disusun untuk US-CERT (sekarang bagian dari CISA, lembaga keamanan siber Amerika Serikat) dan diterbitkan di situs CISA merumuskan <strong>aturan 3-2-1</strong>:
+  simpan 3 salinan file penting (1 utama dan 2 backup), di 2 jenis media yang berbeda, dan 1 salinan di luar lokasi (offsite)<sup class="cite"><a href="https://www.cisa.gov/sites/default/files/publications/data_backup_options.pdf">[1]</a></sup>.
+  Panduan CISA tentang ransomware menambahkan dua hal: simpan backup data penting secara offline dan terenkripsi, karena banyak ransomware
+  mencari lalu menghapus atau mengenkripsi backup yang bisa dijangkau, dan uji ketersediaan serta keutuhan backup secara berkala<sup class="cite"><a href="https://www.cisa.gov/stopransomware/ransomware-guide">[2]</a></sup>.
+</p>
+<p>Diterapkan pada aplikasi yang dirawat satu orang:</p>
+<table>
+  <thead><tr><th>Salinan</th><th>Di mana</th><th>Seberapa sering</th><th>Offsite?</th><th>Melindungi dari</th></tr></thead>
+  <tbody>
+    <tr><td>1. Utama</td><td>Database aplikasi di layanan managed</td><td>Langsung</td><td>—</td><td>—</td></tr>
+    <tr><td>2. Backup otomatis layanan</td><td>Fitur backup penyedia database, disimpan 7 hari</td><td>Otomatis, harian</td><td>Tidak (penyedia dan akun yang sama)</td><td>Data terhapus atau rusak karena kesalahan, termasuk kesalahan dev</td></tr>
+    <tr><td>3. Salinan harian ke tempat lain</td><td>Penyimpanan di penyedia lain, akun atas nama perusahaan, terenkripsi</td><td>Tiap malam, disimpan 30 hari</td><td>Ya</td><td>Akun penyedia utama terkunci, tagihan gagal, penyedia bermasalah</td></tr>
+    <tr><td>4. Salinan offline</td><td>Hard disk eksternal terenkripsi di lemari kantor Pak Hendra</td><td>Seminggu sekali, dev salin lalu cabut</td><td>Offline</td><td>Semua akun online dibobol sekaligus</td></tr>
+  </tbody>
+</table>
+<p>
+  Empat salinan, lebih dari minimum: dua di layanan online yang berbeda, satu di hard disk yang tidak tersambung ke internet. Angka hari
+  penyimpanan dan jadwal di atas adalah contoh ilustratif; yang penting setiap salinan melindungi dari kegagalan yang berbeda.
+</p>
+<p>
+  Untuk owner, terjemahkan ke dua pertanyaan: <strong>berapa banyak data yang paling banyak bisa hilang</strong> (developer menyebutnya RPO,
+  recovery point objective) dan <strong>berapa lama sampai pulih</strong> (RTO, recovery time objective). Pak Hendra sudah menjawab yang kedua di
+  lesson 0013: setengah jam masih bisa ditahan karena sales kembali ke WA. Yang pertama harus Anda jelaskan dengan jujur: kalau penyedia utama
+  bermasalah, data yang aman adalah sampai salinan tadi malam; order pagi itu masih ada di HP sales dan dikirim ulang.
+</p>
+
+<h2>3. Contoh lengkap: uji restore pertama</h2>
+<p>
+  Definisi selesai di one-pager mensyaratkan backup "sudah sekali diuji dipulihkan" (lesson 0018). <strong>Uji restore</strong> berarti memulihkan
+  backup sungguhan ke tempat terpisah, lalu memeriksa bahwa datanya lengkap dan aplikasinya bisa dipakai. Bukan sekadar melihat bahwa file
+  backup ada. Artefak jadi:
+</p>
+<table>
+  <thead><tr><th colspan="2">Catatan uji restore #1</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Tanggal dan pelaksana</strong></td><td>Sabtu, minggu kedua pilot. Dev, disaksikan Bu Rina untuk pengecekan angka.</td></tr>
+    <tr><td><strong>Backup yang diuji</strong></td><td>Salinan 3 (penyimpanan di penyedia lain), salinan Jumat malam.</td></tr>
+    <tr><td><strong>Dipulihkan ke</strong></td><td>Database uji terpisah, bukan database utama. Aplikasi uji diarahkan ke database itu.</td></tr>
+    <tr><td><strong>Lama pemulihan</strong></td><td>±50 menit dari mulai sampai aplikasi uji bisa login (target: kurang dari setengah jam, belum tercapai).</td></tr>
+    <tr><td><strong>Dicek</strong></td><td>Jumlah order Jumat: 7 di aplikasi uji = 7 di aplikasi utama. Stok semen dan titipan 60 sak sama. Harga nego order Dodi tampil. Dodi bisa login di aplikasi uji.</td></tr>
+    <tr><td><strong>Masalah ditemukan</strong></td><td>(1) Kunci enkripsi backup hanya tersimpan di laptop dev; kalau laptop hilang, salinan 3 dan 4 tidak bisa dibuka. (2) Langkah pemulihan belum tertulis, 20 menit habis untuk mengingat urutan.</td></tr>
+    <tr><td><strong>Tindakan</strong></td><td>Kunci dipindah ke password manager perusahaan, Pak Hendra punya akses darurat. Langkah pemulihan ditulis satu halaman di folder <code>keputusan/</code>. Uji ulang bulan depan, target kurang dari setengah jam.</td></tr>
+  </tbody>
+</table>
+<p>Percakapan setelah uji restore:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Katanya backup-nya otomatis tiap malam. Kenapa Sabtu kemarin masih perlu dicoba segala?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Karena backup yang belum pernah dipulihkan belum terbukti bisa dipakai, Pak. Dan kemarin memang ketemu masalah: kunci untuk membuka backup hanya ada di laptop saya. Kalau laptop saya hilang, backup-nya ada tapi tidak bisa dibuka siapa pun.</p>
+  <p class="transcript-note">Dev menjelaskan nilai uji restore dengan temuan nyata, bukan dengan teori. Temuan ini juga risiko bus factor: pengetahuan yang hanya ada di satu orang.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Wah. Sekarang sudah aman?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kuncinya sudah saya simpan di password manager perusahaan, dan Bapak punya akses darurat. Pemulihannya juga masih lima puluh menit, belum setengah jam seperti yang kita sepakati. Langkahnya sudah saya tulis, bulan depan saya uji lagi dan laporkan waktunya ke Bapak.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke. Kabari saja tiap bulan, satu baris cukup.</p>
+</div>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: "backup aman" tanpa bukti</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Datanya ada backup-nya, kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Aman, Pak. Penyedia database sudah backup otomatis.</p>
+  <p class="transcript-note">Satu salinan di penyedia dan akun yang sama, tidak pernah diuji, kunci hanya di kepala dev. Kalau akun itu terkunci karena tagihan gagal, backup ikut tidak terjangkau. "Aman" di sini adalah klaim, bukan fakta.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: salinan di tempat berbeda, diuji, dilaporkan dalam bahasa owner</p>
+  <p class="line dev"><span class="speaker">Dev</span> Ada empat salinan, Pak, dua di antaranya di luar penyedia utama dan satu offline di lemari kantor. Sabtu kemarin saya pulihkan salinan Jumat: order Jumat lengkap tujuh, stok cocok, lama pulihnya lima puluh menit. Paling banyak yang bisa hilang adalah order sejak tadi malam, dan itu masih ada di HP sales.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Jumlah salinan</td><td>Satu, di penyedia yang sama</td><td>Aturan 3-2-1: tiga salinan, dua media, satu offsite; plus satu offline</td></tr>
+    <tr><td>Bukti</td><td>"Backup-nya jalan"</td><td>Uji restore berkala, dicatat: lama pemulihan, yang dicek, masalah</td></tr>
+    <tr><td>Kunci dan langkah</td><td>Hanya di laptop dan kepala dev</td><td>Password manager perusahaan, langkah tertulis, owner punya akses darurat</td></tr>
+    <tr><td>Bahasa ke owner</td><td>"Aman, ada snapshot"</td><td>Berapa data bisa hilang, berapa lama pulih</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Setiap salinan melindungi dari kegagalan yang berbeda.</strong> Backup otomatis menolong saat Anda salah menghapus; salinan di penyedia lain menolong saat akun utama bermasalah; salinan offline menolong saat semua yang online dibobol.</li>
+  <li><strong>Uji restore menemukan masalah yang tidak terlihat dari luar</strong>: kunci yang hilang, langkah yang lupa, waktu pemulihan yang lebih lama dari janji.</li>
+  <li><strong>Owner tidak butuh istilah RPO; ia butuh dua angka</strong>: berapa order yang bisa hilang, berapa lama sales kembali ke WA.</li>
+  <li><strong>Di interview</strong>, "bagaimana dengan backup?" dijawab paling kuat dengan cerita uji restore beserta masalah yang ditemukannya.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Aturan 3-2-1 dan apa yang di-backup</h2>
+  <div class="quiz" data-bank-lesson="0027" data-bank-topic="ops-aturan-3-2-1" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Uji restore</h2>
+  <div class="quiz" data-bank-lesson="0027" data-bank-topic="ops-uji-restore" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Kalau server aplikasinya rusak atau kena virus, data order kami bagaimana? Bisa hilang semua?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Tidak hilang semua, Pak. Datanya disalin ke beberapa tempat: backup otomatis di penyedia database, salinan tiap malam ke penyedia lain atas
+      nama perusahaan, dan seminggu sekali ke hard disk di lemari kantor yang tidak tersambung internet, jadi kalau kena virus pun yang itu aman.
+      Paling banyak yang bisa hilang adalah order sejak salinan tadi malam, dan order itu masih ada di HP sales untuk dikirim ulang. Saya tidak
+      hanya percaya backup-nya jalan: tiap bulan saya coba pulihkan ke tempat terpisah, saya cocokkan jumlah order dan stoknya, dan saya catat
+      berapa lama. Uji terakhir lima puluh menit; target kita setengah jam, jadi langkahnya saya perbaiki. Kunci untuk membuka backup ada di
+      password manager perusahaan, Bapak punya akses darurat."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menyebut lebih dari satu salinan di tempat yang berbeda (3-2-1)?</li>
+      <li>menyebut salinan offsite atau offline yang tidak ikut rusak?</li>
+      <li>menyebut jujur berapa data yang paling banyak bisa hilang?</li>
+      <li>menyebut uji restore berkala, bukan hanya "backup-nya jalan"?</li>
+      <li>menyebut lama pemulihan dibanding yang disepakati?</li>
+      <li>memastikan kunci dan langkah pemulihan tidak hanya ada pada dev?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0028: backup menolong setelah sesuatu rusak. Bagaimana Anda tahu ada yang rusak sebelum Dodi menelepon?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Delivery &amp; operasional") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://www.cisa.gov/sites/default/files/publications/data_backup_options.pdf">[1] US-CERT/CISA — Data Backup Options (2012)</a> ·
+  <a href="https://www.cisa.gov/stopransomware/ransomware-guide">[2] CISA — #StopRansomware Guide</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0026-rilis-bertahap.html">← 0026 · Rilis bertahap</a>
+  <a href="0028-monitoring-sederhana.html">0028 · Monitoring sederhana →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0027.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
