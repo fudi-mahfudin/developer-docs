@@ -13,7 +13,7 @@ const sd = forTrack(TRACK);
 const lessonRange = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(4, "0"));
 const lessonFile = num => fs.readdirSync(path.join(ROOT, TRACK, "lessons")).find(f => f.startsWith(`${num}-`));
 
-// Satu entri per review. Ticket 07, 09, 11: hapus "// " di baris review Anda saja (baris kosong di antaranya
+// Satu entri per review (0038 melewati 0032 karena review tidak punya bank soal). Ticket 07, 09, 11: hapus "// " di baris review Anda saja (baris kosong di antaranya
 // sengaja dipertahankan supaya branch paralel tidak bentrok saat merge).
 const REVIEWS = [
   { num: "0019", sources: lessonRange(1, 11), prefixes: ["peran-", "gali-"] },
@@ -22,7 +22,7 @@ const REVIEWS = [
 
   { num: "0032", sources: lessonRange(20, 24), prefixes: ["putus-"] },
 
-  // { num: "0038", sources: lessonRange(26, 37), prefixes: ["ops-", "kom-"], allBanks: true },
+  { num: "0038", sources: lessonRange(26, 37).filter(n => n !== "0032"), prefixes: ["ops-", "kom-"], allBanks: true },
 ];
 
 REVIEWS.forEach(({ num, sources, prefixes, allBanks }) => {

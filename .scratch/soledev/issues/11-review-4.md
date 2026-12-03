@@ -1,6 +1,6 @@
 # 11: Review 4 (0038)
 
-Status: ready-for-agent
+Status: resolved
 
 **Blocked by:** 08, 10
 
