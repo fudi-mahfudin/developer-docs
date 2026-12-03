@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0040 · Keputusan desain CRUD: pagination, PATCH, soft delete, konflik</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0040 · Node.js · Modul Data lanjutan · ±20 menit</div>
+  <h1>Keputusan desain CRUD: yang membedakan jawaban senior</h1>
+  <p class="subtitle">Pagination offset vs cursor, whitelist sort, <code>PUT</code> vs <code>PATCH</code>, soft vs hard delete, unique violation → 409, optimistic concurrency, idempotency, dan otorisasi per resource</p>
+</header>
+
+<p>
+  Lesson 0039 membangun fondasi CRUD. Pertanyaan lanjutan interviewer biasanya menguji <strong>keputusan</strong>: "kalau datanya sejuta baris?", "kalau dua orang mengedit bersamaan?", "kalau user menghapus post orang lain?".
+  Tidak ada satu jawaban benar. Yang dinilai adalah apakah Anda tahu pilihannya, harga tiap pilihan, dan status code yang tepat.
+  Contoh tetap memakai tabel <code>posts</code> dari lesson 0039, ditambah kolom <code>deleted_at</code> dan <code>version</code>.
+</p>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa <em>menulis di kertas</em> query cursor pagination dengan Kysely,
+  dan untuk setiap keputusan (pagination, update, delete, konflik) menyebutkan kapan memilih apa dan status code-nya.
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1. Pagination: offset vs cursor</h2>
+<p>
+  <strong>Offset</strong> (<code>LIMIT 20 OFFSET 4000</code>) mudah dan bisa lompat ke halaman mana pun. Kelemahannya, baris yang dilewati <code>OFFSET</code> tetap dihitung server, jadi halaman jauh makin lambat. <sup class="cite"><a href="https://www.postgresql.org/docs/current/queries-limit.html">[1]</a></sup>
+  Hasilnya juga bisa dobel atau terlewat kalau ada insert di antara dua request.
+  <strong>Cursor</strong> (keyset) melanjutkan dari baris terakhir yang dilihat klien: <code>where id &lt; cursor</code> memakai index, jadi sama cepatnya di halaman mana pun. Kelemahannya, cursor tidak bisa lompat ke "halaman 200".
+</p>
+<pre><code>async function listPosts(limit: number, cursor?: number) {
+  const rows = await db.selectFrom('posts')
+    .select(['id', 'slug', 'title', 'created_at'])
+    .where('deleted_at', 'is', null)
+    .$if(cursor !== undefined, (qb) =&gt; qb.where('id', '&lt;', cursor!))
+    .orderBy('id', 'desc')
+    .limit(limit + 1) // satu baris ekstra: ada halaman berikutnya?
+    .execute();
+  const items = rows.slice(0, limit);
+  const nextCursor = rows.length &gt; limit ? items[items.length - 1].id : null;
+  return { items, nextCursor };
+}</code></pre>
+<p>
+  Pilih offset untuk tabel kecil atau UI dengan nomor halaman (admin panel). Pilih cursor untuk feed, infinite scroll, API publik, atau tabel besar.
+  <code>ORDER BY</code> harus punya urutan unik; kalau mengurutkan berdasarkan kolom yang bisa kembar seperti <code>created_at</code>, tambahkan <code>id</code> sebagai tie-breaker.
+</p>
+<p>
+  <strong>Whitelist kolom sort dan filter.</strong> Nama kolom tidak bisa dikirim sebagai parameter terikat. Jangan pernah meneruskan <code>?sort=</code> ke <code>sql.raw</code>; batasi pilihannya di DTO.
+</p>
+<pre><code>const SORTABLE = ['created_at', 'title'] as const;
+
+export class ListPostsQuery {
+  @IsOptional() @IsIn(SORTABLE) sort: (typeof SORTABLE)[number] = 'created_at';
+  @IsOptional() @IsIn(['asc', 'desc']) dir: 'asc' | 'desc' = 'desc';
+  @IsOptional() @Type(() =&gt; Number) @IsInt() @Min(1) @Max(100) limit = 20;
+}
+// repository: .orderBy(q.sort, q.dir).orderBy('id', q.dir)
+// butuh ValidationPipe({ transform: true }) supaya default dan @Type diterapkan</code></pre>
+
+<!-- ============ 2 ============ -->
+<h2>2. <code>PUT</code> vs <code>PATCH</code>: ganti utuh atau ubah sebagian</h2>
+<table>
+  <tr><th></th><th><code>PUT</code></th><th><code>PATCH</code></th></tr>
+  <tr><td>Arti</td><td>Ganti seluruh state resource dengan representasi yang dikirim <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-put">[2]</a></sup></td><td>Terapkan sekumpulan perubahan pada resource <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc5789">[3]</a></sup></td></tr>
+  <tr><td>Field yang tidak dikirim</td><td>Ikut terganti (kosong/default)</td><td>Tetap seperti semula</td></tr>
+  <tr><td>Idempoten</td><td>Ya</td><td>Tidak dijamin</td></tr>
+  <tr><td>DTO NestJS</td><td>Sama dengan <code>CreatePostDto</code> (semua wajib)</td><td><code>PartialType(CreatePostDto)</code> <sup class="cite"><a href="https://docs.nestjs.com/application/validation#mapped-types">[4]</a></sup></td></tr>
+</table>
+<p>
+  Kebanyakan API CRUD cukup memakai <code>PATCH</code>. Kysely mengabaikan properti bernilai <code>undefined</code> di <code>set()</code>, jadi <code>set(dto)</code> hanya mengubah field yang dikirim.
+  Bedakan "tidak dikirim" (biarkan) dari <code>null</code> (kosongkan kolom nullable), dan tolak body kosong dengan 400 supaya tidak ada <code>UPDATE</code> tanpa kolom.
+</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Pagination dan update</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <p class="note">Kuis di lesson ini adalah feedback cepat, bukan bukti penguasaan.</p>
+  <div class="quiz" data-bank-lesson="0040" data-bank-topic="crud-pagination-update" data-stack></div>
+</section>
+
+<!-- ============ 3 ============ -->
+<h2>3. Soft delete vs hard delete</h2>
+<p>
+  <strong>Hard delete</strong> (<code>DELETE FROM</code>) sederhana dan benar-benar menghilangkan data, cocok untuk data pribadi yang memang harus hilang.
+  <strong>Soft delete</strong> mengisi <code>deleted_at</code>, sehingga data bisa dipulihkan dan diaudit, dan baris lain yang mereferensikannya tidak putus. Harganya: <em>setiap</em> query baca wajib memfilter <code>deleted_at is null</code>, dan constraint unique harus mengabaikan baris yang sudah dihapus.
+  Partial unique index menyelesaikan masalah kedua. <sup class="cite"><a href="https://www.postgresql.org/docs/current/indexes-partial.html">[5]</a></sup>
+</p>
+<pre><code>// soft delete: tandai, jangan hapus (DELETE tetap membalas 204)
+const res = await db.updateTable('posts')
+  .set({ deleted_at: new Date() })
+  .where('id', '=', id)
+  .where('deleted_at', 'is', null)
+  .executeTakeFirst();
+if (res.numUpdatedRows === 0n) throw new NotFoundException();
+
+// migrasi: slug unik hanya di antara post yang belum dihapus
+await sql`create unique index posts_slug_active on posts (slug) where deleted_at is null`.execute(db);</code></pre>
+
+<!-- ============ 4 ============ -->
+<h2>4. Konflik: unique violation → 409, tidak ditemukan → 404</h2>
+<p>
+  Saat insert melanggar constraint unique, PostgreSQL mengembalikan error dengan kode <code>23505</code> (<code>unique_violation</code>). <sup class="cite"><a href="https://www.postgresql.org/docs/current/errcodes-appendix.html">[6]</a></sup>
+  Kysely meneruskan error driver <code>pg</code> apa adanya, jadi service menangkapnya dan memetakannya ke <code>409 Conflict</code>: request bertentangan dengan state resource saat ini. <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-409-conflict">[2]</a></sup>
+  Jangan cek-lalu-insert sebagai pengganti; constraint tetap satu-satunya penjamin.
+</p>
+<pre><code>async create(dto: CreatePostDto, authorId: number) {
+  try {
+    return await this.posts.create({ ...dto, author_id: authorId }); // await wajib di dalam try
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') {
+      throw new ConflictException(`Slug ${dto.slug} sudah dipakai`);
+    }
+    throw err; // error lain → 500
+  }
+}</code></pre>
+
+<!-- ============ 5 ============ -->
+<h2>5. Optimistic concurrency: kolom <code>version</code></h2>
+<p>
+  Dua editor membuka post versi 3. Editor A menyimpan dulu, lalu editor B menyimpan dan diam-diam menimpa perubahan A (<em>lost update</em>).
+  Solusinya, klien mengirim versi yang ia baca, dan update hanya berhasil kalau versi di database masih sama. Kalau 0 baris berubah, cek apakah id-nya ada: tidak ada → 404, ada → konflik.
+  Lewat body, konflik dibalas <code>409</code>. Kalau versi dikirim sebagai ETag di header <code>If-Match</code>, kondisi yang gagal dibalas <code>412 Precondition Failed</code>. <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-if-match">[2]</a></sup>
+</p>
+<pre><code>async update(id: number, dto: UpdatePostDto, version: number) {
+  const post = await this.db.updateTable('posts')
+    .set((eb) =&gt; ({ ...dto, version: eb('version', '+', 1) }))
+    .where('id', '=', id)
+    .where('version', '=', version)
+    .returning(['id', 'title', 'version'])
+    .executeTakeFirst();
+  if (post) return post;
+  if (!(await this.posts.findById(id))) throw new NotFoundException();
+  throw new ConflictException('Post sudah diubah orang lain, muat ulang'); // 412 bila lewat If-Match
+}</code></pre>
+
+<!-- ============ 6 ============ -->
+<h2>6. Idempotency <code>POST</code> (cukup disebut)</h2>
+<p>
+  <code>GET</code>, <code>PUT</code>, dan <code>DELETE</code> idempoten, <code>POST</code> tidak. <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-idempotent-methods">[2]</a></sup>
+  Kalau klien mengulang <code>POST</code> setelah timeout, bisa tercipta dua resource. Untuk operasi penting seperti pembayaran, klien mengirim header <code>Idempotency-Key</code> unik, dan server menyimpan hasil per key lalu mengembalikan hasil yang sama untuk request ulang. <sup class="cite"><a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">[7]</a></sup>
+  Header ini masih draft IETF; cukup sebut sebagai jawaban "kalau ada waktu".
+</p>
+
+<!-- ============ 7 ============ -->
+<h2>7. Otorisasi per resource: cek pemilik</h2>
+<p>
+  <code>RolesGuard</code> menjawab "boleh memanggil endpoint ini?", bukan "boleh mengubah post <em>ini</em>?". Cek pemilik harus memakai data resource, jadi paling aman ditaruh di query itu sendiri: <code>where author_id = user.id</code>.
+  Kalau bukan pemilik, balas <code>403</code>, atau <code>404</code> kalau keberadaan resource pun tidak boleh bocor. RFC 9110 mengizinkan server menjawab 404 untuk "menyembunyikan" resource terlarang. <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-403-forbidden">[2]</a></sup>
+</p>
+<pre><code>async remove(id: number, user: { id: number; role: string }) {
+  const res = await this.db.deleteFrom('posts')
+    .where('id', '=', id)
+    .$if(user.role !== 'admin', (qb) =&gt; qb.where('author_id', '=', user.id))
+    .executeTakeFirst();
+  if (res.numDeletedRows === 0n) throw new NotFoundException(); // tidak ada atau bukan milik Anda
+}</code></pre>
+
+<section class="exercise">
+  <h2>Latihan 2 — Delete, konflik, dan otorisasi</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <div class="quiz" data-bank-lesson="0040" data-bank-topic="crud-delete-konflik" data-stack></div>
+</section>
+
+<!-- ============ ORAL ============ -->
+<section class="exercise">
+  <h2>Latihan tulis kode — di kertas, tanpa IDE</h2>
+  <p>Pasang timer 5 menit. Tulis kodenya di kertas, lalu jelaskan dengan suara keras seolah sedang live coding. Jangan buka jawaban contoh sebelum selesai.</p>
+  <blockquote>"Tulis <code>listPosts(limit, cursor?)</code> dengan Kysely untuk <code>GET /posts</code>: cursor pagination berdasarkan <code>id</code> menurun, tanpa post yang sudah di-soft-delete, dan kembalikan <code>{ items, nextCursor }</code> dengan <code>nextCursor = null</code> di halaman terakhir. Lalu jelaskan kenapa tidak memakai <code>OFFSET</code>."</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>async function listPosts(limit: number, cursor?: number) {
+  const rows = await db.selectFrom('posts')
+    .select(['id', 'slug', 'title', 'created_at'])
+    .where('deleted_at', 'is', null)
+    .$if(cursor !== undefined, (qb) =&gt; qb.where('id', '&lt;', cursor!))
+    .orderBy('id', 'desc')
+    .limit(limit + 1)
+    .execute();
+  const items = rows.slice(0, limit);
+  const nextCursor = rows.length &gt; limit ? items[items.length - 1].id : null;
+  return { items, nextCursor };
+}</code></pre>
+    <p>"Cursor-nya id terakhir yang dilihat klien. Halaman berikutnya cukup where id lebih kecil dari cursor dengan urutan id menurun, jadi database memakai index primary key dan tidak perlu menghitung baris yang dilewati seperti OFFSET. Hasilnya juga stabil walau ada post baru masuk. Saya ambil limit plus satu untuk tahu masih ada halaman berikutnya tanpa query COUNT. Filter cursor opsional memakai $if karena builder Kysely immutable, dan deleted_at is null menyembunyikan post yang di-soft-delete. Limit dari klien dibatasi maksimal 100 di DTO."</p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>memfilter <code>where('id', '&lt;', cursor)</code> hanya kalau cursor ada (<code>$if</code> atau assign ulang)?</li>
+      <li>mengurutkan dengan <code>orderBy('id', 'desc')</code> yang konsisten dengan arah cursor?</li>
+      <li>mengambil <code>limit + 1</code> (atau cara lain) untuk mengetahui ada halaman berikutnya?</li>
+      <li>menyertakan <code>where('deleted_at', 'is', null)</code>?</li>
+      <li>mengembalikan <code>nextCursor</code> = id item terakhir, atau <code>null</code> di halaman terakhir?</li>
+      <li>menjelaskan kenapa bukan <code>OFFSET</code>: baris yang dilewati tetap dihitung, dan hasil bisa dobel saat ada insert?</li>
+    </ul>
+    <p class="note">Lulus jika minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Semua keputusan ini terangkum dalam satu tabel di cheat sheet <a href="../reference/tahapan-crud.html">tahapan CRUD</a>. Berikutnya, <a href="0041-mock-interview.html">mock interview 0041</a> (opsional) untuk menguji seluruh track.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Data lanjutan: Kysely &amp; CRUD") · Indeks: <a href="../index.html">semua lesson Node.js</a></p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke saya (agent) di terminal, misalnya: "bagaimana cursor pagination kalau diurutkan berdasarkan created_at?", "bagaimana ETag dihitung dari kolom version?", atau "di mana menyimpan hasil Idempotency-Key?"</p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://www.postgresql.org/docs/current/queries-limit.html">[1] PostgreSQL docs: LIMIT and OFFSET</a> ·
+  <a href="https://www.rfc-editor.org/rfc/rfc9110">[2] RFC 9110: HTTP Semantics (PUT, idempotent methods, If-Match, 403, 409, 412)</a> ·
+  <a href="https://www.rfc-editor.org/rfc/rfc5789">[3] RFC 5789: PATCH Method for HTTP</a> ·
+  <a href="https://docs.nestjs.com/application/validation#mapped-types">[4] NestJS docs: Validation, Mapped types</a> ·
+  <a href="https://www.postgresql.org/docs/current/indexes-partial.html">[5] PostgreSQL docs: Partial indexes</a> ·
+  <a href="https://www.postgresql.org/docs/current/errcodes-appendix.html">[6] PostgreSQL docs: Error codes</a> ·
+  <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">[7] IETF draft: The Idempotency-Key HTTP Header Field</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0039-tahapan-crud.html">← 0039 · Tahapan membuat fitur CRUD</a>
+  <a href="0041-mock-interview.html">0041 · Mock interview tiga babak (opsional) →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0040.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

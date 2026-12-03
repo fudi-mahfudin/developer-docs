@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Tahapan membuat fitur CRUD</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body class="reference">
+<main>
+<div class="kicker">Reference · Node.js · Tahapan CRUD</div>
+<h1>Tahapan membuat fitur CRUD</h1>
+<p class="subtitle">Ringkasan satu halaman untuk dibaca ulang menjelang interview. Dari Lesson <a href="../lessons/0039-tahapan-crud.html">0039</a> (tahapan dan versi jawaban 2 menit) dan <a href="../lessons/0040-keputusan-desain-crud.html">0040</a> (keputusan desain). Kode Kysely-nya ada di kedua lesson itu. Latihan penuhnya: mock <a href="../lessons/0041-mock-interview.html">0041</a>.</p>
+
+<h2>Versi jawaban 2 menit</h2>
+<p class="note">Ucapkan dengan suara keras, ±2 menit. Kalau interviewer memotong, masuk ke langkah yang ditanyakan dan pakai tabel di bawah.</p>
+<blockquote class="jawaban-2-menit">
+<p>"Saya mulai dari kontrak, bukan dari kode. <strong>Satu, requirement dan kontrak API:</strong> endpoint, bentuk request dan response, status code, dan aturan tiap field, karena kontrak itu yang disepakati dengan klien dan menjadi dasar test. <strong>Dua, skema dan migrasi:</strong> tabel dengan NOT NULL, unique, dan foreign key di file migrasi yang bisa di-review dan di-rollback, karena database adalah penjaga integritas terakhir. <strong>Tiga, tipe:</strong> interface tabel untuk Kysely, ditulis atau di-generate dengan kysely-codegen, supaya salah nama kolom gagal saat compile. <strong>Empat, repository:</strong> semua query Kysely tabel itu, kolom dipilih eksplisit dan memakai returning, supaya query terkumpul di satu tempat dan bisa diuji ke database sungguhan. <strong>Lima, service:</strong> aturan bisnis, misalnya author diambil dari token, bukan dari body, dan keputusan kalau data tidak ada, karena aturan tidak boleh tersebar di controller. <strong>Enam, DTO dan validasi:</strong> class dengan class-validator dan ValidationPipe whitelist, supaya input buruk ditolak 400 sebelum menyentuh service. <strong>Tujuh, controller:</strong> tipis, hanya routing, ParseIntPipe untuk id, dan status yang tepat: 201 untuk create, 200 untuk baca dan update, 204 untuk delete. <strong>Delapan, error mapping:</strong> tidak ditemukan jadi 404, unique violation jadi 409, sisanya 500 tanpa membocorkan detail database, karena klien butuh error yang konsisten. <strong>Sembilan, test:</strong> unit test service dengan repository di-mock, integration test repository ke PostgreSQL, dan e2e untuk status code, karena tiap lapis gagal dengan cara berbeda. Setelah fondasi itu, ada keputusan yang bergantung konteks: pagination offset atau cursor, PUT atau PATCH, soft atau hard delete, dan optimistic locking kalau ada update bersamaan. Saya bisa masuk ke salah satunya kalau Anda mau."</p>
+</blockquote>
+
+<h2>Tahapan: langkah → artefak → pertanyaan yang dijawab</h2>
+<table>
+  <thead><tr><th>Langkah</th><th>Artefak</th><th>Pertanyaan yang dijawab</th></tr></thead>
+  <tbody>
+    <tr><td>1. Requirement &amp; kontrak API</td><td>Daftar endpoint, body, status code</td><td>Siapa yang memanggil? Field wajib dan unik? Sukses 201/200/204, gagal 400/404/409? <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-status-codes">[1]</a></sup></td></tr>
+    <tr><td>2. Skema &amp; migrasi</td><td>File migrasi <code>up</code>/<code>down</code> (<code>Kysely&lt;any&gt;</code>)</td><td>Constraint apa yang dijaga database: <code>NOT NULL</code>, unique, foreign key? <sup class="cite"><a href="https://kysely.dev/docs/migrations">[2]</a></sup></td></tr>
+    <tr><td>3. Tipe</td><td>Interface tabel, <code>Selectable</code>/<code>Insertable</code>/<code>Updateable</code></td><td>Apakah salah nama kolom gagal saat compile? (tulis tangan atau <code>kysely-codegen</code>)</td></tr>
+    <tr><td>4. Repository</td><td>Class query, kolom eksplisit, <code>returning</code></td><td>Apa yang dikembalikan kalau data tidak ada: <code>undefined</code>/<code>false</code>, bukan exception HTTP</td></tr>
+    <tr><td>5. Service</td><td>Aturan bisnis</td><td>Siapa pemiliknya (dari token)? Kapan 404? Perlu transaksi?</td></tr>
+    <tr><td>6. DTO &amp; validasi</td><td>Class + class-validator, <code>PartialType</code> untuk <code>PATCH</code></td><td>Input apa yang ditolak 400? Properti asing dibuang (<code>whitelist</code>)? <sup class="cite"><a href="https://docs.nestjs.com/application/validation">[3]</a></sup></td></tr>
+    <tr><td>7. Controller</td><td>Routing tipis, <code>ParseIntPipe</code>, <code>@HttpCode(204)</code></td><td>Status sukses: <code>POST</code> 201, baca/update 200, delete 204</td></tr>
+    <tr><td>8. Error mapping</td><td><code>NotFoundException</code>, <code>ConflictException</code></td><td>Tidak ada → 404, unique violation <code>23505</code> → 409, sisanya 500 tanpa detail SQL <sup class="cite"><a href="https://www.postgresql.org/docs/current/errcodes-appendix.html">[4]</a></sup></td></tr>
+    <tr><td>9. Test</td><td>Unit (repository di-mock), integration (PostgreSQL sungguhan), e2e (supertest)</td><td>Aturan bisnis, query + constraint, dan kontrak status code masing-masing terbukti?</td></tr>
+  </tbody>
+</table>
+
+<h2>Keputusan desain: pilihan → kapan → status code</h2>
+<table>
+  <thead><tr><th>Keputusan</th><th>Pilih ini kalau…</th><th>Status code</th></tr></thead>
+  <tbody>
+    <tr><td>Pagination offset (<code>LIMIT/OFFSET</code>)</td><td>Tabel kecil, UI bernomor halaman; halaman jauh makin lambat</td><td>200</td></tr>
+    <tr><td>Pagination cursor (<code>where id &lt; cursor</code>, <code>limit + 1</code>)</td><td>Feed, infinite scroll, tabel besar; tidak bisa lompat halaman</td><td>200 + <code>nextCursor</code></td></tr>
+    <tr><td>Sort/filter dari query string</td><td>Selalu whitelist kolom (<code>@IsIn</code>), jangan <code>sql.raw</code></td><td>400 kalau di luar whitelist</td></tr>
+    <tr><td><code>PUT</code></td><td>Klien mengirim representasi utuh; field yang tidak dikirim ikut terganti</td><td>200 / 204</td></tr>
+    <tr><td><code>PATCH</code></td><td>Ubah sebagian (paling umum); Kysely mengabaikan <code>undefined</code> di <code>set()</code> <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc5789">[5]</a></sup></td><td>200, 400 body kosong</td></tr>
+    <tr><td>Hard delete</td><td>Data harus benar-benar hilang, tanpa kebutuhan audit</td><td>204, 404</td></tr>
+    <tr><td>Soft delete (<code>deleted_at</code>)</td><td>Butuh undo/audit; semua query baca filter <code>deleted_at is null</code>, unique jadi partial index</td><td>204, 404</td></tr>
+    <tr><td>Unique violation</td><td>Tangkap <code>23505</code> di service; jangan cek-lalu-insert</td><td>409</td></tr>
+    <tr><td>Optimistic concurrency (kolom <code>version</code>)</td><td>Ada edit bersamaan; <code>where version = ?</code>, 0 baris → cek ada atau tidak</td><td>404 / 409, atau 412 lewat <code>If-Match</code> <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-412-precondition-failed">[1]</a></sup></td></tr>
+    <tr><td>Idempotency <code>POST</code></td><td>Retry bisa membuat duplikat (pembayaran); header <code>Idempotency-Key</code> masih draft</td><td>Response sama untuk key sama</td></tr>
+    <tr><td>Otorisasi per resource</td><td>Role saja tidak cukup; <code>where author_id = user.id</code> di query</td><td>403, atau 404 untuk menyembunyikan</td></tr>
+  </tbody>
+</table>
+
+<h2>Checklist sebelum merge</h2>
+<ul>
+  <li>Migrasi punya <code>up</code> dan <code>down</code>, constraint lengkap, dan sudah dijalankan di database test.</li>
+  <li>Interface tabel sesuai skema (atau di-generate ulang).</li>
+  <li>Repository memilih kolom eksplisit, tidak ada <code>sql.raw</code> dari input pengguna, dan transaksi memakai <code>trx</code> di setiap query.</li>
+  <li>Service: pemilik diambil dari token, 404 dan 409 dipetakan, error lain dilempar ulang.</li>
+  <li>DTO: <code>ValidationPipe</code> dengan <code>whitelist</code>, batas atas <code>limit</code>, whitelist sort.</li>
+  <li>Status: <code>POST</code> 201, <code>DELETE</code> 204, id bukan angka 400.</li>
+  <li>Test: unit service (404, pemilik), integration repository (query, unique), e2e untuk tiap baris kontrak.</li>
+  <li>List endpoint tidak pernah mengembalikan semua baris tanpa batas.</li>
+</ul>
+
+<p class="note sources">
+  <a href="https://www.rfc-editor.org/rfc/rfc9110">[1] RFC 9110: HTTP Semantics</a> ·
+  <a href="https://kysely.dev/docs/migrations">[2] Kysely docs: Migrations</a> ·
+  <a href="https://docs.nestjs.com/application/validation">[3] NestJS docs: Validation</a> ·
+  <a href="https://www.postgresql.org/docs/current/errcodes-appendix.html">[4] PostgreSQL docs: Error codes</a> ·
+  <a href="https://www.rfc-editor.org/rfc/rfc5789">[5] RFC 5789: PATCH Method for HTTP</a>
+</p>
+<p class="note">Cheat sheet lain: <a href="urutan-event-loop.html">urutan event loop</a> · <a href="pipeline-request-nestjs.html">pipeline request NestJS</a> · <a href="../index.html">Indeks</a></p>
+</main>
+</body>
+</html>

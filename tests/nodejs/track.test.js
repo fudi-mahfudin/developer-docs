@@ -1,6 +1,6 @@
 // Run from repo root: node --test
 // Track Node.js + NestJS (nodejs/): aturan ADR 0003 untuk setiap bank soal nodejs/assets/questions/NNNN.js,
-// dan setiap lesson 0001–0041 di nodejs/index.html tersedia (kecuali yang masih "segera"), ada, memuat komponen bersama dari ../../assets/,
+// dan setiap lesson 0001–0041 di nodejs/index.html tersedia, ada, memuat komponen bersama dari ../../assets/,
 // memuat bank soalnya sendiri (kecuali review), bernavigasi ke lesson sebelum/sesudahnya, dan tidak merujuk track lain.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -27,13 +27,8 @@ test("nodejs index lists lessons 0001–0041 in order, with the four delayed rev
   assert.deepEqual(seams, SEAMS);
 });
 
-// Lesson "segera" hanya boleh di modul yang sedang dikerjakan (Data lanjutan, 0036–0040).
-const PENDING_OK = ["0036", "0037", "0038", "0039", "0040"];
-const segera = [...index.matchAll(/<li class="segera"><span class="num">(\d{4})<\/span>/g)].map(m => m[1]);
-
-test("nodejs: every lesson is tersedia (or segera inside the module in progress), and every available non-review lesson has its own question bank", () => {
-  segera.forEach(n => assert.ok(PENDING_OK.includes(n), `${n} masih segera`));
-  assert.deepEqual(lessons.map(l => l.num), nums.filter(n => !segera.includes(n)), "semua lesson di index harus tersedia");
+test("nodejs: every lesson is tersedia, and every non-review lesson has its own question bank", () => {
+  assert.deepEqual(lessons.map(l => l.num), nums, "semua lesson di index harus tersedia");
   assert.deepEqual(questionNums, lessons.map(l => l.num).filter(n => !SEAMS.includes(n)), "bank soal per lesson non-review");
 });
 
@@ -111,7 +106,6 @@ lessons.forEach(({ num, href }, i) => {
     if (!SEAMS.includes(num)) assert.ok(scripts.includes(`../assets/questions/${num}.js`), `lesson belum memuat bank soal ${num}`);
     assert.doesNotMatch(html, /href="[^"]*\.\.\/(dotnet|fhir|sysdesign)\//, `${href}: track mandiri, jangan menautkan track lain`);
     const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    // Tetangga = lesson tersedia sebelum/sesudahnya di index (lesson "segera" dilewati).
     const prev = (lessons[i - 1] || {}).num;
     const next = (lessons[i + 1] || {}).num;
     if (num !== "0001") assert.match(nav, new RegExp(`href="${prev}-[\\w-]+\\.html"`), `nav belum menautkan ${prev}`);

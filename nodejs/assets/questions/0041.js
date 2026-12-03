@@ -1,11 +1,15 @@
 // Soal lesson 0041 (track Node.js, Penutup) · Mock interview tiga babak: konsep Node, konsep NestJS, live coding di kertas. Format: assets/README.md.
 // Sumber: Node.js v24 API (process.nextTick, stream buffering), Node.js Learn (event loop), NestJS docs (Request lifecycle, Guards,
-// Injection scopes, Validation, Testing). Urutan output soal 0041-01 diverifikasi dengan menjalankannya di Node v24.21.0 (CommonJS).
+// Injection scopes, Validation, Testing), Kysely docs. Sample babak 2 memuat versi jawaban 2 menit lesson 0039 (MOCK_CRUD_ANSWER). Urutan output soal 0041-01 diverifikasi dengan menjalankannya di Node v24.21.0 (CommonJS).
 QuestionBank.labelTopics({
   "mock-konsep-node": "Mock babak 1: event loop, urutan output, backpressure",
-  "mock-konsep-nestjs": "Mock babak 2: DI dan scope, pipeline request, guard vs middleware",
-  "mock-live-coding": "Mock babak 3: CRUD dengan DTO, RolesGuard, service Prisma, unit test",
+  "mock-konsep-nestjs": "Mock babak 2: DI dan scope, pipeline request, guard vs middleware, tahapan CRUD",
+  "mock-live-coding": "Mock babak 3: CRUD dengan DTO, RolesGuard, service Prisma atau Kysely, unit test",
 });
+
+const MOCK_CRUD_ANSWER = "<p>\"Saya mulai dari kontrak, bukan dari kode. <strong>Satu, requirement dan kontrak API:</strong> endpoint, bentuk request dan response, status code, dan aturan tiap field, karena kontrak itu yang disepakati dengan klien dan menjadi dasar test. <strong>Dua, skema dan migrasi:</strong> tabel dengan NOT NULL, unique, dan foreign key di file migrasi yang bisa di-review dan di-rollback, karena database adalah penjaga integritas terakhir. <strong>Tiga, tipe:</strong> interface tabel untuk Kysely, ditulis atau di-generate dengan kysely-codegen, supaya salah nama kolom gagal saat compile. <strong>Empat, repository:</strong> semua query Kysely tabel itu, kolom dipilih eksplisit dan memakai returning, supaya query terkumpul di satu tempat dan bisa diuji ke database sungguhan. <strong>Lima, service:</strong> aturan bisnis, misalnya author diambil dari token, bukan dari body, dan keputusan kalau data tidak ada, karena aturan tidak boleh tersebar di controller. <strong>Enam, DTO dan validasi:</strong> class dengan class-validator dan ValidationPipe whitelist, supaya input buruk ditolak 400 sebelum menyentuh service. <strong>Tujuh, controller:</strong> tipis, hanya routing, ParseIntPipe untuk id, dan status yang tepat: 201 untuk create, 200 untuk baca dan update, 204 untuk delete. <strong>Delapan, error mapping:</strong> tidak ditemukan jadi 404, unique violation jadi 409, sisanya 500 tanpa membocorkan detail database, karena klien butuh error yang konsisten. <strong>Sembilan, test:</strong> unit test service dengan repository di-mock, integration test repository ke PostgreSQL, dan e2e untuk status code, karena tiap lapis gagal dengan cara berbeda. Setelah fondasi itu, ada keputusan yang bergantung konteks: pagination offset atau cursor, PUT atau PATCH, soft atau hard delete, dan optimistic locking kalau ada update bersamaan. Saya bisa masuk ke salah satunya kalau Anda mau.\"</p>";
+
+const MOCK_KYSELY_VARIANT = "\n<pre><code>// Varian Kysely: query di repository, service tetap memegang aturan\n@Injectable()\nexport class ProductsRepository {\n  constructor(@Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;) {}\n  create(dto: CreateProductDto) {\n    return this.db.insertInto('products').values(dto)\n      .returning(['id', 'name', 'price']).executeTakeFirstOrThrow();\n  }\n  findById(id: number) {\n    return this.db.selectFrom('products').select(['id', 'name', 'price'])\n      .where('id', '=', id).executeTakeFirst();\n  }\n}\n\n@Injectable()\nexport class ProductsService {\n  constructor(private products: ProductsRepository) {}\n  create(dto: CreateProductDto) { return this.products.create(dto); }\n  async findOne(id: number) {\n    const p = await this.products.findById(id);\n    if (!p) throw new NotFoundException();\n    return p;\n  }\n}\n\n// products.service.spec.ts: yang di-mock repository, bukan Kysely\nit('findOne melempar NotFoundException kalau produk tidak ada', async () =&gt; {\n  const repo = { findById: jest.fn().mockResolvedValue(undefined) };\n  const mod = await Test.createTestingModule({\n    providers: [ProductsService, { provide: ProductsRepository, useValue: repo }],\n  }).compile();\n  await expect(mod.get(ProductsService).findOne(1)).rejects.toThrow(NotFoundException);\n});</code></pre>";
 
 const LIVE_CODING_SAMPLE = [
   "<pre><code>// create-product.dto.ts",
@@ -59,7 +63,7 @@ const LIVE_CODING_SAMPLE = [
   "  }).compile();",
   "  await expect(mod.get(ProductsService).findOne(1)).rejects.toThrow(NotFoundException);",
   "});</code></pre>",
-].join("\n");
+].join("\n") + MOCK_KYSELY_VARIANT;
 
 QuestionBank.register([
   {
@@ -149,28 +153,28 @@ QuestionBank.register([
   },
   {
     id: "0041-oral-2", lesson: "0041", topic: "mock-konsep-nestjs", type: "oral",
-    prompt: "Babak 2 (15 menit, lisan): \"Bagaimana dependency injection bekerja di NestJS, dan apa beda scope DEFAULT, REQUEST, dan TRANSIENT? Sebutkan urutan pipeline request. Kenapa otorisasi role ditaruh di guard, bukan di middleware?\"",
-    sample: "\"Class bertanda @Injectable didaftarkan sebagai provider di sebuah module; IoC container Nest membaca tipe parameter constructor dan menyuntikkan instance-nya. Provider bisa dipakai module lain kalau di-export. Scope DEFAULT berarti singleton, satu instance untuk seluruh aplikasi, dan itu yang direkomendasikan. REQUEST dibuat per request, dan scope itu naik ke atas rantai: siapa pun yang meng-inject-nya ikut request-scoped. TRANSIENT memberi instance baru untuk setiap consumer. Pipeline-nya: middleware, guard, interceptor bagian sebelum, pipe, handler, lalu interceptor bagian sesudah dengan urutan terbalik; exception yang lolos ditangani exception filter. Otorisasi di guard karena guard menerima ExecutionContext, jadi tahu handler mana yang akan jalan dan bisa membaca metadata @Roles lewat Reflector, sedangkan middleware tidak tahu handler berikutnya. Guard juga jalan sebelum pipe, jadi request yang tidak berhak ditolak 403 sebelum body divalidasi.\"",
+    prompt: "Babak 2 (15 menit, lisan): \"Bagaimana dependency injection bekerja di NestJS, dan apa beda scope DEFAULT, REQUEST, dan TRANSIENT? Sebutkan urutan pipeline request. Kenapa otorisasi role ditaruh di guard, bukan di middleware? Terakhir, jelaskan tahapan membuat fitur CRUD yang ideal, dari requirement sampai siap di-merge.\"",
+    sample: "<p>\"Class bertanda @Injectable didaftarkan sebagai provider di sebuah module; IoC container Nest membaca tipe parameter constructor dan menyuntikkan instance-nya. Provider bisa dipakai module lain kalau di-export. Scope DEFAULT berarti singleton, satu instance untuk seluruh aplikasi, dan itu yang direkomendasikan. REQUEST dibuat per request, dan scope itu naik ke atas rantai: siapa pun yang meng-inject-nya ikut request-scoped. TRANSIENT memberi instance baru untuk setiap consumer. Pipeline-nya: middleware, guard, interceptor bagian sebelum, pipe, handler, lalu interceptor bagian sesudah dengan urutan terbalik; exception yang lolos ditangani exception filter. Otorisasi di guard karena guard menerima ExecutionContext, jadi tahu handler mana yang akan jalan dan bisa membaca metadata @Roles lewat Reflector, sedangkan middleware tidak tahu handler berikutnya. Guard juga jalan sebelum pipe, jadi request yang tidak berhak ditolak 403 sebelum body divalidasi.\"</p><p><strong>Tahapan membuat fitur CRUD</strong> (versi jawaban 2 menit, lesson 0039):</p>" + MOCK_CRUD_ANSWER,
     checklist: [
       "Provider @Injectable didaftarkan di module dan disuntik lewat constructor oleh IoC container",
-      "DEFAULT = singleton dan direkomendasikan; REQUEST per request; TRANSIENT per consumer",
-      "Scope REQUEST naik ke class yang meng-inject-nya",
+      "DEFAULT = singleton dan direkomendasikan, REQUEST per request (dan naik ke class yang meng-inject-nya), TRANSIENT per consumer",
       "Urutan: middleware → guard → interceptor → pipe → handler → interceptor; exception filter untuk error",
       "Guard tahu handler lewat ExecutionContext dan membaca metadata dengan Reflector; middleware tidak",
       "Guard jalan sebelum pipe, jadi request tak berhak ditolak (403) sebelum validasi",
+      "Tahapan CRUD berurutan dengan alasannya: kontrak API → migrasi → tipe → repository → service → DTO → controller → error mapping (404/409) → test",
     ],
   },
   {
     id: "0041-oral-3", lesson: "0041", topic: "mock-live-coding", type: "oral",
-    prompt: "Babak 3 (15 menit, tulis kode di kertas): endpoint <code>POST /products</code> (hanya admin) dan <code>GET /products/:id</code>. Tulis DTO dengan validasi, <code>RolesGuard</code> beserta decorator <code>@Roles</code>, service yang memakai <code>PrismaService</code>, controller, dan satu unit test service.",
+    prompt: "Babak 3 (15 menit, tulis kode di kertas): endpoint <code>POST /products</code> (hanya admin) dan <code>GET /products/:id</code>. Tulis DTO dengan validasi, <code>RolesGuard</code> beserta decorator <code>@Roles</code>, service dengan Prisma (<code>PrismaService</code>) atau Kysely (token <code>KYSELY</code>, pilih salah satu), controller, dan satu unit test service.",
     sample: LIVE_CODING_SAMPLE,
     checklist: [
       "DTO berupa class dengan decorator class-validator (@IsString, @IsInt) dan ValidationPipe aktif",
       "RolesGuard mengimplementasikan CanActivate dan membaca @Roles lewat Reflector dari context.getHandler()",
       "Guard dipasang di controller atau method (@UseGuards) dan @Roles(['admin']) hanya di POST",
-      "Service meng-inject PrismaService lewat constructor dan memanggil create/findUnique",
+      "Service meng-inject PrismaService (create/findUnique) atau repository Kysely (insertInto … returning, selectFrom … executeTakeFirst) lewat constructor",
       "Data tidak ada menghasilkan NotFoundException (404), id diubah dengan ParseIntPipe",
-      "Unit test memakai Test.createTestingModule dengan PrismaService di-mock (useValue + jest.fn) dan expect pada hasilnya",
+      "Unit test memakai Test.createTestingModule dengan PrismaService atau repository di-mock (useValue + jest.fn) dan expect pada hasilnya",
     ],
   },
 ]);

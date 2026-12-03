@@ -255,8 +255,14 @@ Sumber primer yang dipakai modul ini. Agent lesson menambahkan halaman spesifik 
 - [Node.js v24: require(esm)](https://nodejs.org/docs/latest-v24.x/api/modules.html#loading-ecmascript-modules-using-require): memuat Kysely (ESM-only) dari aplikasi CommonJS (0038).
 - [kysely-codegen](https://github.com/RobinBlomberg/kysely-codegen): CLI `--out-file`, interface `DB` dari database yang dimigrasi (0037).
 - [node-postgres: Pool](https://node-postgres.com/apis/pool): `Pool` untuk `PostgresDialect` (0036).
-- [PostgreSQL: error codes](https://www.postgresql.org/docs/current/errcodes-appendix.html): `23505` unique_violation (0040).
-- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) dan [RFC 5789: PATCH](https://www.rfc-editor.org/rfc/rfc5789): `PUT` vs `PATCH`, 404, 409, 412 (0039–0040).
+- [PostgreSQL: error codes](https://www.postgresql.org/docs/current/errcodes-appendix.html): `23505` unique_violation → 409 (0040, reference tahapan CRUD).
+- [PostgreSQL: LIMIT and OFFSET](https://www.postgresql.org/docs/current/queries-limit.html) dan [Partial indexes](https://www.postgresql.org/docs/current/indexes-partial.html)
+  Use for: baris yang dilewati `OFFSET` tetap dihitung server; unique index `where deleted_at is null` untuk soft delete (0040).
+- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) dan [RFC 5789: PATCH](https://www.rfc-editor.org/rfc/rfc5789)
+  Use for: status 201/204/404, `PUT` mengganti utuh vs `PATCH` mengubah sebagian, method idempoten, `If-Match` → 412, 409 Conflict, 404 untuk menyembunyikan resource terlarang (0039–0040).
+- [NestJS: Validation](https://docs.nestjs.com/application/validation) (URL lama `/techniques/validation` dialihkan ke sini), [Controllers](https://docs.nestjs.com/controllers), [Exception filters](https://docs.nestjs.com/exception-filters), [Testing](https://docs.nestjs.com/fundamentals/testing)
+  Use for: `PartialType` (mapped types), status default 200/201 dan `@HttpCode(204)`, exception HTTP bawaan, unit test dengan repository di-mock dan e2e supertest (0039–0040).
+- [IETF draft: Idempotency-Key header](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/): idempotency `POST`, hanya disebut (0040).
 
 ## Bacaan lanjutan (di luar cakupan)
 

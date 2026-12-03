@@ -1,6 +1,6 @@
 # 03: Modul Data lanjutan, bagian CRUD (0039–0040) + reference tahapan-crud
 
-Status: ready-for-agent
+Status: resolved
 
 **Blocked by:** 02
 
@@ -25,8 +25,12 @@ Catatan dari prefactor:
 - Review 0035 diuji `allBanks`: setiap bank baru harus ditambahkan sebagai `<script>` di 0035, sebelum `review.js`.
 - Nav diuji ke lesson tersedia sebelum/sesudahnya: perbarui nav 0035 dan 0041 saat lesson di sebelahnya muncul.
 
-- [ ] 0039, 0040 + bank soal
-- [ ] `reference/tahapan-crud.html` + tautan
-- [ ] Tautkan lagi "Berikutnya, lesson 0039" di 0038 (sekarang teks biasa) dan nav 0038 → 0039
-- [ ] Hapus `PENDING_OK` / izin `segera` dari `tests/nodejs/track.test.js` setelah 0040 tersedia
-- [ ] GLOSSARY, RESOURCES, index; seluruh `tests/` lulus
+- [x] 0039, 0040 + bank soal
+- [x] `reference/tahapan-crud.html` + tautan
+- [x] Tautkan lagi "Berikutnya, lesson 0039" di 0038 (sekarang teks biasa) dan nav 0038 → 0039
+- [x] Hapus `PENDING_OK` / izin `segera` dari `tests/nodejs/track.test.js` setelah 0040 tersedia
+- [x] GLOSSARY, RESOURCES, index; seluruh `tests/` lulus
+
+## Comments
+
+- 2026-12-03: Selesai. Lesson 0039 (sembilan tahapan, kode Kysely saja, dua soal lisan: tulis kode `PATCH` dan versi jawaban 2 menit) dan 0040 (offset vs cursor, whitelist sort, `PUT` vs `PATCH`, soft delete + partial unique index, `23505` → 409, kolom `version` → 409/412, `Idempotency-Key` disebut, cek pemilik). Versi 2 menit (252 kata) identik di `<blockquote class="jawaban-2-menit">` 0039, reference, dan sample `0039-oral-2`; diuji di `tests/nodejs/modul-data-lanjutan.test.js`. `PENDING_OK` dihapus dari `track.test.js`. Temuan: halaman NestJS Validation pindah ke `/application/validation` (URL lama `/techniques/validation` dialihkan); lesson baru memakai URL baru, lesson lama dibiarkan. Kysely membuang properti `undefined` di `set()` (dicek di `src/parser/update-set-parser.ts`), dasar klaim `PATCH` + `PartialType`. Nav 0041 ← 0040 sudah diperbarui (diuji `modul-penutup.test.js`).

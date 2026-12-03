@@ -1,7 +1,8 @@
 // Run from repo root: node --test
 // Track Node.js, Penutup: mock interview 0041 (opsional, ±45 menit, pengecualian durasi, timer 3 segmen, tiga babak:
-// konsep Node, konsep NestJS, live coding di kertas; jawaban contoh dan checklist penilaian per babak) dan dua cheat sheet
-// di nodejs/reference/ yang merangkum lesson yang sudah ada, ditautkan dari index dan ROADMAP.
+// konsep Node, konsep NestJS + tahapan CRUD, live coding di kertas dengan Prisma atau Kysely; jawaban contoh dan checklist
+// penilaian per babak) dan tiga cheat sheet di nodejs/reference/ yang merangkum lesson yang sudah ada, ditautkan dari index dan ROADMAP.
+// Isi reference tahapan-crud.html diuji modul-data-lanjutan.test.js.
 // Aturan umum (bank ≥ 4 mc + ≥ 1 oral, kata opsi, kicker, nav ke tetangga, sumber primer) diuji track.test.js.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -15,7 +16,7 @@ const nj = forTrack("nodejs");
 const read = nj.read;
 const MOCK = "lessons/0041-mock-interview.html";
 const TOPICS = ["mock-konsep-node", "mock-konsep-nestjs", "mock-live-coding"];
-const REFS = ["urutan-event-loop.html", "pipeline-request-nestjs.html"];
+const REFS = ["urutan-event-loop.html", "pipeline-request-nestjs.html", "tahapan-crud.html"];
 
 test("0041 bank: mock- topics, >=2 mc per topic, one oral per babak, live coding oral is a 'tulis kode' question", () => {
   nj.assertModuleTopics({ "0041": { topics: TOPICS } }, "mock-");
@@ -25,6 +26,23 @@ test("0041 bank: mock- topics, >=2 mc per topic, one oral per babak, live coding
   assert.match(code.sample, /<pre><code>/, "live coding: jawaban contoh berupa kode");
   ["class-validator", "@IsString", "ValidationPipe", "RolesGuard", "Reflector", "PrismaService", "Test.createTestingModule", "jest.fn", "expect("].forEach(k =>
     assert.ok(code.sample.includes(k), `live coding: contoh jawaban belum memuat ${k}`));
+  ["KYSELY", "ProductsRepository", "insertInto", "executeTakeFirst"].forEach(k =>
+    assert.ok(code.sample.includes(k), `live coding: varian Kysely belum memuat ${k}`));
+});
+
+// Babak 2 memuat pertanyaan tahapan CRUD; jawaban contohnya = versi jawaban 2 menit lesson 0039 (di halaman dan di bank).
+const twoMinute = html => ((html.match(/<blockquote class="jawaban-2-menit">([\s\S]*?)<\/blockquote>/) || [])[1] || "").replace(/\s+/g, " ").trim();
+
+test("0041 babak 2 asks for the CRUD steps; its sample is the 2-minute answer from 0039 and links the reference", () => {
+  const expected = twoMinute(nj.readLesson("0039"));
+  assert.ok(expected, "0039 belum punya versi jawaban 2 menit");
+  const [, babak2] = babakParts(read(MOCK));
+  assert.match(babak2, /tahapan membuat fitur CRUD/);
+  assert.equal(twoMinute(babak2), expected, "babak 2: versi 2 menit beda dengan 0039");
+  assert.ok(babak2.includes('href="../reference/tahapan-crud.html"'), "babak 2 belum menautkan reference tahapan CRUD");
+  const oral = nj.lessonQuestions("0041").oral.find(q => q.topic === "mock-konsep-nestjs");
+  assert.ok(oral.sample.replace(/\s+/g, " ").includes(expected), "bank: sample babak 2 belum memuat versi 2 menit");
+  assert.match(oral.prompt, /tahapan membuat fitur CRUD/);
 });
 
 // Soal tebak urutan output: <pre><code>kode</code></pre> lalu <details> yang memuat <ol> kunci urutan.
@@ -79,7 +97,9 @@ test("0041 has three babak, each with a sample answer in <details> and a self-sc
   const t = parts.map(p => decode(p).toLowerCase());
   ["event loop", "backpressure", "drain", "nexttick"].forEach(k => assert.ok(t[0].includes(k), `babak 1 belum membahas ${k}`));
   ["scope", "dependency injection", "middleware", "guard", "pipe", "interceptor", "executioncontext"].forEach(k => assert.ok(t[1].includes(k), `babak 2 belum membahas ${k}`));
-  ["dto", "validationpipe", "rolesguard", "prismaservice", "test.createtestingmodule", "jest.fn"].forEach(k => assert.ok(t[2].includes(k), `babak 3 belum membahas ${k}`));
+  ["kontrak api", "migrasi", "repository", "409"].forEach(k => assert.ok(t[1].includes(k), `babak 2 belum membahas ${k}`));
+  ["dto", "validationpipe", "rolesguard", "prismaservice", "kysely", "insertinto", "test.createtestingmodule", "jest.fn"].forEach(k => assert.ok(t[2].includes(k), `babak 3 belum membahas ${k}`));
+  assert.match(parts[2], /Prisma atau Kysely/, "babak 3: pilih Prisma atau Kysely");
   assert.match(parts[2], /<pre><code>/, "babak 3: jawaban contoh berupa kode");
   assert.equal(nj.lessonQuestions("0041").oral.length, 3, "blok lisan statis = soal lisan bank");
 });
@@ -90,12 +110,12 @@ test("0041 babak 1 has an output-order question whose key matches what Node 24 p
   assertOutputsMatchNode(babak1, "0041");
 });
 
-test("0041 quizzes every mock topic and links both cheat sheets; nav: last available lesson back, index last", () => {
+test("0041 quizzes every mock topic and links all three cheat sheets; nav: last available lesson back, index last", () => {
   const html = read(MOCK);
   TOPICS.forEach(t => assert.match(html, new RegExp(`data-bank-lesson="0041" data-bank-topic="[^"]*${t}`), `kuis ${t}`));
   REFS.forEach(f => assert.ok(html.includes(`href="../reference/${f}"`), `0041 belum menautkan ${f}`));
   const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-  assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ["0038-kysely-di-nestjs.html", "../index.html"]);
+  assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ["0040-keputusan-desain-crud.html", "../index.html"]);
 });
 
 const REF_SPEC = {
@@ -144,7 +164,7 @@ test("pipeline reference: execution order flow and a 'kebutuhan → pakai yang m
     .forEach(([need, pick]) => assert.ok(rows.some(([n, p]) => n.includes(need) && p === pick), `baris ${need} → ${pick}`));
 });
 
-test("index and ROADMAP link 0041 and both references; glossary records the mock slugs", () => {
+test("index and ROADMAP link 0041 and all three references; glossary records the mock slugs", () => {
   const index = read("index.html");
   nj.assertListedAsTersedia({ "0041": { file: "0041-mock-interview.html" } });
   const roadmap = read("ROADMAP.md");
@@ -154,4 +174,5 @@ test("index and ROADMAP link 0041 and both references; glossary records the mock
   });
   const section = nj.section("GLOSSARY.md", "## Penutup");
   TOPICS.forEach(t => assert.ok(section.includes(t), `slug ${t} belum di GLOSSARY Penutup`));
+  REFS.forEach(f => assert.ok(section.includes(`reference/${f}`), `cheat sheet ${f} belum di GLOSSARY Penutup`));
 });

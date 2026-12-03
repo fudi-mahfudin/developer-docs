@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0039 · Tahapan membuat fitur CRUD (dan versi jawaban 2 menit)</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0039 · Node.js · Modul Data lanjutan · ±20 menit</div>
+  <h1>Tahapan membuat fitur CRUD, dari kontrak API sampai test</h1>
+  <p class="subtitle">Sembilan langkah dengan kode Kysely + NestJS untuk resource <code>posts</code>, lalu versi jawaban 2 menit untuk interview</p>
+</header>
+
+<p>
+  "Bagaimana tahapan Anda membuat fitur CRUD?" terdengar mudah, tetapi jawaban yang langsung lompat ke "bikin controller" memberi sinyal junior.
+  Yang dicari interviewer adalah <strong>urutan</strong> dan <strong>alasan</strong> di balik tiap langkah: apa yang Anda putuskan dulu, di lapis mana tiap aturan tinggal, dan bagaimana Anda tahu fiturnya benar.
+  Lesson ini merangkai potongan dari lesson 0036–0038 menjadi satu fitur utuh: resource <code>posts</code> dengan Kysely 0.29, PostgreSQL, dan NestJS.
+</p>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa <em>menyebutkan sembilan tahapan CRUD berurutan beserta alasannya dalam 2 menit</em>,
+  dan menulis di kertas satu endpoint <code>PATCH</code> lengkap: repository Kysely, service, dan controller.
+</div>
+
+<div class="flow">
+  <span class="box">1 Kontrak API</span><span class="arrow">→</span>
+  <span class="box">2 Skema &amp; migrasi</span><span class="arrow">→</span>
+  <span class="box">3 Tipe</span><span class="arrow">→</span>
+  <span class="box">4 Repository</span><span class="arrow">→</span>
+  <span class="box">5 Service</span><span class="arrow">→</span>
+  <span class="box">6 DTO &amp; validasi</span><span class="arrow">→</span>
+  <span class="box">7 Controller</span><span class="arrow">→</span>
+  <span class="box">8 Error mapping</span><span class="arrow">→</span>
+  <span class="box">9 Test</span>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1. Requirement dan kontrak API</h2>
+<p>
+  Sebelum menyentuh kode, tulis <strong>kontrak API</strong>: endpoint, bentuk request dan response, status code, dan aturan tiap field.
+  Kontrak ini yang disepakati dengan frontend atau klien lain, dan ia juga menjadi daftar test di langkah 9.
+  Status code mengikuti semantik HTTP: <code>201 Created</code> untuk resource baru, <code>204 No Content</code> untuk sukses tanpa body, <code>404</code> kalau resource tidak ada. <sup class="cite"><a href="https://www.rfc-editor.org/rfc/rfc9110#name-status-codes">[1]</a></sup>
+</p>
+<table>
+  <tr><th>Endpoint</th><th>Sukses</th><th>Gagal</th></tr>
+  <tr><td><code>POST /posts</code> { title, slug }</td><td>201 + post baru</td><td>400 body tidak valid, 409 slug sudah dipakai</td></tr>
+  <tr><td><code>GET /posts/:id</code></td><td>200 + post</td><td>400 id bukan angka, 404 tidak ada</td></tr>
+  <tr><td><code>GET /posts?limit=&amp;cursor=</code></td><td>200 + daftar (lesson 0040)</td><td>400 query tidak valid</td></tr>
+  <tr><td><code>PATCH /posts/:id</code> { title?, slug? }</td><td>200 + post terbaru</td><td>400, 404, 409</td></tr>
+  <tr><td><code>DELETE /posts/:id</code></td><td>204 tanpa body</td><td>404</td></tr>
+</table>
+<p>Pertanyaan yang dijawab di langkah ini: siapa yang boleh memanggil? Field mana yang wajib, unik, atau tidak boleh diubah? Pagination seperti apa? Hapus permanen atau tidak? Jawaban untuk tiga pertanyaan terakhir dibahas di lesson 0040.</p>
+
+<!-- ============ 2 ============ -->
+<h2>2. Skema dan migrasi</h2>
+<p>
+  Aturan integritas yang bisa dijaga database ditulis sebagai constraint: <code>NOT NULL</code>, <code>unique</code>, foreign key. Pengecekan di kode bisa kalah balapan oleh dua request bersamaan, sedangkan constraint tidak.
+  Skema diubah lewat file migrasi berisi <code>up</code> dan <code>down</code>, memakai <code>Kysely&lt;any&gt;</code> supaya tetap valid walau tipe aplikasi berubah nanti. <sup class="cite"><a href="https://kysely.dev/docs/migrations">[2]</a></sup>
+</p>
+<pre><code>// migrations/2026_12_01_create_posts.ts
+import { Kysely, sql } from 'kysely';
+
+export async function up(db: Kysely&lt;any&gt;): Promise&lt;void&gt; {
+  await db.schema
+    .createTable('posts')
+    .addColumn('id', 'serial', (col) =&gt; col.primaryKey())
+    .addColumn('slug', 'text', (col) =&gt; col.notNull().unique())
+    .addColumn('title', 'text', (col) =&gt; col.notNull())
+    .addColumn('author_id', 'integer', (col) =&gt; col.notNull().references('users.id'))
+    .addColumn('created_at', 'timestamptz', (col) =&gt; col.notNull().defaultTo(sql`now()`))
+    .execute();
+}
+
+export async function down(db: Kysely&lt;any&gt;): Promise&lt;void&gt; {
+  await db.schema.dropTable('posts').execute();
+}</code></pre>
+
+<!-- ============ 3 ============ -->
+<h2>3. Tipe</h2>
+<p>
+  Setelah migrasi jalan, perbarui interface tabel, baik ditulis tangan maupun di-generate dari database dengan <code>kysely-codegen</code> (lesson 0037). Tiga helper menurunkan tipe untuk tiap operasi. <sup class="cite"><a href="https://kysely.dev/docs/getting-started">[3]</a></sup>
+</p>
+<pre><code>export interface PostsTable {
+  id: Generated&lt;number&gt;;
+  slug: string;
+  title: string;
+  author_id: number;
+  created_at: ColumnType&lt;Date, string | undefined, never&gt;;
+}
+export type Post = Selectable&lt;PostsTable&gt;;
+export type NewPost = Insertable&lt;PostsTable&gt;;
+export type PostUpdate = Updateable&lt;PostsTable&gt;;</code></pre>
+
+<!-- ============ 4 ============ -->
+<h2>4. Repository: query saja</h2>
+<p>
+  Repository berisi semua query untuk tabel ini dan tidak tahu apa pun tentang HTTP. Kolom dipilih eksplisit, write memakai <code>returning</code>, dan "tidak ada" dikembalikan sebagai <code>undefined</code> atau <code>false</code>, bukan exception HTTP.
+</p>
+<pre><code>const COLS = ['id', 'slug', 'title', 'author_id', 'created_at'] as const;
+
+@Injectable()
+export class PostsRepository {
+  constructor(@Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;) {}
+
+  findById(id: number) {
+    return this.db.selectFrom('posts').select(COLS).where('id', '=', id).executeTakeFirst();
+  }
+  create(data: NewPost) {
+    return this.db.insertInto('posts').values(data).returning(COLS).executeTakeFirstOrThrow();
+  }
+  update(id: number, data: PostUpdate) {
+    return this.db.updateTable('posts').set(data).where('id', '=', id).returning(COLS).executeTakeFirst();
+  }
+  async delete(id: number) {
+    const res = await this.db.deleteFrom('posts').where('id', '=', id).executeTakeFirst();
+    return res.numDeletedRows &gt; 0n;
+  }
+}</code></pre>
+
+<!-- ============ 5 ============ -->
+<h2>5. Service: aturan bisnis</h2>
+<p>
+  Service memutuskan arti hasil repository. <code>undefined</code> menjadi <code>NotFoundException</code>, dan <code>author_id</code> diambil dari user yang login, bukan dari body request.
+  Karena service hanya bergantung pada repository, unit test-nya cukup me-mock empat method.
+</p>
+<pre><code>@Injectable()
+export class PostsService {
+  constructor(private readonly posts: PostsRepository) {}
+  async findOne(id: number) {
+    const post = await this.posts.findById(id);
+    if (!post) throw new NotFoundException(`Post ${id} tidak ditemukan`);
+    return post;
+  }
+  create(dto: CreatePostDto, authorId: number) {
+    return this.posts.create({ ...dto, author_id: authorId }); // author dari token
+  }
+  async update(id: number, dto: UpdatePostDto) {
+    const post = await this.posts.update(id, dto);
+    if (!post) throw new NotFoundException(`Post ${id} tidak ditemukan`);
+    return post;
+  }
+  async remove(id: number) {
+    if (!(await this.posts.delete(id))) throw new NotFoundException(`Post ${id} tidak ditemukan`);
+  }
+}</code></pre>
+
+<section class="exercise">
+  <h2>Latihan 1 — Urutan tahapan</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <p class="note">Kuis di lesson ini adalah feedback cepat, bukan bukti penguasaan.</p>
+  <div class="quiz" data-bank-lesson="0039" data-bank-topic="crud-tahapan" data-stack></div>
+</section>
+
+<!-- ============ 6 ============ -->
+<h2>6. DTO dan validasi</h2>
+<p>
+  DTO berupa class, bukan interface, karena <code>ValidationPipe</code> membaca decorator class-validator saat runtime. <code>whitelist</code> membuang properti tanpa decorator, sehingga klien tidak bisa menyelundupkan <code>author_id</code>. <code>PartialType</code> membuat semua field opsional untuk <code>PATCH</code>. <sup class="cite"><a href="https://docs.nestjs.com/application/validation">[4]</a></sup>
+</p>
+<pre><code>export class CreatePostDto {
+  @IsString() @Length(1, 200) title: string;
+  @Matches(/^[a-z0-9-]+$/) slug: string;
+}
+export class UpdatePostDto extends PartialType(CreatePostDto) {}
+
+// main.ts
+app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));</code></pre>
+
+<!-- ============ 7 ============ -->
+<h2>7. Controller dan status code</h2>
+<p>
+  Controller tipis: routing, mengubah parameter, lalu memanggil service. Nest memberi status 200 secara default, kecuali <code>POST</code> yang mendapat 201. Untuk <code>DELETE</code> tanpa body, pakai <code>@HttpCode(204)</code>. <sup class="cite"><a href="https://docs.nestjs.com/controllers">[5]</a></sup>
+</p>
+<pre><code>@Controller('posts')
+export class PostsController {
+  constructor(private readonly posts: PostsService) {}
+
+  @Post()
+  create(@Body() dto: CreatePostDto, @Req() req: AuthRequest) {
+    return this.posts.create(dto, req.user.id);
+  }
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) { return this.posts.findOne(id); }
+
+  @Patch(':id')
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePostDto) {
+    return this.posts.update(id, dto);
+  }
+  @Delete(':id') @HttpCode(204)
+  remove(@Param('id', ParseIntPipe) id: number) { return this.posts.remove(id); }
+}</code></pre>
+
+<!-- ============ 8 ============ -->
+<h2>8. Error mapping</h2>
+<p>
+  Setiap kegagalan yang bisa diprediksi dipetakan ke status yang konsisten. Exception HTTP bawaan Nest (<code>NotFoundException</code>, <code>ConflictException</code>, dan lainnya) langsung menjadi response JSON. Error yang tidak dikenali menjadi 500 tanpa detail internal. <sup class="cite"><a href="https://docs.nestjs.com/exception-filters">[6]</a></sup>
+</p>
+<table>
+  <tr><th>Kegagalan</th><th>Di lapis</th><th>Status</th></tr>
+  <tr><td>Body tidak valid, field asing</td><td><code>ValidationPipe</code></td><td>400</td></tr>
+  <tr><td>Id bukan angka</td><td><code>ParseIntPipe</code></td><td>400</td></tr>
+  <tr><td>Resource tidak ada</td><td>Service (<code>NotFoundException</code>)</td><td>404</td></tr>
+  <tr><td>Slug sudah dipakai (unique violation)</td><td>Service, menangkap error database</td><td>409 (lesson 0040)</td></tr>
+  <tr><td>Error lain (koneksi putus, bug)</td><td>Exception filter bawaan</td><td>500, tanpa pesan SQL</td></tr>
+</table>
+
+<!-- ============ 9 ============ -->
+<h2>9. Test: satu jenis per lapis</h2>
+<p>
+  <strong>Unit test</strong> service dengan repository di-mock memeriksa aturan bisnis (404, <code>author_id</code> dari token).
+  <strong>Integration test</strong> repository ke PostgreSQL sungguhan (database test yang dimigrasi) memeriksa query dan constraint, sesuatu yang tidak bisa dibuktikan mock.
+  <strong>E2E test</strong> dengan supertest memeriksa kontrak: status code dan bentuk response. <sup class="cite"><a href="https://docs.nestjs.com/fundamentals/testing">[7]</a></sup>
+</p>
+<pre><code>it('update melempar NotFoundException kalau post tidak ada', async () =&gt; {
+  const repo = { update: jest.fn().mockResolvedValue(undefined) };
+  const mod = await Test.createTestingModule({
+    providers: [PostsService, { provide: PostsRepository, useValue: repo }],
+  }).compile();
+  await expect(mod.get(PostsService).update(1, { title: 'x' })).rejects.toThrow(NotFoundException);
+});
+
+// e2e: kontrak dari langkah 1
+await request(app.getHttpServer()).patch('/posts/999').send({ title: 'x' }).expect(404);
+await request(app.getHttpServer()).post('/posts').send({ title: '' }).expect(400);</code></pre>
+
+<section class="exercise">
+  <h2>Latihan 2 — Lapis dan status code</h2>
+  <p>Jawab tanpa scroll ke atas.</p>
+  <div class="quiz" data-bank-lesson="0039" data-bank-topic="crud-lapisan" data-stack></div>
+</section>
+
+<!-- ============ ORAL 1 ============ -->
+<section class="exercise">
+  <h2>Latihan tulis kode — di kertas, tanpa IDE</h2>
+  <p>Pasang timer 6 menit. Tulis kodenya di kertas, lalu jelaskan dengan suara keras seolah sedang live coding. Jangan buka jawaban contoh sebelum selesai.</p>
+  <blockquote>"Anggap <code>CreatePostDto</code>, <code>PostsTable</code>, dan token <code>KYSELY</code> sudah ada. Tulis endpoint <code>PATCH /posts/:id</code>: <code>UpdatePostDto</code>, method repository <code>update</code> dengan Kysely yang mengembalikan post terbaru atau <code>undefined</code>, service yang menghasilkan 404, dan handler controller."</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>export class UpdatePostDto extends PartialType(CreatePostDto) {}
+
+// posts.repository.ts
+update(id: number, data: PostUpdate) {
+  return this.db.updateTable('posts').set(data)
+    .where('id', '=', id)
+    .returning(['id', 'slug', 'title'])
+    .executeTakeFirst();
+}</code></pre>
+<pre><code>// posts.service.ts
+async update(id: number, dto: UpdatePostDto) {
+  const post = await this.posts.update(id, dto);
+  if (!post) throw new NotFoundException(`Post ${id} tidak ditemukan`);
+  return post;
+}
+
+// posts.controller.ts
+@Patch(':id')
+update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePostDto) {
+  return this.posts.update(id, dto);
+}</code></pre>
+    <p>"UpdatePostDto memakai PartialType supaya semua field opsional, dan ValidationPipe tetap memvalidasi field yang dikirim. Repository hanya menjalankan update dengan returning dan executeTakeFirst, jadi hasilnya undefined kalau id tidak ada, tanpa query kedua. Service yang mengubah undefined menjadi NotFoundException, karena arti 'tidak ada' adalah keputusan bisnis. Controller cuma routing: ParseIntPipe memberi 400 untuk id yang bukan angka, dan statusnya 200 dengan post terbaru."</p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>membuat <code>UpdatePostDto</code> dengan <code>PartialType(CreatePostDto)</code> (atau semua field <code>@IsOptional</code>)?</li>
+      <li>menulis <code>updateTable('posts').set(data).where('id', '=', id)</code> di repository?</li>
+      <li>memakai <code>returning</code> + <code>executeTakeFirst</code>, sehingga tidak perlu select terpisah?</li>
+      <li>melempar <code>NotFoundException</code> di service, bukan di repository atau controller?</li>
+      <li>memakai <code>@Patch(':id')</code> dengan <code>ParseIntPipe</code> dan <code>@Body() dto: UpdatePostDto</code>?</li>
+      <li>menyebut status: 200 sukses, 400 input tidak valid, 404 tidak ada?</li>
+    </ul>
+    <p class="note">Lulus jika minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<!-- ============ ORAL 2: VERSI 2 MENIT ============ -->
+<section class="exercise">
+  <h2>Latihan lisan — versi jawaban 2 menit</h2>
+  <p>Pasang timer 2 menit, lalu jawab dengan suara keras tanpa melihat catatan. Setelah itu buka versi jawaban 2 menit di bawah dan nilai diri Anda.</p>
+  <blockquote>"Jelaskan tahapan Anda membuat fitur CRUD yang ideal, dari requirement sampai siap di-merge."</blockquote>
+  <details>
+    <summary>Bandingkan dengan versi jawaban 2 menit dan checklist-nya</summary>
+    <blockquote class="jawaban-2-menit">
+<p>"Saya mulai dari kontrak, bukan dari kode. <strong>Satu, requirement dan kontrak API:</strong> endpoint, bentuk request dan response, status code, dan aturan tiap field, karena kontrak itu yang disepakati dengan klien dan menjadi dasar test. <strong>Dua, skema dan migrasi:</strong> tabel dengan NOT NULL, unique, dan foreign key di file migrasi yang bisa di-review dan di-rollback, karena database adalah penjaga integritas terakhir. <strong>Tiga, tipe:</strong> interface tabel untuk Kysely, ditulis atau di-generate dengan kysely-codegen, supaya salah nama kolom gagal saat compile. <strong>Empat, repository:</strong> semua query Kysely tabel itu, kolom dipilih eksplisit dan memakai returning, supaya query terkumpul di satu tempat dan bisa diuji ke database sungguhan. <strong>Lima, service:</strong> aturan bisnis, misalnya author diambil dari token, bukan dari body, dan keputusan kalau data tidak ada, karena aturan tidak boleh tersebar di controller. <strong>Enam, DTO dan validasi:</strong> class dengan class-validator dan ValidationPipe whitelist, supaya input buruk ditolak 400 sebelum menyentuh service. <strong>Tujuh, controller:</strong> tipis, hanya routing, ParseIntPipe untuk id, dan status yang tepat: 201 untuk create, 200 untuk baca dan update, 204 untuk delete. <strong>Delapan, error mapping:</strong> tidak ditemukan jadi 404, unique violation jadi 409, sisanya 500 tanpa membocorkan detail database, karena klien butuh error yang konsisten. <strong>Sembilan, test:</strong> unit test service dengan repository di-mock, integration test repository ke PostgreSQL, dan e2e untuk status code, karena tiap lapis gagal dengan cara berbeda. Setelah fondasi itu, ada keputusan yang bergantung konteks: pagination offset atau cursor, PUT atau PATCH, soft atau hard delete, dan optimistic locking kalau ada update bersamaan. Saya bisa masuk ke salah satunya kalau Anda mau."</p>
+    </blockquote>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>mulai dari kontrak API (endpoint, status code, aturan field), bukan dari kode?</li>
+      <li>menyebut migrasi dengan constraint (unique, foreign key) sebelum repository?</li>
+      <li>memisahkan repository (query) dari service (aturan bisnis) dan controller (routing)?</li>
+      <li>menyebut validasi DTO dengan <code>ValidationPipe</code> dan status 201/200/204 yang tepat?</li>
+      <li>memetakan error: tidak ada → 404, unique violation → 409, sisanya 500 tanpa detail?</li>
+      <li>menyebut tiga jenis test (unit, integration ke database, e2e) dan memberi satu kalimat "kenapa" per langkah?</li>
+    </ul>
+    <p class="note">Lulus jika minimal 4 dari 6.</p>
+  </details>
+  <p>Versi yang sama ada di bagian atas cheat sheet <a href="../reference/tahapan-crud.html">tahapan CRUD</a> untuk dibaca ulang menjelang interview.</p>
+</section>
+
+<p>Berikutnya, <a href="0040-keputusan-desain-crud.html">lesson 0040</a>: keputusan yang bergantung konteks, yaitu pagination, <code>PUT</code> vs <code>PATCH</code>, soft delete, konflik, dan otorisasi per resource.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Data lanjutan: Kysely &amp; CRUD") · Cheat sheet: <a href="../reference/tahapan-crud.html">tahapan CRUD</a> · Indeks: <a href="../index.html">semua lesson Node.js</a></p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke saya (agent) di terminal, misalnya: "perlukah repository terpisah kalau service-nya kecil?", "bagaimana menyiapkan database test untuk integration test?", atau "bagaimana menjawab kalau interviewer memotong di langkah ketiga?"</p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://www.rfc-editor.org/rfc/rfc9110#name-status-codes">[1] RFC 9110: HTTP Semantics, Status Codes</a> ·
+  <a href="https://kysely.dev/docs/migrations">[2] Kysely docs: Migrations</a> ·
+  <a href="https://kysely.dev/docs/getting-started">[3] Kysely docs: Getting started</a> ·
+  <a href="https://docs.nestjs.com/application/validation">[4] NestJS docs: Validation</a> ·
+  <a href="https://docs.nestjs.com/controllers">[5] NestJS docs: Controllers</a> ·
+  <a href="https://docs.nestjs.com/exception-filters">[6] NestJS docs: Exception filters</a> ·
+  <a href="https://docs.nestjs.com/fundamentals/testing">[7] NestJS docs: Testing</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0038-kysely-di-nestjs.html">← 0038 · Kysely di NestJS</a>
+  <a href="0040-keputusan-desain-crud.html">0040 · Keputusan desain CRUD →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0039.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

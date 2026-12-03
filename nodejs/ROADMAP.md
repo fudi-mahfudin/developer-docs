@@ -23,4 +23,4 @@
 | Data lanjutan: Kysely & CRUD | 0036–0040 | Kysely dasar, Kysely lanjutan (join, filter dinamis, transaksi, migrasi), Kysely di NestJS, tahapan CRUD + versi jawaban 2 menit, keputusan desain CRUD. **Tanpa review terpisah** (pengecualian ADR 0003: modul sebelumnya sudah diuji di 0035), diuji lewat mock 0041 |
 | Penutup | 0041 | Mock interview tiga babak ±45 menit (**opsional, pengecualian durasi**) |
 
-Menjelang interview: baca ulang dua reference, [urutan event loop](reference/urutan-event-loop.html) dan [pipeline request NestJS](reference/pipeline-request-nestjs.html), lalu ulangi mock 0041. (Reference tahapan CRUD ditambahkan bersama lesson 0039.)
+Menjelang interview: baca ulang tiga reference, [urutan event loop](reference/urutan-event-loop.html), [pipeline request NestJS](reference/pipeline-request-nestjs.html), dan [tahapan CRUD](reference/tahapan-crud.html) (termasuk versi jawaban 2 menit), lalu ulangi mock 0041.

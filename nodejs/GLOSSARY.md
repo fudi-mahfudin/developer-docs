@@ -384,7 +384,7 @@ _Avoid_: exactly-once
 
 ## Data lanjutan: Kysely & CRUD
 
-Slug topik bank soal modul ini: `kysely-dasar-tipe`, `kysely-query-crud` (0036), `kysely-join-filter`, `kysely-transaksi-migrasi` (0037), `kysely-nest-provider`, `kysely-vs-prisma` (0038). Lesson CRUD (0039–0040) memakai prefix `crud-`.
+Slug topik bank soal modul ini: `kysely-dasar-tipe`, `kysely-query-crud` (0036), `kysely-join-filter`, `kysely-transaksi-migrasi` (0037), `kysely-nest-provider`, `kysely-vs-prisma` (0038). `crud-tahapan`, `crud-lapisan` (0039), `crud-pagination-update`, `crud-delete-konflik` (0040).
 
 **Query builder**:
 Library yang menyusun SQL lewat method berbentuk SQL (`selectFrom`, `where`, `innerJoin`) tanpa konsep relasi atau entity; Kysely menambahkan pengecekan tipe dari interface tabel (lesson 0036).
@@ -427,9 +427,35 @@ Injection token (biasanya `Symbol`) untuk custom provider yang membuat instance 
 **Repository (Kysely)**:
 Class yang hanya berisi query untuk satu tabel/agregat dan menerima `trx` opsional, sehingga service bisa membungkus beberapa repository dalam satu transaksi dan mudah di-mock (lesson 0038).
 
+**Kontrak API**:
+Kesepakatan endpoint, bentuk request/response, status code, dan aturan field yang ditulis sebelum kode; langkah pertama tahapan CRUD dan dasar e2e test (lesson 0039).
+
+**Versi jawaban 2 menit**:
+Jawaban lisan ±250–300 kata untuk "tahapan membuat fitur CRUD": sembilan langkah, satu kalimat "kenapa" per langkah. Isinya identik di lesson 0039, `reference/tahapan-crud.html`, dan soal lisan bank 0039 (lesson 0039).
+
+**Error mapping**:
+Pemetaan kegagalan yang bisa diprediksi ke status HTTP yang konsisten: tidak ada → 404, unique violation `23505` → 409, sisanya 500 tanpa detail database (lesson 0039–0040).
+
+**Cursor pagination**:
+Pagination yang melanjutkan dari baris terakhir yang dilihat klien (`where id < cursor`, `limit + 1`), stabil dan cepat di tabel besar tetapi tidak bisa lompat halaman (lesson 0040).
+_Avoid_: keyset dan cursor sebagai dua hal berbeda (sinonim)
+
+**Offset pagination**:
+`LIMIT n OFFSET m`; mudah dan bisa lompat halaman, tetapi baris yang dilewati tetap dihitung server dan hasil bisa dobel saat ada insert (lesson 0040).
+
+**Soft delete**:
+Menandai baris terhapus dengan `deleted_at` alih-alih `DELETE`; setiap query baca memfilter `deleted_at is null`, dan unique memakai partial index (lesson 0040).
+
+**Optimistic concurrency**:
+Update bersyarat `where version = ?` yang menaikkan `version`; 0 baris berubah pada resource yang masih ada berarti konflik (409, atau 412 lewat `If-Match`) (lesson 0040).
+_Avoid_: optimistic locking sebagai lock database
+
+**Otorisasi per resource**:
+Cek "boleh mengubah resource *ini*" memakai data resource (`where author_id = user.id`), terpisah dari guard role; gagal → 403, atau 404 untuk menyembunyikan (lesson 0040).
+
 ## Penutup
 
-Slug topik bank soal 0041 (prefix `mock-`): `mock-konsep-node` (babak 1) · `mock-konsep-nestjs` (babak 2) · `mock-live-coding` (babak 3). Cheat sheet: `reference/urutan-event-loop.html`, `reference/pipeline-request-nestjs.html`.
+Slug topik bank soal 0041 (prefix `mock-`): `mock-konsep-node` (babak 1) · `mock-konsep-nestjs` (babak 2) · `mock-live-coding` (babak 3). Cheat sheet: `reference/urutan-event-loop.html`, `reference/pipeline-request-nestjs.html`, `reference/tahapan-crud.html` (memuat versi jawaban 2 menit yang juga menjadi jawaban contoh babak 2).
 
 **Babak (mock)**:
 Satu segmen 15 menit di mock interview 0041: konsep Node, konsep NestJS, atau live coding di kertas; dinilai sendiri dengan checklist 6 poin, lulus kalau minimal 4 (lesson 0041).

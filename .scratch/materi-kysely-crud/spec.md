@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved
 
 # Spec: Modul "Data lanjutan: Kysely & CRUD" di track Node.js
 

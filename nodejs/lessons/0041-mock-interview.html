@@ -17,12 +17,12 @@
 
 <p>
   Lesson ini <strong>opsional</strong> dan merupakan satu-satunya pengecualian durasi di track ini: ±45 menit, sama dengan satu ronde interview.
-  Tidak ada materi baru. Semua pertanyaan diambil dari modul 1–8, tetapi kali ini Anda menjawab dulu, tanpa catatan, baru membuka jawaban contoh.
+  Tidak ada materi baru. Semua pertanyaan diambil dari modul 1–9, tetapi kali ini Anda menjawab dulu, tanpa catatan, baru membuka jawaban contoh.
 </p>
 
 <div class="win">
-  <strong>Target lesson ini:</strong> dalam 45 menit tanpa catatan, Anda bisa menjelaskan event loop dan backpressure (15 menit), menjelaskan DI, scope, dan pipeline request NestJS (15 menit),
-  lalu menulis di kertas endpoint CRUD dengan DTO + validation, <code>RolesGuard</code>, service dengan Prisma, dan satu unit test (15 menit).
+  <strong>Target lesson ini:</strong> dalam 45 menit tanpa catatan, Anda bisa menjelaskan event loop dan backpressure (15 menit), menjelaskan DI, scope, pipeline request NestJS, dan tahapan membuat fitur CRUD (15 menit),
+  lalu menulis di kertas endpoint CRUD dengan DTO + validation, <code>RolesGuard</code>, service dengan Prisma atau Kysely, dan satu unit test (15 menit).
   Nilainya minimal 4 dari 6 poin checklist di setiap babak.
 </div>
 
@@ -92,7 +92,7 @@ console.log('8');</code></pre>
 
 <!-- ============ BABAK 2 ============ -->
 <h2>Babak 2 · Konsep NestJS (±15 menit)</h2>
-<blockquote>"Bagaimana dependency injection bekerja di NestJS, dan apa beda scope DEFAULT, REQUEST, dan TRANSIENT? Sebutkan urutan pipeline request. Kenapa otorisasi role ditaruh di guard, bukan di middleware?"</blockquote>
+<blockquote>"Bagaimana dependency injection bekerja di NestJS, dan apa beda scope DEFAULT, REQUEST, dan TRANSIENT? Sebutkan urutan pipeline request. Kenapa otorisasi role ditaruh di guard, bukan di middleware? Terakhir, jelaskan tahapan membuat fitur CRUD yang ideal, dari requirement sampai siap di-merge."</blockquote>
 <p>Pertanyaan lanjutan yang sering muncul: "Kalau <code>OrdersService</code> meng-inject provider request-scoped, apa yang terjadi?" dan "User bukan admin mengirim body tidak valid: dapat 400 atau 403?"</p>
 
 <section class="exercise">
@@ -110,14 +110,18 @@ console.log('8');</code></pre>
       <span class="box">Handler</span><span class="arrow">→</span>
       <span class="box">Interceptor (sesudah)</span>
     </div>
+    <p><strong>Tahapan membuat fitur CRUD</strong> (versi jawaban 2 menit dari lesson <a href="0039-tahapan-crud.html">0039</a>; tabel per langkah dan keputusan desainnya ada di cheat sheet <a href="../reference/tahapan-crud.html">tahapan CRUD</a>):</p>
+    <blockquote class="jawaban-2-menit">
+<p>"Saya mulai dari kontrak, bukan dari kode. <strong>Satu, requirement dan kontrak API:</strong> endpoint, bentuk request dan response, status code, dan aturan tiap field, karena kontrak itu yang disepakati dengan klien dan menjadi dasar test. <strong>Dua, skema dan migrasi:</strong> tabel dengan NOT NULL, unique, dan foreign key di file migrasi yang bisa di-review dan di-rollback, karena database adalah penjaga integritas terakhir. <strong>Tiga, tipe:</strong> interface tabel untuk Kysely, ditulis atau di-generate dengan kysely-codegen, supaya salah nama kolom gagal saat compile. <strong>Empat, repository:</strong> semua query Kysely tabel itu, kolom dipilih eksplisit dan memakai returning, supaya query terkumpul di satu tempat dan bisa diuji ke database sungguhan. <strong>Lima, service:</strong> aturan bisnis, misalnya author diambil dari token, bukan dari body, dan keputusan kalau data tidak ada, karena aturan tidak boleh tersebar di controller. <strong>Enam, DTO dan validasi:</strong> class dengan class-validator dan ValidationPipe whitelist, supaya input buruk ditolak 400 sebelum menyentuh service. <strong>Tujuh, controller:</strong> tipis, hanya routing, ParseIntPipe untuk id, dan status yang tepat: 201 untuk create, 200 untuk baca dan update, 204 untuk delete. <strong>Delapan, error mapping:</strong> tidak ditemukan jadi 404, unique violation jadi 409, sisanya 500 tanpa membocorkan detail database, karena klien butuh error yang konsisten. <strong>Sembilan, test:</strong> unit test service dengan repository di-mock, integration test repository ke PostgreSQL, dan e2e untuk status code, karena tiap lapis gagal dengan cara berbeda. Setelah fondasi itu, ada keputusan yang bergantung konteks: pagination offset atau cursor, PUT atau PATCH, soft atau hard delete, dan optimistic locking kalau ada update bersamaan. Saya bisa masuk ke salah satunya kalau Anda mau."</p>
+    </blockquote>
     <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
     <ul>
       <li>provider @Injectable didaftarkan di module dan disuntik lewat constructor oleh IoC container?</li>
-      <li>DEFAULT = singleton dan direkomendasikan; REQUEST per request; TRANSIENT per consumer?</li>
-      <li>scope REQUEST naik ke class yang meng-inject-nya?</li>
+      <li>DEFAULT = singleton dan direkomendasikan, REQUEST per request (dan naik ke class yang meng-inject-nya), TRANSIENT per consumer?</li>
       <li>urutan: middleware → guard → interceptor → pipe → handler → interceptor; exception filter untuk error?</li>
       <li>guard tahu handler lewat ExecutionContext dan membaca metadata dengan Reflector; middleware tidak?</li>
       <li>guard jalan sebelum pipe, jadi request tak berhak ditolak (403) sebelum validasi?</li>
+      <li>tahapan CRUD berurutan dengan alasannya: kontrak API → migrasi → tipe → repository → service → DTO → controller → error mapping (404/409) → test?</li>
     </ul>
     <p class="note">Lulus jika minimal 4 dari 6.</p>
   </details>
@@ -125,8 +129,8 @@ console.log('8');</code></pre>
 
 <!-- ============ BABAK 3 ============ -->
 <h2>Babak 3 · Live coding di kertas (±15 menit)</h2>
-<blockquote>"Kita punya tabel <code>Product</code> di Prisma. Tulis endpoint <code>POST /products</code> yang hanya boleh dipanggil admin, dan <code>GET /products/:id</code>. Saya ingin melihat DTO dengan validasi, guard berbasis role, service yang memakai <code>PrismaService</code>, controller, dan satu unit test untuk service."</blockquote>
-<p>Anggap <code>req.user</code> sudah diisi auth guard (JWT) sebelumnya dan <code>PrismaService</code> sudah ada. Fokus pada empat potongan: DTO, guard, service + controller, test.</p>
+<blockquote>"Kita punya tabel <code>products</code>. Tulis endpoint <code>POST /products</code> yang hanya boleh dipanggil admin, dan <code>GET /products/:id</code>. Saya ingin melihat DTO dengan validasi, guard berbasis role, service dengan Prisma atau Kysely (pilih salah satu), controller, dan satu unit test untuk service."</blockquote>
+<p>Anggap <code>req.user</code> sudah diisi auth guard (JWT) sebelumnya, dan <code>PrismaService</code> atau token <code>KYSELY</code> (lesson 0038) sudah ada. Fokus pada empat potongan: DTO, guard, service + controller, test. Jawaban contoh memuat kedua varian; DTO, guard, dan controller sama untuk keduanya.</p>
 
 <section class="exercise">
   <details>
@@ -182,9 +186,42 @@ it('findOne melempar NotFoundException kalau produk tidak ada', async () =&gt; {
   }).compile();
   await expect(mod.get(ProductsService).findOne(1)).rejects.toThrow(NotFoundException);
 });</code></pre>
+<pre><code>// Varian Kysely: query di repository, service tetap memegang aturan
+@Injectable()
+export class ProductsRepository {
+  constructor(@Inject(KYSELY) private readonly db: Kysely&lt;Database&gt;) {}
+  create(dto: CreateProductDto) {
+    return this.db.insertInto('products').values(dto)
+      .returning(['id', 'name', 'price']).executeTakeFirstOrThrow();
+  }
+  findById(id: number) {
+    return this.db.selectFrom('products').select(['id', 'name', 'price'])
+      .where('id', '=', id).executeTakeFirst();
+  }
+}
+
+@Injectable()
+export class ProductsService {
+  constructor(private products: ProductsRepository) {}
+  create(dto: CreateProductDto) { return this.products.create(dto); }
+  async findOne(id: number) {
+    const p = await this.products.findById(id);
+    if (!p) throw new NotFoundException();
+    return p;
+  }
+}
+
+// products.service.spec.ts: yang di-mock repository, bukan Kysely
+it('findOne melempar NotFoundException kalau produk tidak ada', async () =&gt; {
+  const repo = { findById: jest.fn().mockResolvedValue(undefined) };
+  const mod = await Test.createTestingModule({
+    providers: [ProductsService, { provide: ProductsRepository, useValue: repo }],
+  }).compile();
+  await expect(mod.get(ProductsService).findOne(1)).rejects.toThrow(NotFoundException);
+});</code></pre>
     <p>
       DTO harus class, bukan interface, karena <code>ValidationPipe</code> membaca decorator class-validator saat runtime; <code>whitelist</code> membuang properti tanpa decorator. <sup class="cite"><a href="https://docs.nestjs.com/techniques/validation">[7]</a></sup>
-      Di unit test, <code>PrismaService</code> diganti objek berisi <code>jest.fn()</code> lewat <code>useValue</code> sehingga tidak ada database yang disentuh. <sup class="cite"><a href="https://docs.nestjs.com/fundamentals/testing">[8]</a></sup>
+      Di unit test, <code>PrismaService</code> (atau <code>ProductsRepository</code> di varian Kysely) diganti objek berisi <code>jest.fn()</code> lewat <code>useValue</code> sehingga tidak ada database yang disentuh. Di varian Kysely, yang di-mock adalah repository, bukan rantai builder Kysely. <sup class="cite"><a href="https://docs.nestjs.com/fundamentals/testing">[8]</a></sup>
       Kalau waktu tersisa, sebut apa yang akan Anda tambah: test untuk <code>create</code>, e2e test dengan supertest untuk 403 dan 400.
     </p>
     <p><strong>Checklist:</strong> apakah kode Anda…</p>
@@ -192,9 +229,9 @@ it('findOne melempar NotFoundException kalau produk tidak ada', async () =&gt; {
       <li>punya DTO berupa class dengan decorator class-validator (<code>@IsString</code>, <code>@IsInt</code>) dan <code>ValidationPipe</code> aktif?</li>
       <li>punya <code>RolesGuard</code> yang mengimplementasikan <code>CanActivate</code> dan membaca <code>@Roles</code> lewat <code>Reflector</code> dari <code>context.getHandler()</code>?</li>
       <li>memasang guard di controller atau method (<code>@UseGuards</code>) dan <code>@Roles(['admin'])</code> hanya di POST?</li>
-      <li>meng-inject <code>PrismaService</code> di service lewat constructor dan memanggil <code>create</code>/<code>findUnique</code>?</li>
+      <li>meng-inject <code>PrismaService</code> (<code>create</code>/<code>findUnique</code>) atau repository Kysely (<code>insertInto</code> … <code>returning</code>, <code>selectFrom</code> … <code>executeTakeFirst</code>) lewat constructor?</li>
       <li>menghasilkan <code>NotFoundException</code> (404) kalau data tidak ada, dengan id diubah lewat <code>ParseIntPipe</code>?</li>
-      <li>memakai <code>Test.createTestingModule</code> dengan <code>PrismaService</code> di-mock (<code>useValue</code> + <code>jest.fn</code>) dan <code>expect</code> pada hasilnya?</li>
+      <li>memakai <code>Test.createTestingModule</code> dengan <code>PrismaService</code> atau repository di-mock (<code>useValue</code> + <code>jest.fn</code>) dan <code>expect</code> pada hasilnya?</li>
     </ul>
     <p class="note">Lulus jika minimal 4 dari 6.</p>
   </details>
@@ -210,9 +247,9 @@ it('findOne melempar NotFoundException kalau produk tidak ada', async () =&gt; {
 
 <h2>Setelah mock</h2>
 <ul>
-  <li>Catat babak yang kehabisan waktu dan poin checklist yang terlewat. Ulangi lesson asalnya: event loop di 0002–0003, streams di 0008–0009, DI dan scope di 0017–0018, pipeline di 0021–0024, testing di 0030.</li>
-  <li>Baca ulang dua cheat sheet: <a href="../reference/urutan-event-loop.html">urutan event loop</a> · <a href="../reference/pipeline-request-nestjs.html">pipeline request NestJS</a>.</li>
-  <li>Ulangi mock dengan variasi: endpoint <code>PATCH</code> dengan <code>PartialType</code>, guard berbasis kepemilikan data, atau unit test untuk kasus sukses. Minta agent menjadi interviewer.</li>
+  <li>Catat babak yang kehabisan waktu dan poin checklist yang terlewat. Ulangi lesson asalnya: event loop di 0002–0003, streams di 0008–0009, DI dan scope di 0017–0018, pipeline di 0021–0024, testing di 0030, Kysely di 0036–0038, tahapan CRUD di 0039–0040.</li>
+  <li>Baca ulang tiga cheat sheet: <a href="../reference/urutan-event-loop.html">urutan event loop</a> · <a href="../reference/pipeline-request-nestjs.html">pipeline request NestJS</a> · <a href="../reference/tahapan-crud.html">tahapan CRUD</a>.</li>
+  <li>Ulangi mock dengan variasi: kerjakan babak 3 dengan varian yang belum Anda pilih, endpoint <code>PATCH</code> dengan <code>PartialType</code>, cursor pagination, guard berbasis kepemilikan data, atau unit test untuk kasus sukses. Minta agent menjadi interviewer.</li>
 </ul>
 
 <p>Track Node.js selesai. Kembali ke <a href="../index.html">indeks</a> untuk mengulang lesson atau review yang lemah.</p>
@@ -234,7 +271,7 @@ it('findOne melempar NotFoundException kalau produk tidak ada', async () =&gt; {
 </p>
 
 <nav class="lesson-nav">
-  <a href="0038-kysely-di-nestjs.html">← 0038 · Kysely di NestJS</a>
+  <a href="0040-keputusan-desain-crud.html">← 0040 · Keputusan desain CRUD</a>
   <a href="../index.html">Indeks →</a>
 </nav>
 
