@@ -6,8 +6,10 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
 
 ### Requirement
 
-- [ISO/IEC/IEEE 29148 — Requirements engineering](https://www.iso.org/standard/72089.html)
-  Use for: istilah requirement dan karakteristik requirement yang baik (lesson 0011). Verifikasi edisi dan halaman saat dipakai.
+- [ISO/IEC/IEEE 29148:2018 — Systems and software engineering — Life cycle processes — Requirements engineering](https://www.iso.org/standard/72089.html)
+  Use for: halaman resmi standar; dasar klaim bahwa standar memuat karakteristik requirement yang baik (lesson 0011, cite [1]). Isi standar berbayar; lesson hanya memakai karakteristik yang umum dikenal (necessary, unambiguous, singular, complete, feasible, verifiable), tanpa mengutip nomor klausul.
+- [IEEE/ISO/IEC 29148-2018 (IEEE Standards Association)](https://standards.ieee.org/ieee/29148/6937/)
+  Use for: halaman resmi IEEE untuk standar yang sama; status Active, menggantikan edisi 2011, abstraknya menyebut atribut dan karakteristik requirement (lesson 0011, cite [2]). Diverifikasi 2026-12-03.
 
 ### Delivery & operasional
 
@@ -26,6 +28,12 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
   Use for: bertanya tentang kejadian nyata, bukan opini atau janji di masa depan (modul Menggali kebutuhan). Disarankan sebagai bacaan lanjutan di lesson 0001 (bab 1: pendapat dan permintaan fitur bukan bukti masalah) dan 0003 (pertanyaan untuk babak gali kebutuhan).
 - *Just Enough Requirements Management* (Alan M. Davis)
   Use for: requirement secukupnya dan triage scope (modul Menggali kebutuhan, Scope & estimasi).
+- *Contextual Design* (Hugh Beyer, Karen Holtzblatt)
+  Use for: mengamati orang di tempat kerjanya dengan sikap murid, bukan auditor (lesson 0007).
+- *Domain-Driven Design* (Eric Evans)
+  Use for: bab ubiquitous language, gagasan di balik glosarium bersama (lesson 0009). Bagian lain buku ini di luar cakupan track.
+- *Paper Prototyping* (Carolyn Snyder)
+  Use for: menguji layar dari kertas dengan pemakai sebenarnya (lesson 0010).
 - *Shape Up* (Ryan Singer)
   Use for: appetite, membentuk scope sebelum dikerjakan, memotong scope (modul Scope & estimasi).
 - *Software Estimation: Demystifying the Black Art* (Steve McConnell)

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0008 · Banyak stakeholder: kebutuhan bertentangan dan pengambil keputusan</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0008 · Sole Dev · Modul Menggali kebutuhan · ±20 menit</div>
+  <h1>Banyak stakeholder: kebutuhan bertentangan dan pengambil keputusan</h1>
+  <p class="subtitle">Sales ingin form order secepat mungkin, akuntan ingin selengkap mungkin. Sole developer tidak memilih pemenang; ia memisahkan keinginan dari kebutuhan dan membawa sisanya ke orang yang berhak memutuskan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membuat peta stakeholder sederhana untuk CV Maju Bersama, memisahkan yang diminta setiap orang dari
+  yang sebenarnya mereka butuhkan, mengecilkan konflik yang tersisa menjadi satu atau dua pilihan dengan konsekuensinya, dan membawanya ke
+  pengambil keputusan tanpa memihak.
+</div>
+
+<h2>1. Stakeholder di perusahaan kecil</h2>
+<p>
+  <strong>Stakeholder</strong> adalah setiap orang yang terdampak oleh sistem atau ikut menentukan nasibnya. Di CV Maju Bersama itu berarti
+  keempat persona, ditambah orang tanpa nama yang sering terlupa: admin order yang menjawab WA sales, sopir yang membawa surat jalan, bahkan
+  pelanggan yang menerima invoice. Di perusahaan kecil, Anda tidak punya product manager yang menampung semua suara. Semuanya datang langsung
+  ke Anda, sering lewat WA pribadi, dan sering saling bertentangan.
+</p>
+<p>
+  Kesalahan paling umum sole developer adalah <strong>mengiyakan setiap orang secara terpisah</strong>. Dodi diberi janji "isiannya sedikit kok",
+  Bu Sari diberi janji "semua kolom wajib diisi", dan konfliknya baru meledak saat form dipakai. Kesalahan kedua: memutuskan sendiri siapa yang
+  menang, biasanya yang paling keras suaranya atau yang paling sering ditemui.
+</p>
+
+<h2>2. Peta stakeholder</h2>
+<p>
+  Sebelum konflik muncul, buat <strong>peta stakeholder</strong>: satu tabel yang menunjukkan siapa terdampak apa, siapa punya pengaruh, dan
+  bagaimana Anda melibatkannya. Kolom paling penting adalah "yang ia butuhkan", hasil wawancara dan observasi, bukan "yang ia minta".
+</p>
+<table>
+  <thead><tr><th>Stakeholder</th><th>Yang ia minta</th><th>Yang ia butuhkan</th><th>Peran dalam keputusan</th><th>Cara melibatkan</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Pak Hendra</strong> (owner)</td><td>"Aplikasi seperti Toko Sumber Jaya"</td><td>Tidak ada janji barang kosong; tahu stok tanpa menelepon</td><td>Pengambil keputusan: scope, anggaran, aturan kerja</td><td>Ringkasan pilihan + konsekuensi dalam rupiah dan jam</td></tr>
+    <tr><td><strong>Dodi</strong> (sales)</td><td>"Isiannya sedikit, bisa dari HP"</td><td>Kirim order dalam satu menit dari lokasi proyek, tahu stok saat menawar</td><td>Pemakai utama form order; bisa membuat sistem gagal dengan tidak memakainya</td><td>Uji coba form di lapangan</td></tr>
+    <tr><td><strong>Bu Sari</strong> (akuntan)</td><td>"Semua kolom wajib diisi"</td><td>Invoice tanpa menelepon untuk menanyakan harga, satuan, pelanggan</td><td>Pemakai data order; terdampak paling besar oleh order yang salah</td><td>Review isian form terhadap invoice nyata</td></tr>
+    <tr><td><strong>Bu Rina</strong> (gudang)</td><td>"Jangan disalahkan lagi"</td><td>Barang keluar tercatat saat terjadi; titipan terpisah dari stok bebas</td><td>Sumber angka stok</td><td>Observasi (lesson 0007), uji coba di gudang</td></tr>
+    <tr><td>Admin order</td><td>Tidak pernah ditanya</td><td>Tidak perlu membuka Excel stok untuk menjawab sales</td><td>Terdampak, tanpa suara</td><td>Ditanya langsung; sering terlupa</td></tr>
+  </tbody>
+</table>
+<p>
+  Tanyakan <strong>siapa pengambil keputusan</strong> di awal, sebelum ada konflik, dengan kalimat netral: "Kalau nanti kebutuhan Dodi dan Bu Sari
+  berbeda, siapa yang Bapak mau memutuskan?" Di perusahaan seperti CV Maju Bersama jawabannya hampir selalu owner, tetapi menanyakannya membuat
+  peran Anda jelas: dev <em>menyajikan</em> trade-off, owner <em>memutuskan</em>.
+</p>
+
+<h2>3. Dari konflik ke pilihan</h2>
+<p>Konflik yang dibawa mentah ke owner ("Dodi mau begini, Bu Sari mau begitu") membuat owner menebak. Kecilkan dulu dengan tiga langkah:</p>
+<ol>
+  <li><strong>Pisahkan keinginan dari kebutuhan.</strong> Bu Sari minta "semua kolom wajib". Yang ia butuhkan: harga, satuan, dan pelanggan yang benar. Itu tidak harus diketik Dodi.</li>
+  <li><strong>Cari cara yang memenuhi keduanya.</strong> Pelanggan dan barang dipilih dari daftar, harga terisi otomatis dari daftar harga, satuan dipilih (lesson 0007). Dodi hanya mengetik jumlah, dan harga kalau ada nego.</li>
+  <li><strong>Sisakan konflik yang benar-benar tidak bisa didamaikan</strong>, lalu ubah menjadi pilihan dengan konsekuensi yang terukur.</li>
+</ol>
+
+<h2>4. Contoh lengkap: membawa konflik ke Pak Hendra</h2>
+<p>
+  Setelah langkah 1 dan 2, sisa satu konflik: harga nego. Dodi sering sepakat harga di lokasi proyek dan malas mengetiknya ("nanti saya
+  kabari Bu Sari"). Bu Sari ingin harga nego wajib diisi sebelum order terkirim. Dev menemui Pak Hendra.
+</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Pak, untuk form order hampir semua sudah cocok antara Dodi dan Bu Sari. Pelanggan, barang, dan satuan dipilih dari daftar, harga terisi otomatis. Tinggal satu yang perlu keputusan Bapak: harga nego.</p>
+  <p class="transcript-note">Mulai dari yang sudah sepakat. Owner melihat bahwa konfliknya kecil dan spesifik, bukan "sales vs keuangan".</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kenapa harga nego?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bulan lalu ada 18 order dengan harga nego. Bu Sari menelepon Dodi untuk hampir semuanya, rata-rata 15 menit per order, kadang Dodi lupa angkanya. Ada dua pilihan. Pertama, harga nego wajib diisi Dodi sebelum order terkirim: Bu Sari tidak perlu menelepon lagi, tapi Dodi butuh kira-kira satu menit tambahan di lokasi. Kedua, Dodi boleh mengosongkan, order ditandai "harga menyusul": Dodi tetap cepat, tapi invoice tertunda sampai Dodi mengisi.</p>
+  <p class="transcript-note">Dua pilihan, masing-masing dengan siapa yang diuntungkan dan biayanya. Angka diambil dari data asli (lesson 0007), bukan perkiraan.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau menurut kamu?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya condong ke pilihan pertama, karena harga yang lupa berarti invoice salah ke pelanggan. Tapi ini soal aturan kerja sales, jadi keputusannya di Bapak. Kalau Bapak pilih yang pertama, sebaiknya Bapak sendiri yang menyampaikan ke tim sales.</p>
+  <p class="transcript-note">Dev boleh punya rekomendasi dan alasan, tetapi menyerahkan keputusan ke pemiliknya. Aturan kerja disampaikan owner, bukan dev.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Pilihan pertama. Nanti saya bilang ke Dodi.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Baik, Pak. Saya catat keputusannya di catatan kebutuhan, dan saya kabari Dodi dan Bu Sari bahwa ini sudah diputuskan.</p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: mengiyakan setiap orang secara terpisah</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Mas, form order nanti jangan banyak isian ya. Harga biar saya kabari Bu Sari saja.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Siap, Dod. Harga boleh kosong.</p>
+  <p class="transcript-note">Kemarin dev sudah berjanji ke Bu Sari bahwa harga wajib diisi. Dua janji yang bertentangan, dan dev yang akan disalahkan kedua pihak.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: catat, sebut konfliknya, bawa ke pengambil keputusan</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Mas, form order nanti jangan banyak isian ya. Harga biar saya kabari Bu Sari saja.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya catat, Dod. Soal harga, Bu Sari butuh angkanya sebelum bikin invoice, jadi ini perlu diputuskan Pak Hendra. Saya bawa dua pilihannya ke beliau minggu ini, termasuk berapa menit tambahannya buat kamu.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Saat diminta</td><td>Mengiyakan setiap orang di tempat</td><td>Mencatat, lalu menyebut kalau ada konflik</td></tr>
+    <tr><td>Siapa memutuskan</td><td>Dev, atau yang suaranya paling keras</td><td>Pengambil keputusan yang ditanyakan sejak awal</td></tr>
+    <tr><td>Yang dibawa ke owner</td><td>"Dodi mau begini, Bu Sari mau begitu"</td><td>Satu konflik kecil, dua pilihan, konsekuensi dalam menit dan rupiah</td></tr>
+    <tr><td>Sikap dev</td><td>Netral tanpa pendapat, atau memihak diam-diam</td><td>Rekomendasi terbuka dengan alasan, keputusan tetap di owner</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Sebagian besar konflik hilang saat keinginan dipisahkan dari kebutuhan.</strong> "Semua kolom wajib" dan "isian sedikit" terdengar bertentangan; "harga yang benar" dan "kirim dalam satu menit" hampir bisa dipenuhi bersamaan.</li>
+  <li><strong>Owner memutuskan lebih cepat dari pilihan daripada dari keluhan.</strong> Dua opsi dengan konsekuensi terukur bisa diputuskan dalam satu percakapan.</li>
+  <li><strong>Dev yang memutuskan sendiri kehilangan kepercayaan dua pihak.</strong> Pihak yang kalah merasa dikalahkan oleh dev, bukan oleh aturan perusahaan. Keputusan owner melindungi hubungan kerja Anda dengan semua staf.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Kebutuhan yang bertentangan</h2>
+  <div class="quiz" data-bank-lesson="0008" data-bank-topic="gali-kebutuhan-bertentangan" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Peta stakeholder dan pengambil keputusan</h2>
+  <div class="quiz" data-bank-lesson="0008" data-bank-topic="gali-pengambil-keputusan" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Dodi, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Dodi: Pokoknya form order jangan banyak isian, Mas. Bu Sari minta macam-macam, saya di lapangan tidak sempat." (60 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya catat, Dod, cepat dari HP itu memang penting. Boleh cerita order terakhir yang kamu kirim dari proyek: berapa lama, dan bagian mana
+      yang paling repot? Yang Bu Sari butuhkan sebenarnya harga, satuan, dan pelanggan yang benar. Sebagian besar bisa dipilih dari daftar dan
+      terisi otomatis, jadi kamu tidak perlu mengetiknya. Kalau masih ada yang bertabrakan, misalnya harga nego, saya tidak akan memutuskan sendiri:
+      saya bawa dua pilihannya ke Pak Hendra, termasuk berapa menit tambahannya buat kamu, dan beliau yang memutuskan. Hasilnya saya kabari ke kamu
+      dan Bu Sari."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak langsung menjanjikan "isian sedikit" kepada Dodi?</li>
+      <li>tidak menyalahkan Bu Sari atau memihak salah satu?</li>
+      <li>menanyakan kejadian nyata (order terakhir) untuk mengukur kebutuhan Dodi?</li>
+      <li>memisahkan yang diminta dari yang dibutuhkan, mencari cara memenuhi keduanya?</li>
+      <li>menyebut pengambil keputusan (Pak Hendra) untuk konflik yang tersisa?</li>
+      <li>berjanji membawa pilihan dengan konsekuensi dan mengabari kedua pihak?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Just Enough Requirements Management</em> (Alan M. Davis), tentang
+  memilah kebutuhan dari banyak pihak dan membawa trade-off ke pengambil keputusan.
+</div>
+
+<p>Berikutnya, lesson 0009: bagaimana membicarakan semua ini tanpa jargon, dan menghitung masalah dalam jam dan rupiah yang dimengerti Pak Hendra?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Menggali kebutuhan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0007-observasi-kerja.html">← 0007 · Observasi kerja</a>
+  <a href="0009-bahasa-bisnis.html">0009 · Bahasa bisnis →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0008.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

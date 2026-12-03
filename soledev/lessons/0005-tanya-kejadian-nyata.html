@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 · Tanya kejadian nyata, bukan opini atau "kalau nanti"</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0005 · Sole Dev · Modul Menggali kebutuhan · ±20 menit</div>
+  <h1>Tanya kejadian nyata, bukan opini atau "kalau nanti"</h1>
+  <p class="subtitle">Orang pandai menebak masa depan dan memberi pendapat, tetapi jarang tepat. Yang bisa dipegang adalah apa yang benar-benar terjadi kemarin.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mengenali tiga jenis pertanyaan yang menghasilkan jawaban menyesatkan (opini, "kalau nanti",
+  dan pertanyaan yang menggiring), lalu menggantinya dengan pertanyaan tentang kejadian terakhir yang menghasilkan urutan langkah, angka,
+  dan workaround.
+</div>
+
+<h2>1. Kenapa opini dan "kalau nanti" menyesatkan</h2>
+<p>
+  Lesson 0004 menggeser percakapan dari fitur ke masalah. Langkah berikutnya: memastikan informasi tentang masalah itu bisa dipercaya.
+  Di sini kebanyakan developer terpeleset, karena pertanyaan yang terdengar paling sopan justru menghasilkan jawaban paling lemah.
+</p>
+<table>
+  <thead><tr><th>Jenis pertanyaan</th><th>Contoh</th><th>Kenapa jawabannya lemah</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Opini</strong></td><td>"Menurut Ibu, Excel stok ini bagus atau tidak?"</td><td>Orang menjawab sesuai suasana hati dan sopan santun. "Lumayan" atau "kacau" tidak memberi tahu apa yang perlu diperbaiki.</td></tr>
+    <tr><td><strong>"Kalau nanti"</strong> (hipotetis)</td><td>"Kalau nanti ada aplikasi, Ibu pakai tiap hari?"</td><td>Hampir semua orang menjawab "iya". Janji di masa depan gratis diucapkan dan tidak mengikat.</td></tr>
+    <tr><td><strong>Menggiring</strong></td><td>"Pasti repot ya kalau file-nya terkunci?"</td><td>Jawaban sudah disediakan; persona tinggal setuju. Anda mendengar tebakan sendiri, bukan informasi baru.</td></tr>
+    <tr><td><strong>Daftar keinginan</strong></td><td>"Ibu butuh fitur apa saja?"</td><td>Menghasilkan daftar panjang tanpa urutan, dan sering meniru aplikasi lain yang pernah dilihat.</td></tr>
+  </tbody>
+</table>
+<p>
+  Semua jawaban di kolom kanan terasa menyenangkan saat diucapkan. Masalahnya baru muncul berbulan-bulan kemudian: aplikasi yang "pasti dipakai"
+  ternyata tidak dipakai, karena kebiasaan yang sebenarnya tidak pernah ditanyakan.
+</p>
+
+<h2>2. Gantinya: kejadian terakhir</h2>
+<p>
+  Pertanyaan terkuat dalam menggali kebutuhan adalah <strong>"kapan terakhir … dan apa yang terjadi?"</strong> Kejadian terakhir masih segar di
+  ingatan, punya urutan langkah, punya angka, dan sering membuka workaround yang tidak akan disebut kalau ditanya secara umum. Setelah satu kejadian
+  diceritakan, gali dengan pertanyaan lanjutan yang tetap menempel pada kejadian itu:
+</p>
+<ul>
+  <li><strong>Urutan:</strong> "Lalu apa yang Ibu lakukan?" "Sesudah itu?"</li>
+  <li><strong>Angka:</strong> "Berapa selisihnya waktu itu?" "Berapa lama sampai beres?"</li>
+  <li><strong>Frekuensi:</strong> "Bulan ini sudah berapa kali seperti itu?" Frekuensi ditanyakan <em>setelah</em> ada satu kejadian konkret, bukan sebagai pembuka.</li>
+  <li><strong>Workaround:</strong> "Supaya tidak terulang, Ibu sekarang melakukan apa?"</li>
+  <li><strong>Bukti:</strong> "Masih ada catatannya? Boleh saya lihat?"</li>
+</ul>
+<p>
+  Kalau persona menjawab dengan pendapat ("pokoknya kacau terus"), jangan dibantah. Tarik kembali ke kejadian: "Yang terakhir kacau itu kapan, Bu?"
+  Pendapat berguna sebagai petunjuk arah; kejadianlah yang menjadi bahan keputusan.
+</p>
+
+<h2>3. Contoh lengkap: buruk vs baik dengan Bu Rina</h2>
+<p>
+  Dev sudah mendapat izin Pak Hendra untuk ke gudang (lesson 0004). Masalah yang mau diuji: angka stok di Excel tidak sama dengan barang di gudang.
+  Berikut dua versi percakapan dengan Bu Rina, admin gudang CV Maju Bersama, di hari yang sama. Bacalah keduanya, lalu bandingkan apa yang dev ketahui di akhir masing-masing.
+</p>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: opini, "kalau nanti", dan pertanyaan menggiring</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bu Rina, menurut Ibu Excel stok yang sekarang bagaimana?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Ya kacau, Mas. Sering tidak cocok.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pasti repot ya kalau file-nya terkunci orang lain?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Iya, repot.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kalau nanti ada aplikasi stok di HP, Ibu mau pakai tiap hari?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Mau, Mas. Asal gampang.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Fiturnya Ibu butuh apa saja?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Ya yang lengkap. Ada laporan, ada notifikasi kalau stok habis, bisa scan barcode.</p>
+  <p class="transcript-note">Dev pulang dengan opini ("kacau"), persetujuan pada tebakannya sendiri (file terkunci), janji yang tidak mengikat ("mau"), dan daftar fitur yang ditiru dari aplikasi lain. Belum satu pun fakta tentang kenapa angka tidak cocok.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: satu kejadian terakhir, digali sampai habis</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bu Rina, kapan terakhir angka stok di Excel tidak cocok dengan barang di gudang?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Senin kemarin. Di Excel semen ada 120 sak, waktu dihitung cuma 85.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Waktu itu Ibu tahu selisihnya dari mana?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Dodi sudah janji 100 sak ke pelanggan. Pas mau dimuat ke truk, kurang.</p>
+  <p class="transcript-note">Kejadian ini terhubung ke masalah Pak Hendra (janji stok salah). Dev mendapat angka tanpa harus meminta "data".</p>
+  <p class="line dev"><span class="speaker">Dev</span> Lalu apa yang Ibu lakukan?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Saya cek buku catatan keluar. Ternyata ada 35 sak yang keluar Sabtu pagi, belum saya masukkan ke Excel.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Buku catatan keluar itu apa, Bu?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Buku tulis di meja gudang. Kalau barang keluar pagi, saya tulis dulu, nanti sore baru saya ketik ke Excel. Pagi-pagi file-nya sering dibuka orang kantor, jadi tidak bisa saya edit.</p>
+  <p class="transcript-note">Workaround ditemukan tanpa ditanyakan langsung: buku tulis sebagai antrean pencatatan. Selisih 35 sak menjelaskan seluruh beda angka (120 − 85).</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bulan ini sudah berapa kali selisih seperti Senin kemarin?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Yang sampai ketahuan pelanggan, tiga kali. Yang ketahuan saya sendiri, hampir tiap minggu.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Buku catatan keluarnya masih ada? Boleh saya foto halaman Sabtu itu?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Boleh, ini.</p>
+</div>
+<p>
+  Bandingkan hasilnya. Versi buruk menghasilkan daftar fitur. Versi baik menghasilkan <strong>urutan kejadian</strong> (barang keluar Sabtu pagi,
+  dicatat di buku, Excel terkunci, diketik sore, Senin dijanjikan), <strong>angka</strong> (selisih 35 sak, tiga kali sebulan ketahuan pelanggan),
+  <strong>workaround</strong> (buku catatan keluar), dan <strong>bukti</strong> (foto halaman buku). Notifikasi stok habis dan scan barcode tidak
+  akan menyelesaikan masalah ini; mencatat barang keluar saat itu juga mungkin menyelesaikannya.
+</p>
+
+<h2>4. Kenapa ini bekerja</h2>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Pembuka</td><td>"Menurut Ibu…?" (opini)</td><td>"Kapan terakhir…?" (kejadian)</td></tr>
+    <tr><td>Masa depan</td><td>"Kalau nanti ada aplikasi, Ibu pakai?"</td><td>"Supaya tidak terulang, sekarang Ibu melakukan apa?"</td></tr>
+    <tr><td>Tebakan Anda</td><td>"Pasti repot ya kalau…?" (menggiring)</td><td>"Lalu apa yang Ibu lakukan?" (terbuka)</td></tr>
+    <tr><td>Frekuensi</td><td>"Sering tidak cocok?"</td><td>Setelah satu kejadian: "Bulan ini sudah berapa kali?"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Masa lalu punya fakta; masa depan hanya punya niat baik.</strong> "Mau, Mas" tidak bisa diuji. "Senin kemarin, 120 di Excel, 85 di gudang" bisa diuji, difoto, dan dihitung.</li>
+  <li><strong>Workaround muncul dari cerita, bukan dari pertanyaan langsung.</strong> Bu Rina tidak menganggap buku tulisnya penting, jadi tidak akan menyebutnya kalau ditanya "ada masalah apa lagi?". Ia menyebutnya karena sedang menceritakan langkah demi langkah.</li>
+  <li><strong>Pertanyaan menggiring menipu Anda sendiri.</strong> Tebakan "file terkunci" ternyata hanya separuh cerita; yang lebih penting adalah pencatatan yang ditunda sampai sore. Pertanyaan terbuka membiarkan persona mengoreksi tebakan Anda.</li>
+  <li><strong>Persona merasa didengar, bukan disurvei.</strong> Menceritakan kejadian kemarin lebih mudah daripada menilai Excel secara umum, dan membuat Bu Rina tahu Anda memperhatikan pekerjaannya.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Bertanya kejadian nyata</h2>
+  <div class="quiz" data-bank-lesson="0005" data-bank-topic="gali-kejadian-nyata" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Mengenali opini, "kalau nanti", dan pertanyaan menggiring</h2>
+  <div class="quiz" data-bank-lesson="0005" data-bank-topic="gali-opini-dan-hipotetis" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Bu Rina, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Bu Rina: Nanti kalau ada aplikasinya, saya pasti pakai tiap hari kok, Mas. Bikin yang lengkap saja fiturnya." (60 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Terima kasih, Bu, itu membantu. Supaya yang saya buat benar-benar Ibu pakai, boleh saya mulai dari yang sudah terjadi dulu?
+      Kapan terakhir angka stok di Excel tidak cocok dengan barang di gudang? Waktu itu selisihnya berapa, dan Ibu tahunya dari mana?
+      Lalu apa yang Ibu lakukan untuk membereskannya? Bulan ini sudah berapa kali seperti itu? Sekarang, supaya tidak terulang, ada catatan
+      lain yang Ibu pakai selain Excel? Kalau masih ada, boleh saya lihat atau foto contohnya?"
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak menerima janji "pasti pakai" sebagai bukti kebutuhan?</li>
+      <li>tidak meminta atau mencatat daftar fitur?</li>
+      <li>menanyakan kejadian terakhir angka stok tidak cocok?</li>
+      <li>menggali urutan langkah dan angka dari kejadian itu?</li>
+      <li>menanyakan frekuensi setelah ada satu kejadian konkret?</li>
+      <li>menanyakan workaround dan meminta melihat bukti atau catatannya?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>The Mom Test</em> (Rob Fitzpatrick), bab tentang pertanyaan buruk
+  (pujian, hipotetis, janji di masa depan) dan cara menariknya kembali ke kejadian nyata.
+</div>
+
+<p>Berikutnya, lesson 0006: kejadian Senin kemarin sudah jelas. Tapi apakah "Excel terkunci" itu akar masalahnya, atau hanya gejala?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Menggali kebutuhan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0004-masalah-bukan-fitur.html">← 0004 · Masalah, bukan fitur</a>
+  <a href="0006-akar-masalah.html">0006 · Akar masalah →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0005.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

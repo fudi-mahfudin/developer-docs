@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0009 · Bahasa bisnis: jargon ↔ istilah bisnis, masalah dalam jam dan rupiah</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0009 · Sole Dev · Modul Menggali kebutuhan · ±20 menit</div>
+  <h1>Bahasa bisnis: jargon ↔ istilah bisnis, masalah dalam jam dan rupiah</h1>
+  <p class="subtitle">Owner tidak membeli "database terpusat". Ia membeli janji stok yang benar dan akuntan yang pulang tepat waktu, dan ingin tahu berapa nilainya.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menerjemahkan istilah teknis ke bahasa bisnis CV Maju Bersama dan sebaliknya, menyusun glosarium
+  bersama supaya satu kata berarti satu hal bagi semua orang, dan menghitung satu masalah dalam jam dan rupiah dengan asumsi yang jujur.
+</div>
+
+<h2>1. Penerjemahan dua arah</h2>
+<p>
+  Sole developer adalah satu-satunya orang di perusahaan yang bicara dua bahasa. Ke arah owner dan staf, jargon diterjemahkan menjadi akibat yang
+  mereka rasakan. Ke arah sistem, istilah bisnis diterjemahkan menjadi aturan yang bisa dibangun. Kalau salah satu arah macet, salah satu pihak
+  berhenti mengikuti.
+</p>
+<table>
+  <thead><tr><th>Jargon</th><th>Bahasa bisnis CV Maju Bersama</th></tr></thead>
+  <tbody>
+    <tr><td>Database terpusat</td><td>Satu catatan stok yang sama dilihat gudang, sales, dan kantor</td></tr>
+    <tr><td>Real-time</td><td>Angka stok berubah saat barang keluar, bukan sore harinya</td></tr>
+    <tr><td>Offline mode / sinkronisasi</td><td>Dodi tetap bisa mengisi order tanpa sinyal; terkirim sendiri saat sinyal ada</td></tr>
+    <tr><td>Role / hak akses</td><td>Siapa boleh melihat dan mengubah apa (sales melihat stok, tidak mengubahnya)</td></tr>
+    <tr><td>Integrasi</td><td>Data order langsung menjadi bahan invoice, tanpa diketik ulang</td></tr>
+    <tr><td>Bug</td><td>Kesalahan di aplikasi yang membuat hasilnya salah</td></tr>
+    <tr><td>Backup</td><td>Salinan cadangan, supaya data kembali kalau laptop hilang atau file rusak</td></tr>
+  </tbody>
+</table>
+<p>Arah sebaliknya sama pentingnya. Istilah yang dipakai staf sering menyimpan aturan bisnis yang harus Anda pahami tepat:</p>
+<table>
+  <thead><tr><th>Istilah staf</th><th>Artinya untuk sistem</th></tr></thead>
+  <tbody>
+    <tr><td>"Titipan"</td><td>Barang yang sudah dibayar pelanggan tetapi masih di gudang; bukan stok bebas</td></tr>
+    <tr><td>"Stok aman"</td><td>Stok yang boleh dijanjikan ke pelanggan (lesson 0007: "aman 70")</td></tr>
+    <tr><td>"Harga nego"</td><td>Harga yang menggantikan daftar harga untuk satu order</td></tr>
+    <tr><td>"Bon"</td><td>Piutang: barang sudah dikirim, belum dibayar</td></tr>
+  </tbody>
+</table>
+
+<h2>2. Glosarium bersama</h2>
+<p>
+  Masalah bahasa tidak hanya antara dev dan owner. Di CV Maju Bersama, "stok" berarti angka di Excel bagi admin order, barang di rak bagi Bu Rina,
+  dan "yang bisa saya jual" bagi Dodi. Tiga arti, satu kata, dan setiap janji stok yang salah sebagian berasal dari situ.
+  <strong>Glosarium bersama</strong> adalah daftar pendek istilah yang disepakati semua pihak, ditulis dalam bahasa mereka, dan dipakai apa adanya
+  di layar sistem nanti.
+</p>
+<p>Contoh glosarium bersama CV Maju Bersama setelah observasi dan wawancara (artefak jadi):</p>
+<table>
+  <thead><tr><th>Istilah</th><th>Arti yang disepakati</th><th>Contoh</th><th>Disepakati oleh</th></tr></thead>
+  <tbody>
+    <tr><td>Stok fisik</td><td>Barang yang ada di gudang, termasuk titipan</td><td>Semen: 145 sak di rak</td><td>Bu Rina</td></tr>
+    <tr><td>Titipan</td><td>Barang yang sudah lunas, menunggu diambil pelanggan</td><td>60 sak dengan kertas "TITIPAN"</td><td>Bu Rina, Bu Sari</td></tr>
+    <tr><td>Stok bebas</td><td>Stok fisik dikurangi titipan dan order yang sudah dijanjikan</td><td>145 − 60 − 20 = 65 sak</td><td>Bu Rina, Dodi, Pak Hendra</td></tr>
+    <tr><td>Order</td><td>Permintaan pelanggan yang dikirim sales; belum tentu sudah dikirim barangnya</td><td>Order Dodi: 50 sak ke proyek perumahan</td><td>Dodi, admin order</td></tr>
+    <tr><td>Barang keluar</td><td>Barang yang sudah dimuat ke truk dengan surat jalan</td><td>Truk pertama, 40 sak</td><td>Bu Rina</td></tr>
+  </tbody>
+</table>
+<p>
+  Glosarium ini sudah membereskan satu sumber kesalahan sebelum ada kode: sales sekarang menjanjikan <strong>stok bebas</strong>, bukan angka Excel.
+  Simpan glosarium bersama di tempat yang bisa dibaca semua orang, dan pakai istilahnya persis sama di catatan kebutuhan (lesson 0011) dan layar aplikasi.
+</p>
+
+<h2>3. Menghitung masalah dalam jam dan rupiah</h2>
+<p>
+  Owner memutuskan dengan uang dan waktu. Masalah yang belum dihitung terdengar seperti keluhan; masalah yang dihitung terdengar seperti peluang.
+  Hitungan yang baik punya tiga sifat: <strong>dari data asli</strong>, <strong>asumsinya disebut</strong>, dan <strong>dalam rentang</strong>, bukan satu angka yang terlihat terlalu pasti.
+</p>
+<p>Contoh hitungan untuk dua masalah yang sudah ditemukan:</p>
+<table>
+  <thead><tr><th>Masalah</th><th>Hitungan</th><th>Asumsi yang disebut</th><th>Per bulan</th></tr></thead>
+  <tbody>
+    <tr><td>Bu Sari mencocokkan order, surat jalan, invoice</td><td>±3 jam/hari × 22 hari kerja = ±66 jam; × ±Rp37.500 per jam</td><td>Biaya per jam dari gaji + tunjangan ±Rp6,6 juta dibagi 176 jam kerja</td><td>±66 jam, ±Rp2,5 juta, plus 2–3 malam lembur</td></tr>
+    <tr><td>Janji stok salah</td><td>±Rp15 juta omzet hilang × margin kotor ±10%</td><td>Margin dari Pak Hendra; belum termasuk pelanggan yang pindah permanen</td><td>±Rp1,5 juta laba kotor, plus risiko kehilangan pelanggan</td></tr>
+  </tbody>
+</table>
+<p>Tiga kebiasaan jujur dalam menghitung:</p>
+<ul>
+  <li><strong>Omzet bukan laba.</strong> "Rp15 juta hilang" terdengar besar, tetapi yang hilang dari kantong owner adalah marginnya. Owner yang tahu angkanya akan langsung mengoreksi, dan kepercayaannya pada angka Anda yang lain ikut turun.</li>
+  <li><strong>Jam hemat bukan gaji hemat.</strong> Bu Sari tidak akan diberhentikan. Katakan jam itu bisa dipakai untuk apa: menagih piutang lebih cepat, atau tidak lembur.</li>
+  <li><strong>Minta owner memeriksa angkanya.</strong> "Margin semen kira-kira 10%, betul, Pak?" Angka yang dikoreksi owner menjadi angka milik owner.</li>
+</ul>
+
+<h2>4. Contoh lengkap: menjelaskan ke Pak Hendra</h2>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi dari semua yang kamu tanya-tanya ini, kesimpulannya apa? Saya untung apa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Ada dua masalah yang paling mahal, Pak. Pertama, janji stok salah. Bulan ini dua kali, satu pelanggan pindah ke Toko Sumber Jaya. Dari angka omzet yang hilang ±Rp15 juta sebulan, dengan margin semen kira-kira 10%, laba yang hilang ±Rp1,5 juta. Margin 10% itu betul, Pak?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Semen lebih tipis, 8 sampai 10. Tapi yang bikin saya pusing pelanggannya, bukan satu setengah juta itu.</p>
+  <p class="transcript-note">Owner mengoreksi angka dan menyebut nilai yang lebih penting baginya. Keduanya informasi berharga; hitungan sengaja diajukan untuk diperiksa.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya catat, Pak, pelanggan yang pindah lebih mahal daripada marginnya. Kedua, Bu Sari menghabiskan ±3 jam sehari untuk mencocokkan order dengan surat jalan. Sebulan ±66 jam, kira-kira Rp2,5 juta dari waktu kerjanya, belum termasuk lembur. Jam itu bisa dipakai untuk menagih piutang lebih cepat.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Piutang memang banyak yang telat. Oke. Lalu solusinya apa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Akarnya sama untuk dua masalah itu: barang keluar baru dicatat sore, dan order masuk lewat WA dengan satuan dan harga yang tidak seragam. Sebelum bicara aplikasi, saya mau coba dulu dengan sketsa form order dan lembar stok bebas di spreadsheet, supaya Bapak bisa lihat dan Dodi bisa coba.</p>
+  <p class="transcript-note">Tidak ada satu pun jargon. "Stok bebas" dipakai sesuai glosarium bersama. Dev mengarahkan ke validasi murah sebelum membangun (lesson 0010).</p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: jargon dan angka yang dibesar-besarkan</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi saya untung apa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kita butuh database terpusat dengan sinkronisasi real-time dan role-based access, Pak. Nanti efisiensinya naik, kerugian Rp15 juta per bulan hilang.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Rp15 juta itu omzet, bukan rugi. Database itu harganya berapa?</p>
+  <p class="transcript-note">Owner tidak mengerti separuh kalimat, dan menemukan angka yang dibesar-besarkan. Sekarang semua angka dev dicurigai.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: akibat yang dirasakan, angka dengan asumsi</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi saya untung apa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sales hanya menjanjikan stok bebas, jadi tidak ada lagi janji barang kosong. Laba yang hilang dari janji salah ±Rp1,5 juta sebulan kalau margin semen 10%; Bapak yang tahu angka pastinya.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Istilah teknis</td><td>"Database terpusat", "real-time" tanpa penjelasan</td><td>Akibat yang dirasakan: "angka berubah saat barang keluar"</td></tr>
+    <tr><td>Istilah staf</td><td>Dianggap sinonim ("titipan" = stok)</td><td>Disepakati di glosarium bersama dan dipakai persis</td></tr>
+    <tr><td>Angka</td><td>Omzet disebut rugi, satu angka pasti</td><td>Laba, jam, rentang, asumsi disebut, diperiksa owner</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Bahasa bisnis adalah dimensi rubrik tersendiri.</strong> Di ronde role-play, interviewer yang memerankan owner menilai apakah ia bisa mengikuti Anda tanpa bertanya "maksudnya apa?".</li>
+  <li><strong>Satu kata satu arti mencegah bug sebelum ada kode.</strong> "Stok" dengan tiga arti akan menghasilkan sistem yang benar menurut satu orang dan salah menurut dua lainnya.</li>
+  <li><strong>Angka jujur membangun kepercayaan yang dipakai berulang kali.</strong> Estimasi, biaya, dan laporan dampak Anda nanti hanya dipercaya kalau angka pertama tidak dibesar-besarkan.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Menerjemahkan jargon dan istilah bisnis</h2>
+  <div class="quiz" data-bank-lesson="0009" data-bank-topic="gali-terjemah-jargon" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Menghitung masalah dalam jam dan rupiah</h2>
+  <div class="quiz" data-bank-lesson="0009" data-bank-topic="gali-hitung-jam-rupiah" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Pak Hendra: Jadi kalau pakai sistem ini, saya untung apa? Jangan pakai bahasa komputer." (60 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Dua hal, Pak. Pertama, sales hanya menjanjikan stok yang benar-benar bebas, jadi tidak ada lagi pelanggan yang dijanjikan barang kosong.
+      Bulan ini itu terjadi dua kali dan satu pelanggan pindah. Dari omzet yang hilang ±Rp15 juta, kalau margin semen sekitar 10%, laba yang hilang
+      ±Rp1,5 juta sebulan, belum termasuk pelanggan yang pindah. Margin itu Bapak yang tahu pastinya. Kedua, Bu Sari tidak lagi mencocokkan order
+      dengan surat jalan ±3 jam sehari. Itu ±66 jam sebulan, kira-kira Rp2,5 juta dari waktu kerjanya, yang bisa dipakai untuk menagih piutang
+      lebih cepat."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak memakai jargon (database, real-time, sinkronisasi) tanpa penjelasan?</li>
+      <li>menyebut akibat yang dirasakan owner (janji stok benar, pelanggan tidak pindah)?</li>
+      <li>menghitung masalah dalam jam dan rupiah?</li>
+      <li>membedakan omzet dan laba, tidak membesar-besarkan angka?</li>
+      <li>menyebut asumsi dan meminta owner memeriksa angkanya?</li>
+      <li>menyebut manfaat jam hemat tanpa menyiratkan orang diberhentikan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Domain-Driven Design</em> (Eric Evans), bab tentang ubiquitous language,
+  gagasan di balik glosarium bersama.
+</div>
+
+<p>Berikutnya, lesson 0010: Pak Hendra bertanya "solusinya apa?". Bagaimana memvalidasi pemahaman Anda dengan kertas, mockup, dan spreadsheet sebelum menulis kode?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Menggali kebutuhan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0008-banyak-stakeholder.html">← 0008 · Banyak stakeholder</a>
+  <a href="0010-validasi-dengan-sketsa.html">0010 · Validasi dengan sketsa →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0009.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

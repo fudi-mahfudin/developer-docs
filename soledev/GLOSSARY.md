@@ -59,6 +59,92 @@ _Avoid_: STAR, cerita pengalaman yang dikarang
 
 ## Menggali kebutuhan
 
+Slug topik bank soal modul ini: `gali-masalah-di-balik` (0004), `gali-pertanyaan-pembuka` (0004), `gali-kejadian-nyata` (0005), `gali-opini-dan-hipotetis` (0005), `gali-5-whys` (0006), `gali-gejala-vs-akar` (0006), `gali-shadowing` (0007), `gali-data-asli` (0007), `gali-kebutuhan-bertentangan` (0008), `gali-pengambil-keputusan` (0008), `gali-terjemah-jargon` (0009), `gali-hitung-jam-rupiah` (0009), `gali-alat-sketsa` (0010), `gali-validasi-sebelum-kode` (0010), `gali-catatan-kebutuhan` (0011), `gali-playback` (0011).
+
+**Masalah di balik permintaan**:
+Penyebab nyata yang membuat persona meminta sebuah fitur ("bikin aplikasi stok" → janji stok yang salah). Permintaan fitur diperlakukan sebagai tebakan obat, bukan spesifikasi (lesson 0004).
+_Avoid_: requirement (untuk permintaan yang belum digali)
+
+**Pertanyaan pembuka**:
+Tiga pertanyaan menit pertama: pemicu ("apa yang terjadi belakangan ini…?"), yang terdampak ("siapa yang paling repot…?"), dan ukuran selesai ("kalau beres, apa yang terlihat berbeda?"), didahului izin bertanya (lesson 0004).
+
+**Ukuran selesai**:
+Hasil yang bisa dicek owner untuk menyatakan masalah beres, misalnya "tidak ada janji barang kosong". Mencegah proyek tanpa ujung seperti "seperti punya kompetitor" (lesson 0004).
+
+**Kejadian terakhir**:
+Pertanyaan "kapan terakhir … dan apa yang terjadi?" yang menghasilkan urutan, angka, workaround, dan bukti. Frekuensi ditanyakan sesudahnya (lesson 0005).
+
+**Pertanyaan hipotetis**:
+Pertanyaan "kalau nanti…" tentang perilaku di masa depan. Hampir selalu dijawab "iya" dan tidak mengikat; diganti pertanyaan tentang kebiasaan dan kejadian yang sudah terjadi (lesson 0005).
+_Avoid_: survei minat, "Ibu mau pakai?"
+
+**Pertanyaan menggiring**:
+Pertanyaan yang sudah memuat jawabannya ("pasti repot ya kalau…?"), sehingga persona tinggal setuju dengan tebakan dev (lesson 0005).
+
+**Gejala**:
+Hal yang dirasakan dan dikeluhkan (janji stok salah, Bu Rina dimarahi). Uji: kalau hal ini hilang dan keluhannya tetap ada, itu masih gejala (lesson 0006).
+
+**Akar masalah**:
+Sebab yang bisa diubah perusahaan dan, kalau diubah, menghentikan gejala. Di CV Maju Bersama: barang keluar tidak bisa dicatat saat terjadi karena file stok terkunci saat dipakai cek stok (lesson 0006).
+_Avoid_: "human error", "staf ceroboh"
+
+**5 whys**:
+Bertanya "kenapa" berulang dari satu kejadian nyata sampai akar masalah; lima hanya patokan. Ditanyakan dengan kalimat ramah ("biasanya apa yang membuat…?") dan berhenti saat jawabannya bisa diubah dan menghentikan gejala (lesson 0006).
+
+**Shadowing**:
+Mengikuti satu orang selama ia bekerja seperti biasa, satu sampai dua jam di waktu tersibuk, mengamati dan mencatat tanpa mengoreksi; pertanyaan disimpan untuk jeda (lesson 0007).
+_Avoid_: inspeksi, audit
+
+**Contoh data asli**:
+Sampel secukupnya dari data yang benar-benar dipakai (foto buku catatan keluar, salinan Excel, surat jalan, pesan WA), diambil dengan izin, data pelanggan disamarkan. Menguji desain sebelum desain dibuat (lesson 0007).
+_Avoid_: data dummy, data karangan
+
+**Stakeholder**:
+Setiap orang yang terdampak sistem atau ikut menentukan nasibnya, termasuk yang jarang ditanya seperti admin order dan sopir (lesson 0008).
+
+**Peta stakeholder**:
+Tabel siapa yang meminta apa, apa yang sebenarnya ia butuhkan, perannya dalam keputusan, dan cara melibatkannya (lesson 0008).
+
+**Pengambil keputusan**:
+Orang yang berhak memutuskan saat kebutuhan stakeholder bertentangan; di CV Maju Bersama, Pak Hendra. Ditanyakan di awal; dev menyajikan trade-off dan boleh merekomendasikan, owner memutuskan (lesson 0008).
+
+**Glosarium bersama**:
+Daftar pendek istilah bisnis yang disepakati semua pihak dan dipakai persis di catatan kebutuhan dan layar sistem (lesson 0009).
+_Avoid_: kamus teknis
+
+**Stok fisik**:
+Barang yang ada di gudang, termasuk titipan (lesson 0009).
+
+**Titipan**:
+Barang yang sudah lunas tetapi menunggu diambil pelanggan; di gudang ditandai kertas "TITIPAN", tidak tercatat di Excel stok (lesson 0007, 0009).
+
+**Stok bebas**:
+Stok fisik dikurangi titipan dan order yang sudah dijanjikan; satu-satunya angka yang boleh dijanjikan sales (lesson 0009).
+_Avoid_: stok (tanpa keterangan), stok aman
+
+**Prototype kertas**:
+Sketsa layar dengan pulpen, satu lembar per layar, untuk menguji isian dan urutan dengan pemakai sebenarnya dalam hitungan menit (lesson 0010).
+
+**Mockup**:
+Gambar layar yang lebih rapi untuk menguji kata di layar dan persetujuan bentuk; kurang cocok untuk menguji alur karena mengundang pujian (lesson 0010).
+
+**Prototype spreadsheet**:
+Spreadsheet online dengan daftar pilihan dan rumus yang dipakai sungguhan beberapa hari untuk menguji kebiasaan dan data; kadang ternyata menjadi solusi termurah (lesson 0010).
+
+**Catatan kebutuhan**:
+Satu halaman berisi masalah dengan angka, akar, siapa terdampak dan memutuskan, kebutuhan bernomor, batasan, bukti, keputusan, dan pertanyaan terbuka (lesson 0011).
+_Avoid_: SRS, dokumen spesifikasi lengkap
+
+**Karakteristik requirement**:
+Daftar periksa tiap kebutuhan dari ISO/IEC/IEEE 29148; yang dipakai di track ini: necessary, unambiguous, singular, complete, feasible, verifiable (lesson 0011).
+
+**Playback**:
+Memutar balik pemahaman dengan kata-kata sendiri, dibuka "jadi yang saya tangkap…", berisi masalah, akar, angka, yang terdampak, dan yang belum diketahui, lalu ditutup dengan "apa yang saya lewatkan?" (lesson 0003, 0011).
+_Avoid_: "betul, kan?"
+
+**Alur wawancara kebutuhan**:
+Pembuka → pemicu dan kejadian terakhir → akar masalah → dampak dalam jam dan rupiah → stakeholder dan pengambil keputusan → playback → langkah berikutnya (lesson 0011).
+
 ## Scope & estimasi
 
 ## Keputusan teknis

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0011 · Catatan kebutuhan satu halaman dan playback</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0011 · Sole Dev · Modul Menggali kebutuhan · ±20 menit</div>
+  <h1>Catatan kebutuhan satu halaman dan playback</h1>
+  <p class="subtitle">Semua yang Anda gali tidak berguna kalau hanya ada di kepala Anda. Satu halaman yang dibaca owner, dan satu kalimat "jadi yang saya tangkap…", mengubahnya menjadi kesepakatan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis catatan kebutuhan satu halaman dari hasil 0004–0010, memeriksa setiap kebutuhan dengan
+  karakteristik requirement yang baik, melakukan playback ("jadi yang saya tangkap…") yang mengundang koreksi, dan mengurutkan alur wawancara
+  dari pembuka sampai langkah berikutnya.
+</div>
+
+<h2>1. Kenapa satu halaman</h2>
+<p>
+  Sole developer tidak menulis dokumen spesifikasi tebal: tidak ada yang membacanya, dan Anda sendiri yang harus memperbaruinya. Tetapi tanpa
+  catatan sama sekali, tiga hal hilang: owner lupa apa yang disepakati, Anda lupa angka dan alasannya, dan penerus Anda nanti tidak tahu kenapa
+  sistemnya begini. <strong>Catatan kebutuhan</strong> satu halaman adalah jalan tengah: cukup pendek untuk dibaca Pak Hendra sambil minum kopi,
+  cukup lengkap untuk menjadi bahan scope dan estimasi di modul berikutnya.
+</p>
+<p>Isi catatan kebutuhan, dalam urutan ini:</p>
+<ol>
+  <li><strong>Masalah</strong> dalam satu atau dua kalimat, dengan angka (lesson 0004, 0009).</li>
+  <li><strong>Akar masalah</strong> yang ditemukan (lesson 0006).</li>
+  <li><strong>Siapa terdampak dan siapa memutuskan</strong> (lesson 0008).</li>
+  <li><strong>Kebutuhan</strong>, bernomor, satu kebutuhan per baris, dengan istilah dari glosarium bersama (lesson 0009).</li>
+  <li><strong>Batasan</strong> yang tidak bisa diubah (sinyal di proyek, HP murah).</li>
+  <li><strong>Bukti</strong>: observasi, contoh data asli, hasil uji spreadsheet (lesson 0007, 0010).</li>
+  <li><strong>Keputusan yang sudah diambil</strong> dan <strong>pertanyaan yang masih terbuka</strong>.</li>
+</ol>
+
+<h2>2. Karakteristik requirement yang baik</h2>
+<p>
+  Standar internasional untuk rekayasa kebutuhan, ISO/IEC/IEEE 29148, memuat karakteristik yang harus dimiliki setiap requirement yang baik
+  <sup class="cite"><a href="https://www.iso.org/standard/72089.html">[1]</a></sup><sup class="cite"><a href="https://standards.ieee.org/ieee/29148/6937/">[2]</a></sup>.
+  Anda tidak perlu menghafal standarnya. Pakai enam karakteristik yang paling sering dikenal sebagai daftar periksa untuk setiap baris di bagian "Kebutuhan":
+</p>
+<table>
+  <thead><tr><th>Karakteristik</th><th>Artinya</th><th>Belum baik</th><th>Sudah baik</th></tr></thead>
+  <tbody>
+    <tr><td><em>Necessary</em> (perlu)</td><td>Kalau dibuang, ada masalah yang tidak terselesaikan</td><td>"Ada logo kantor di form"</td><td>"Satuan dipilih dari daftar" (5 cara menulis "sak")</td></tr>
+    <tr><td><em>Unambiguous</em> (tidak ambigu)</td><td>Hanya bisa dibaca dengan satu arti</td><td>"Sales bisa lihat stok"</td><td>"Sales melihat stok bebas" (glosarium bersama)</td></tr>
+    <tr><td><em>Singular</em> (tunggal)</td><td>Satu kebutuhan per baris</td><td>"Form order cepat dan bisa offline dan cetak invoice"</td><td>Tiga baris terpisah</td></tr>
+    <tr><td><em>Complete</em> (lengkap)</td><td>Tidak perlu bertanya lagi untuk memahaminya</td><td>"Ada tanggal"</td><td>"Order punya tanggal kirim, bisa hari ini atau sesudahnya"</td></tr>
+    <tr><td><em>Feasible</em> (bisa dicapai)</td><td>Bisa dibangun dengan waktu, biaya, dan orang yang ada</td><td>"Stok selalu 100% akurat"</td><td>"Barang keluar tercatat saat dimuat ke truk"</td></tr>
+    <tr><td><em>Verifiable</em> (bisa diperiksa)</td><td>Ada cara memeriksa apakah sudah terpenuhi</td><td>"Order mudah diisi"</td><td>"Order bisa dikirim dalam ±1 menit dari HP"</td></tr>
+  </tbody>
+</table>
+<p>
+  Standar itu juga memuat karakteristik lain, dan karakteristik untuk kumpulan requirement secara keseluruhan (misalnya tidak saling bertentangan).
+  Untuk satu halaman catatan, enam di atas sudah menangkap sebagian besar masalah.
+</p>
+
+<h2>3. Playback</h2>
+<p>
+  <strong>Playback</strong> adalah memutar balik pemahaman Anda dengan kata-kata sendiri, lalu meminta koreksi. Kalimat pembukanya selalu sama:
+  <strong>"jadi yang saya tangkap…"</strong>. Playback yang baik:
+</p>
+<ul>
+  <li><strong>Singkat:</strong> masalah, akar, angka, siapa terdampak. Bukan membacakan seluruh catatan.</li>
+  <li><strong>Dalam bahasa persona</strong>, memakai istilah glosarium bersama.</li>
+  <li><strong>Menyebut yang belum diketahui</strong>, supaya owner tidak mengira Anda sudah tahu semuanya.</li>
+  <li><strong>Diakhiri pertanyaan terbuka:</strong> "Apa yang saya lewatkan atau salah tangkap?" Bukan "Betul, kan?", yang hanya mengundang "betul".</li>
+</ul>
+<p>
+  Lakukan playback kecil di tengah wawancara setiap kali satu topik selesai (seperti di lesson 0003 dan 0006), dan satu playback utuh di akhir.
+  Di ronde role-play, playback di akhir babak gali kebutuhan adalah sinyal paling jelas bagi interviewer bahwa Anda memegang kendali.
+</p>
+
+<h2>4. Contoh lengkap: catatan kebutuhan dan playback ke Pak Hendra</h2>
+<p>Artefak jadi: catatan kebutuhan satu halaman, disusun dari lesson 0004–0010.</p>
+<table>
+  <thead><tr><th colspan="2">Catatan kebutuhan · Order dan stok bebas · CV Maju Bersama · versi 1</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Masalah</strong></td><td>Sales menjanjikan stok yang ternyata tidak ada (bulan ini 2 kali ketahuan pelanggan, 1 pelanggan pindah; laba hilang ±Rp1,5 juta/bulan dengan margin 8–10%). Bu Sari ±3 jam/hari mencocokkan order dengan surat jalan (±66 jam/bulan) plus 2–3 malam lembur.</td></tr>
+    <tr><td><strong>Akar</strong></td><td>(1) Barang keluar baru dicatat sore karena file stok terkunci saat dipakai cek stok. (2) Titipan tidak tercatat di Excel. (3) Order masuk lewat WA dengan satuan, harga, dan tanggal kirim yang tidak seragam.</td></tr>
+    <tr><td><strong>Terdampak / memutuskan</strong></td><td>Dodi dan sales lain, Bu Rina, Bu Sari, admin order. Keputusan: Pak Hendra.</td></tr>
+    <tr><td><strong>Kebutuhan</strong></td><td>
+      K1. Barang keluar tercatat saat dimuat ke truk.<br>
+      K2. Titipan dicatat terpisah dari stok bebas.<br>
+      K3. Sales melihat stok bebas dari HP sebelum menjanjikan barang.<br>
+      K4. Order berisi pelanggan, barang, jumlah, dan satuan yang dipilih dari daftar.<br>
+      K5. Order punya tanggal kirim, bisa hari ini atau sesudahnya.<br>
+      K6. Harga nego wajib diisi sebelum order terkirim (keputusan Pak Hendra).<br>
+      K7. Order bisa diisi tanpa sinyal dan terkirim saat sinyal ada.<br>
+      K8. Order bisa dikirim dalam ±1 menit dari HP.
+    </td></tr>
+    <tr><td><strong>Batasan</strong></td><td>Sinyal buruk di lokasi proyek; sales memakai HP sendiri; tidak ada staf IT selain dev.</td></tr>
+    <tr><td><strong>Bukti</strong></td><td>Observasi gudang (stok aman, titipan 60 sak); foto buku catatan keluar dan 5 surat jalan; uji spreadsheet seminggu: 37 dari 41 order masuk, 0 satuan salah, 4 gagal karena sinyal.</td></tr>
+    <tr><td><strong>Terbuka</strong></td><td>Apakah spreadsheet yang dirapikan sudah cukup, atau perlu aplikasi? Rekap piutang (permintaan Pak Hendra, di luar catatan ini).</td></tr>
+  </tbody>
+</table>
+<p>Dev membawa catatan ini ke Pak Hendra dan memulai dengan playback, bukan dengan membacakan tabel.</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Pak, sebelum bicara solusi, saya mau pastikan pemahaman saya benar. Jadi yang saya tangkap: masalah utamanya sales menjanjikan stok yang ternyata tidak ada, bulan ini dua kali, dan satu pelanggan pindah. Akarnya tiga: barang keluar baru dicatat sore, titipan tidak tercatat, dan order lewat WA tidak seragam. Yang paling terdampak Dodi, Bu Rina, dan Bu Sari, yang menghabiskan ±3 jam sehari untuk mencocokkan order.</p>
+  <p class="transcript-note">Playback singkat: masalah, akar, angka, yang terdampak. Istilah dari glosarium bersama, tanpa jargon.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Yang belum saya tahu: apakah spreadsheet yang sudah dicoba Dodi cukup, atau perlu aplikasi. Apa yang saya lewatkan atau salah tangkap, Pak?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sudah betul. Tapi satu lagi: saya juga mau lihat piutang. Banyak yang telat bayar.</p>
+  <p class="transcript-note">Pertanyaan terbuka menghasilkan koreksi yang berharga. Owner menambahkan kebutuhan baru di akhir, hal yang biasa terjadi.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya catat sebagai kebutuhan terpisah, Pak. Piutang terkait erat dengan pekerjaan Bu Sari, dan setelah order rapi datanya jadi lebih mudah dikumpulkan. Saya sarankan kita selesaikan order dan stok bebas dulu, lalu piutang kita bahas di urutan prioritas minggu depan. Bapak setuju?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Setuju. Kirim catatannya ke WA saya.</p>
+  <p class="transcript-note">Permintaan baru tidak ditolak dan tidak diselipkan diam-diam ke scope. Ia masuk ke "Terbuka" dan dibawa ke prioritisasi (modul Scope &amp; estimasi).</p>
+</div>
+
+<h2>5. Alur wawancara dari awal sampai akhir</h2>
+<p>Seluruh modul ini membentuk satu alur yang bisa Anda pakai di ronde role-play maupun di hari pertama bekerja. Susun langkah-langkahnya dalam urutan yang benar:</p>
+<section class="exercise">
+  <h2>Latihan urutan — Alur wawancara kebutuhan</h2>
+  <div class="order">
+    <ol>
+      <li>Pembuka: minta izin bertanya dengan alasan yang berpihak pada persona</li>
+      <li>Pemicu dan kejadian terakhir: apa yang terjadi, urutan, angka</li>
+      <li>Akar masalah: tanya berlapis sampai jawabannya bisa diubah</li>
+      <li>Dampak: hitung dalam jam dan rupiah, sebut asumsinya</li>
+      <li>Stakeholder lain dan siapa pengambil keputusan</li>
+      <li>Playback: "jadi yang saya tangkap…", lalu minta koreksi</li>
+      <li>Langkah berikutnya: observasi, sketsa, catatan kebutuhan</li>
+    </ol>
+    <p class="explain">
+      Izin dulu supaya persona mau bercerita. Kejadian nyata menjadi bahan akar masalah, dan akar yang ditemukan membuat dampaknya bisa dihitung
+      dengan benar. Stakeholder lain ditanyakan setelah masalahnya jelas, supaya Anda tahu siapa yang terdampak oleh masalah yang <em>itu</em>.
+      Playback menutup babak gali sebelum masuk ke langkah berikutnya, sehingga observasi dan sketsa menguji pemahaman yang sudah disepakati.
+    </p>
+  </div>
+</section>
+
+<h2>6. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: playback yang meminta persetujuan, catatan yang tidak bisa diperiksa</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi intinya Bapak mau sistem stok yang mudah dan cepat, betul kan, Pak?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Betul.</p>
+  <p class="transcript-note">"Mudah dan cepat" tidak bisa diperiksa, dan "betul kan" hanya mengundang "betul". Permintaan piutang tidak pernah muncul sampai sistemnya jadi.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: playback dengan angka, sebut yang belum diketahui, minta koreksi</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi yang saya tangkap: sales menjanjikan stok yang tidak ada, dua kali bulan ini, karena barang keluar baru dicatat sore. Yang belum saya tahu: apakah spreadsheet sudah cukup. Apa yang saya lewatkan, Pak?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Satu lagi, piutang.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Catatan</td><td>Tidak ada, atau dokumen tebal yang tidak dibaca</td><td>Satu halaman: masalah, akar, terdampak, kebutuhan bernomor, bukti, terbuka</td></tr>
+    <tr><td>Kebutuhan</td><td>"Mudah", "cepat", beberapa hal dalam satu kalimat</td><td>Satu per baris, tidak ambigu, bisa diperiksa</td></tr>
+    <tr><td>Playback</td><td>"Betul, kan?"</td><td>"Jadi yang saya tangkap…" + yang belum diketahui + "apa yang saya lewatkan?"</td></tr>
+    <tr><td>Permintaan baru di akhir</td><td>Diselipkan diam-diam ke scope</td><td>Dicatat terpisah, dibawa ke prioritisasi</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Tulisan yang dibaca owner menjadi kesepakatan.</strong> Saat nanti ada perdebatan scope, Anda menunjuk K1–K8 dan bagian "Terbuka", bukan mengandalkan ingatan siapa pun.</li>
+  <li><strong>Karakteristik requirement mencegah perdebatan sesudah jadi.</strong> "Order mudah diisi" akan diperdebatkan selamanya; "±1 menit dari HP" bisa diukur dan disepakati.</li>
+  <li><strong>Playback yang mengundang koreksi menemukan kebutuhan terakhir.</strong> Permintaan piutang muncul karena pertanyaan terbuka. Ditemukan sekarang, ia murah; ditemukan setelah sistem jadi, ia menjadi scope creep.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Catatan kebutuhan dan karakteristik requirement</h2>
+  <div class="quiz" data-bank-lesson="0011" data-bank-topic="gali-catatan-kebutuhan" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Playback</h2>
+  <div class="quiz" data-bank-lesson="0011" data-bank-topic="gali-playback" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra di akhir babak gali kebutuhan, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Pak Hendra: Oke, sudah banyak yang kamu tanyakan. Jadi apa kesimpulanmu?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Jadi yang saya tangkap, Pak: masalah utamanya sales menjanjikan stok yang ternyata tidak ada, bulan ini dua kali, dan satu pelanggan pindah ke
+      Toko Sumber Jaya. Akarnya, barang keluar baru dicatat sore karena file stok terkunci, titipan tidak tercatat, dan order lewat WA tidak seragam.
+      Yang paling terdampak Dodi, Bu Rina, dan Bu Sari, yang menghabiskan sekitar tiga jam sehari untuk mencocokkan order. Keputusan akhirnya di Bapak.
+      Yang belum saya tahu: apakah spreadsheet yang dirapikan sudah cukup, atau perlu aplikasi; itu yang mau saya uji dulu. Apa yang saya lewatkan
+      atau salah tangkap, Pak? Setelah itu saya kirim catatan satu halamannya ke Bapak."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>membuka dengan "jadi yang saya tangkap…", bukan langsung solusi?</li>
+      <li>menyebut masalah dengan angka atau kejadian nyata?</li>
+      <li>menyebut akar masalah, bukan hanya gejala?</li>
+      <li>menyebut siapa terdampak dan siapa pengambil keputusan?</li>
+      <li>menyebut apa yang belum diketahui?</li>
+      <li>menutup dengan pertanyaan terbuka untuk koreksi dan janji catatan tertulis?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Requirement"</a>: halaman resmi ISO/IEC/IEEE 29148 (standar berbayar; halaman resminya cukup
+  untuk mengetahui cakupan dan edisinya).
+</div>
+
+<p>Berikutnya, lesson 0012 (modul Scope &amp; estimasi): bagaimana K1–K8 diubah menjadi user story ringan dan acceptance criteria dalam bahasa owner?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Menggali kebutuhan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://www.iso.org/standard/72089.html">[1] ISO/IEC/IEEE 29148:2018 — Systems and software engineering — Life cycle processes — Requirements engineering (halaman resmi ISO)</a> ·
+  <a href="https://standards.ieee.org/ieee/29148/6937/">[2] IEEE/ISO/IEC 29148-2018 (halaman resmi IEEE Standards Association: menyediakan atribut dan karakteristik requirement)</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0010-validasi-dengan-sketsa.html">← 0010 · Validasi dengan sketsa</a>
+  <a href="0012-user-story-dan-kriteria.html">0012 · User story dan kriteria →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0011.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/order.js"></script>
+</body>
+</html>

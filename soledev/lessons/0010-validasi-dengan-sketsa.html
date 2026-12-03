@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0010 · Validasi dengan sketsa: prototype kertas, mockup, spreadsheet</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0010 · Sole Dev · Modul Menggali kebutuhan · ±20 menit</div>
+  <h1>Validasi dengan sketsa: prototype kertas, mockup, spreadsheet</h1>
+  <p class="subtitle">Kesalahan paham paling murah diperbaiki di selembar kertas. Setelah jadi kode, harganya berminggu-minggu waktu Anda sendiri.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa memilih alat validasi yang tepat (prototype kertas, mockup, atau spreadsheet) untuk pertanyaan yang
+  ingin dijawab, menguji sketsa form order dengan memberi Dodi tugas nyata dan mengamati, bukan bertanya "bagus tidak?", dan menjelaskan ke owner
+  kenapa validasi sebelum kode justru mempercepat.
+</div>
+
+<h2>1. Kenapa sebelum kode</h2>
+<p>
+  Setelah 0004–0009 Anda punya masalah yang jelas, akarnya, stakeholder-nya, dan angkanya. Yang belum Anda punya adalah bukti bahwa
+  <em>pemahaman Anda tentang solusinya</em> benar. Dodi bilang "isian sedikit", tetapi apakah form dengan lima isian benar-benar bisa diisi
+  dalam satu menit di lokasi proyek, dengan satu tangan memegang HP dan sinyal putus-putus? Tidak ada wawancara yang bisa menjawabnya.
+</p>
+<p>
+  Sole developer tidak punya tim QA atau desainer. Setiap salah paham yang lolos ke kode Anda bayar sendiri: membangun, membongkar, membangun lagi,
+  sambil tetap merawat sistem lain. Di CV Maju Bersama, validasi <strong>sebelum kode</strong> memindahkan kesalahan itu ke tempat yang paling murah: kertas,
+  gambar, atau spreadsheet yang bisa dibuang tanpa sayang.
+</p>
+
+<h2>2. Tiga alat, tiga pertanyaan</h2>
+<table>
+  <thead><tr><th>Alat</th><th>Bentuknya</th><th>Menjawab pertanyaan</th><th>Biaya</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Prototype kertas</strong></td><td>Sketsa layar dengan pulpen, satu kertas per layar</td><td>Isian apa saja, urutannya, apa yang terlupa</td><td>Menit</td></tr>
+    <tr><td><strong>Mockup</strong></td><td>Gambar layar yang lebih rapi, dari alat gambar atau slide</td><td>Kata di layar sudah sesuai glosarium? Owner setuju dengan bentuknya?</td><td>Jam</td></tr>
+    <tr><td><strong>Spreadsheet</strong></td><td>Spreadsheet online dengan daftar pilihan dan rumus, dipakai sungguhan</td><td>Apakah orang benar-benar memakainya seminggu? Data apa yang masuk?</td><td>Satu sampai dua hari</td></tr>
+  </tbody>
+</table>
+<p>
+  Pilih alat dari pertanyaannya, bukan dari kebiasaan. Kalau yang ingin Anda tahu adalah urutan isian, mockup yang rapi justru mengganggu: orang
+  mengomentari warna, bukan alurnya. Kalau yang ingin Anda tahu adalah kebiasaan sehari-hari, kertas tidak cukup; orang perlu memakainya beberapa hari.
+</p>
+<p class="note">
+  Spreadsheet punya posisi khusus di track ini. Kadang validasinya berakhir dengan kesimpulan bahwa spreadsheet yang dirapikan sudah menyelesaikan
+  masalahnya. Itu bukan kegagalan; itu solusi termurah yang bisa Anda rawat sendiri. Modul Keputusan teknis membahas kapan berhenti di sana.
+</p>
+
+<h2>3. Cara menguji sketsa</h2>
+<ol>
+  <li><strong>Uji dengan pemakai sebenarnya, di tempat sebenarnya.</strong> Form order diuji oleh Dodi di lokasi proyek, bukan oleh Pak Hendra di kantor.</li>
+  <li><strong>Beri tugas dari kejadian nyata.</strong> "Coba isi order 50 sak semen yang tadi pagi Dodi kirim lewat WA." Bukan "coba lihat-lihat".</li>
+  <li><strong>Amati, jangan menjelaskan atau membela.</strong> Kalau Dodi bingung, catat di mana ia bingung. Penjelasan Anda tidak akan ikut terpasang di aplikasi.</li>
+  <li><strong>Tanya tentang yang terjadi, bukan pendapat.</strong> "Tadi berhenti di bagian pelanggan, kenapa?" lebih berguna daripada "Bagus tidak?" (lesson 0005 berlaku juga di sini).</li>
+  <li><strong>Ubah di tempat dan uji lagi.</strong> Prototype kertas bisa dicoret dan digambar ulang dalam satu menit.</li>
+</ol>
+
+<h2>4. Contoh lengkap: form order dari kertas ke spreadsheet</h2>
+<p>Artefak pertama: prototype kertas form order, digambar dev setelah lesson 0008. Satu kertas, lima isian:</p>
+<pre>
+┌───────────────── ORDER BARU ─────────────────┐
+│ Pelanggan   [ pilih dari daftar ▼ ]          │
+│ Barang      [ pilih dari daftar ▼ ]          │
+│ Jumlah      [ ____ ]  Satuan [ sak ▼ ]       │
+│ Harga       Rp 62.000 (daftar)  [ nego? ]    │
+│ Stok bebas  65 sak                            │
+│                              [ KIRIM ORDER ] │
+└───────────────────────────────────────────────┘
+</pre>
+<p>Dev menemui Dodi di lokasi proyek perumahan, pagi hari, dan memberi tugas dari order yang baru saja Dodi kirim lewat WA.</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Dod, anggap kertas ini layar HP. Coba isi order 50 sak semen yang tadi pagi kamu kirim lewat WA. Pakai jari, seperti biasa.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Pelanggan... daftarnya panjang, Mas? Pelanggan saya ada enam puluhan.</p>
+  <p class="transcript-note">Temuan pertama tanpa bertanya: daftar pelanggan yang panjang tidak bisa dipilih dengan satu tangan. Dev mencatat, tidak membela.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Biasanya kamu cari pelanggan di HP bagaimana?</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Ketik tiga huruf di kontak WA, langsung ketemu.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Oke, saya ganti jadi kotak ketik tiga huruf. Lanjut.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Jumlah 50, sak. Harga nego, tadi 60 ribu. Kirim. Eh, tapi ini barangnya untuk besok, bukan hari ini.</p>
+  <p class="transcript-note">Temuan kedua: tidak ada isian tanggal kirim. Di WA, Dodi menulisnya sebagai kalimat; di form, informasi itu akan hilang.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sering order untuk besok atau lusa?</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Hampir separuh. Kontraktor pesan dulu, ambil pas tukangnya siap.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Tadi dari ambil HP sampai kirim kira-kira satu menit. Yang bikin lama di mana?</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Cuma cari pelanggan tadi. Sisanya cepat.</p>
+</div>
+<p>
+  Setelah dua revisi kertas (cari pelanggan dengan ketik, tambah tanggal kirim), dev membuat <strong>spreadsheet</strong> online: satu sheet "Order"
+  dengan daftar pilihan untuk pelanggan, barang, dan satuan, serta sheet "Stok bebas" dengan rumus stok fisik − titipan − order yang belum dikirim
+  (glosarium bersama, lesson 0009). Dodi dan satu sales lain memakainya seminggu, sambil tetap mengirim WA seperti biasa sebagai cadangan.
+</p>
+<table>
+  <thead><tr><th>Hasil seminggu</th><th>Angka</th><th>Artinya</th></tr></thead>
+  <tbody>
+    <tr><td>Order masuk lewat spreadsheet</td><td>37 dari 41</td><td>Dipakai sungguhan, bukan hanya disetujui</td></tr>
+    <tr><td>Satuan salah</td><td>0 (minggu sebelumnya: 5 cara menulis "sak")</td><td>Daftar pilihan menyelesaikan masalah satuan</td></tr>
+    <tr><td>Order gagal terkirim karena sinyal</td><td>4</td><td>Kebutuhan bisa mengisi tanpa sinyal terbukti dengan data, bukan dugaan</td></tr>
+    <tr><td>Bu Sari menelepon Dodi soal harga</td><td>1 (biasanya 4–5 per minggu)</td><td>Isian harga nego bekerja</td></tr>
+  </tbody>
+</table>
+<p>
+  Belum satu baris kode ditulis. Tetapi sekarang dev tahu isian yang benar, tahu bahwa sinyal adalah kebutuhan nyata yang harus dijawab, dan punya angka
+  untuk dibawa ke Pak Hendra. Semua ini masuk ke catatan kebutuhan di lesson 0011.
+</p>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: memamerkan mockup rapi dan meminta pendapat</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dod, ini desain aplikasi order-nya. Bagus, kan? Ada logo, warnanya juga sudah sesuai kantor.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Bagus, Mas. Keren.</p>
+  <p class="transcript-note">Pendapat sopan, tanpa informasi. Tanggal kirim dan pencarian pelanggan baru ketahuan setelah aplikasi jadi, saat Dodi kembali ke WA.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: beri tugas nyata, amati di mana ia berhenti</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dod, coba isi order yang tadi pagi kamu kirim lewat WA. Saya cuma lihat, tidak bantu.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Pelanggan... daftarnya panjang, Mas?</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Alat</td><td>Mockup rapi untuk semua pertanyaan</td><td>Alat sesuai pertanyaan: kertas untuk alur, spreadsheet untuk kebiasaan</td></tr>
+    <tr><td>Penguji</td><td>Owner di kantor</td><td>Pemakai sebenarnya, di tempat kerjanya</td></tr>
+    <tr><td>Cara menguji</td><td>"Bagus, kan?"</td><td>Tugas dari kejadian nyata, diamati tanpa dibantu</td></tr>
+    <tr><td>Saat ada masalah</td><td>Menjelaskan dan membela desain</td><td>Mencatat, mengubah di tempat, menguji lagi</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Kertas mengundang kritik, mockup rapi mengundang pujian.</strong> Sesuatu yang terlihat belum selesai membuat orang berani bilang "ini kurang". Sesuatu yang terlihat jadi membuat orang sungkan.</li>
+  <li><strong>Tugas nyata memperlihatkan perilaku, bukan niat.</strong> "Isian sedikit" adalah niat; "berhenti di daftar pelanggan" adalah perilaku. Desain yang baik dibuat dari perilaku.</li>
+  <li><strong>Spreadsheet seminggu menghasilkan angka yang bisa dibawa ke owner.</strong> 37 dari 41 order dan 4 gagal karena sinyal lebih meyakinkan daripada janji apa pun, dan sekaligus menguji apakah solusi termurah sudah cukup.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Memilih alat sketsa</h2>
+  <div class="quiz" data-bank-lesson="0010" data-bank-topic="gali-alat-sketsa" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Menguji sebelum kode</h2>
+  <div class="quiz" data-bank-lesson="0010" data-bank-topic="gali-validasi-sebelum-kode" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Pak Hendra: Kenapa harus pakai kertas dan Excel dulu? Langsung bikin aplikasinya saja, biar cepat." (60 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Justru supaya cepat, Pak. Kalau saya langsung bikin aplikasinya lalu ternyata Dodi tidak bisa memakainya di proyek, saya harus membongkar
+      dan membangun ulang, dan itu bisa makan berminggu-minggu. Dengan kertas, kesalahan seperti itu ketahuan dalam satu pagi: kemarin saja ketahuan
+      Dodi butuh tanggal kirim dan cara cepat mencari pelanggan. Lalu seminggu pakai spreadsheet untuk membuktikan sales benar-benar memakainya dan
+      satuan tidak salah lagi. Biayanya hampir nol. Setelah itu saya bawa hasilnya ke Bapak, dan kalau spreadsheet ternyata sudah cukup, Bapak
+      malah hemat."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menghormati keinginan owner untuk cepat, tanpa membantah?</li>
+      <li>menjelaskan biaya salah paham yang lolos ke kode dalam waktu?</li>
+      <li>memberi contoh konkret temuan dari sketsa (tanggal kirim, cari pelanggan)?</li>
+      <li>menyebut alat yang sesuai pertanyaan (kertas untuk alur, spreadsheet untuk pemakaian)?</li>
+      <li>menyebut bahwa pengujian dilakukan oleh pemakai sebenarnya?</li>
+      <li>menjanjikan hasil terukur dan membuka kemungkinan solusi termurah?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Paper Prototyping</em> (Carolyn Snyder), tentang menguji layar dari kertas
+  dengan pemakai sebenarnya.
+</div>
+
+<p>Berikutnya, lesson 0011: semua temuan 0004–0010 dirangkum dalam satu halaman. Bagaimana menulis catatan kebutuhan dan memutar balik pemahaman ("jadi yang saya tangkap…")?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Menggali kebutuhan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0009-bahasa-bisnis.html">← 0009 · Bahasa bisnis</a>
+  <a href="0011-catatan-kebutuhan.html">0011 · Catatan kebutuhan →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0010.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Masalah, bukan fitur: "bikin aplikasi stok" dan masalah di baliknya</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0004 · Sole Dev · Modul Menggali kebutuhan · ±20 menit</div>
+  <h1>Masalah, bukan fitur: "bikin aplikasi stok" dan masalah di baliknya</h1>
+  <p class="subtitle">Permintaan owner hampir selalu berbentuk solusi. Tugas pertama Anda adalah menemukan masalah yang membuat solusi itu terasa perlu.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menerima permintaan berbentuk fitur ("bikin aplikasi stok") tanpa menolak dan tanpa langsung
+  menyanggupi, lalu memakai tiga pertanyaan pembuka untuk menemukan masalah di balik permintaan itu, siapa yang merasakannya, dan bagaimana
+  owner akan tahu masalahnya sudah selesai.
+</div>
+
+<h2>1. Permintaan datang sebagai solusi</h2>
+<p>
+  Owner perusahaan non-tech jarang berkata "saya punya masalah janji stok yang salah". Ia berkata <strong>"bikin aplikasi stok"</strong>,
+  "saya mau seperti punya kompetitor", atau "pokoknya pakai sistem". Itu wajar: ia sudah memikirkan masalahnya, menebak obatnya,
+  lalu menyampaikan obatnya kepada Anda. Yang tidak ikut disampaikan adalah <em>penyakitnya</em>.
+</p>
+<p>
+  Kalau Anda langsung membuat obat yang diminta, ada tiga risiko. Pertama, obatnya tidak menyentuh penyakit (aplikasi stok jadi, janji stok
+  tetap salah karena masalahnya di pencatatan barang keluar). Kedua, obatnya jauh lebih mahal daripada perlu (aplikasi lengkap, padahal satu
+  form dan satu aturan kerja sudah cukup). Ketiga, Anda tidak punya ukuran keberhasilan, jadi proyek tidak pernah "selesai" di mata owner.
+</p>
+<p>
+  Karena itu, langkah pertama di setiap percakapan kebutuhan adalah menggeser pembicaraan dari <strong>fitur</strong> ke
+  <strong>masalah di balik</strong> fitur itu. Ini bukan menolak permintaan. Anda tetap menghormati tebakan owner, tetapi menundanya
+  sampai Anda berdua sepakat apa yang mau diobati.
+</p>
+
+<h2>2. Fitur vs masalah</h2>
+<table>
+  <thead><tr><th>Yang diucapkan (fitur)</th><th>Masalah yang mungkin ada di baliknya</th><th>Cara mengujinya</th></tr></thead>
+  <tbody>
+    <tr><td>"Bikin aplikasi stok"</td><td>Janji stok ke pelanggan salah; stok fisik selisih dengan Excel; owner tidak tahu angka stok tanpa bertanya</td><td>Tanya kejadian terakhir stok bikin masalah</td></tr>
+    <tr><td>"Seperti punya Toko Sumber Jaya"</td><td>Pelanggan pindah ke kompetitor; owner merasa tertinggal</td><td>Tanya pelanggan mana yang pindah, dan alasannya</td></tr>
+    <tr><td>"Pakai dashboard"</td><td>Owner harus menelepon tiga orang untuk tahu omzet dan piutang</td><td>Tanya angka apa yang terakhir ia cari dan berapa lama mendapatkannya</td></tr>
+    <tr><td>"Order lewat aplikasi saja"</td><td>Order di WA tenggelam atau satuannya salah ("10 dus" vs 10 sak)</td><td>Minta contoh order yang terakhir salah</td></tr>
+  </tbody>
+</table>
+<p>
+  Perhatikan kolom tengah berisi <em>beberapa</em> kemungkinan. Anda belum tahu yang mana. Pertanyaan pembuka gunanya untuk memilih,
+  bukan untuk membuktikan tebakan Anda sendiri.
+</p>
+
+<h2>3. Tiga pertanyaan pembuka</h2>
+<p>Hafalkan tiga pertanyaan ini. Ketiganya aman dipakai di menit pertama, tidak mengandung jargon, dan masing-masing membuka satu hal:</p>
+<ol>
+  <li><strong>Pemicu:</strong> "Apa yang terjadi belakangan ini yang membuat Bapak memikirkan aplikasi stok?" Membuka kejadian nyata, bukan daftar fitur.</li>
+  <li><strong>Yang terdampak:</strong> "Siapa yang paling repot kalau stok salah, dan apa yang mereka lakukan sekarang?" Membuka orang lain dan workaround.</li>
+  <li><strong>Ukuran selesai:</strong> "Kalau masalah ini beres, apa yang Bapak lihat berbeda?" Membuka ukuran keberhasilan dalam bahasa owner.</li>
+</ol>
+<p>
+  Sebelum pertanyaan pertama, minta izin dan beri alasan: "Supaya yang saya buat benar-benar menyelesaikan masalahnya, boleh saya tanya dulu
+  beberapa hal?" Kalimat ini menunjukkan Anda serius dengan permintaannya, bukan sedang menghindar.
+</p>
+<p class="note">
+  Pertanyaan ketiga terdengar seperti pertanyaan "kalau nanti". Bedanya, ia menanyakan <em>hasil</em> yang ingin dilihat owner, bukan fitur
+  yang ia bayangkan. Lesson 0005 membahas kenapa pertanyaan tentang fitur di masa depan menghasilkan jawaban yang menyesatkan.
+</p>
+
+<h2>4. Contoh lengkap: Pak Hendra minta aplikasi stok</h2>
+<p>Minggu pertama bekerja di CV Maju Bersama. Pak Hendra memanggil dev ke ruangannya.</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Saya mau kamu bikin aplikasi stok. Toko Sumber Jaya sudah punya, sales mereka bisa cek stok dari HP. Kita ketinggalan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Siap, Pak. Supaya yang saya buat benar-benar menyelesaikan masalahnya, boleh saya tanya beberapa hal dulu?</p>
+  <p class="transcript-note">Tidak menolak, tidak menyanggupi. Minta izin dengan alasan yang berpihak pada owner.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Boleh.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Apa yang terjadi belakangan ini yang membuat Bapak memikirkan aplikasi stok?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Bulan ini dua kali kita janji semen ke kontraktor perumahan, ternyata barangnya tidak ada. Satu pindah ambil dari Toko Sumber Jaya.</p>
+  <p class="transcript-note">Pemicu ketemu: bukan "tidak punya aplikasi", melainkan janji stok yang salah dan pelanggan yang pindah.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Waktu janji itu dibuat, angka stoknya dari mana?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Dodi tanya Bu Rina lewat WA, Bu Rina lihat Excel. Di Excel ada, di gudang tidak ada.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Siapa yang paling repot kalau itu terjadi?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Dodi yang dimarahi pelanggan. Bu Rina yang saya marahi. Saya yang kehilangan pelanggan.</p>
+  <p class="transcript-note">Yang terdampak ada tiga, dan masing-masing akan punya sudut pandang sendiri (lesson 0008).</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kalau masalah ini beres, apa yang Bapak lihat berbeda?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Tidak ada lagi janji barang yang ternyata kosong. Dan saya tidak perlu telepon gudang tiap pagi.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi masalah utamanya: angka stok di Excel tidak sama dengan barang di gudang, sehingga janji ke pelanggan salah dan pelanggan bisa pindah. Bapak akan tahu ini selesai kalau tidak ada lagi janji barang kosong. Sebelum bicara aplikasinya, saya mau lihat dulu kenapa angkanya bisa beda. Boleh besok saya ke gudang dengan Bu Rina?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Boleh. Tapi saya tetap mau sales bisa cek stok dari HP.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya catat, Pak. Cek stok dari HP baru berguna kalau angkanya benar, jadi itu saya bereskan dulu.</p>
+  <p class="transcript-note">Permintaan owner tidak dibuang; dicatat dan diurutkan setelah masalah yang membuatnya berguna.</p>
+</div>
+<p>
+  Dalam lima menit, "aplikasi stok" berubah menjadi masalah yang bisa diuji: <strong>angka stok tidak sama dengan fisik</strong>. Ukuran
+  selesainya juga jelas: tidak ada janji barang kosong. Bisa jadi solusinya nanti memang aplikasi, bisa jadi cukup aturan pencatatan barang
+  keluar plus Excel yang dirapikan. Anda belum perlu tahu, dan itu sengaja.
+</p>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: langsung merancang fitur</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Saya mau kamu bikin aplikasi stok seperti punya Toko Sumber Jaya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bisa, Pak. Nanti ada login per user, scan barcode, laporan stok, notifikasi stok minimum. Fiturnya mau apa saja lagi?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Wah, lengkap. Pokoknya yang seperti mereka.</p>
+  <p class="transcript-note">Owner senang hari ini, tetapi tidak ada yang tahu masalah apa yang diselesaikan, dan "seperti mereka" tidak punya akhir.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: tanya pemicu, yang terdampak, dan ukuran selesai</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Saya mau kamu bikin aplikasi stok seperti punya Toko Sumber Jaya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Siap, Pak. Boleh saya tahu dulu, apa yang terjadi belakangan ini yang membuat Bapak memikirkan aplikasi stok?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Dua kali janji semen ke kontraktor, barangnya tidak ada.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Respons pertama</td><td>"Bisa, Pak" lalu daftar fitur</td><td>Minta izin bertanya, dengan alasan yang berpihak pada owner</td></tr>
+    <tr><td>Fokus pertanyaan</td><td>"Fiturnya apa saja?"</td><td>Pemicu, yang terdampak, ukuran selesai</td></tr>
+    <tr><td>Permintaan owner</td><td>Diterima mentah, atau ditolak karena "belum tentu perlu"</td><td>Dicatat, lalu diurutkan setelah masalah yang membuatnya berguna</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Fitur adalah tebakan owner, masalah adalah faktanya.</strong> Tebakan bisa salah; kejadian "dua kali janji semen kosong" tidak bisa dibantah. Membangun di atas fakta membuat Anda tidak bergantung pada tebakan siapa pun.</li>
+  <li><strong>Ukuran selesai mencegah proyek tanpa ujung.</strong> "Seperti Toko Sumber Jaya" tidak pernah tercapai karena kompetitor terus berubah. "Tidak ada janji barang kosong" bisa dicek tiap bulan.</li>
+  <li><strong>Solusi termurah baru terlihat setelah masalahnya jelas.</strong> Prinsip inti track ini (masalah bisnis dulu, solusi termurah, yang sanggup Anda rawat sendiri) tidak bisa dipakai kalau masalahnya belum ditemukan.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Masalah di balik permintaan fitur</h2>
+  <div class="quiz" data-bank-lesson="0004" data-bank-topic="gali-masalah-di-balik" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Tiga pertanyaan pembuka</h2>
+  <div class="quiz" data-bank-lesson="0004" data-bank-topic="gali-pertanyaan-pembuka" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Pak Hendra: Saya mau aplikasi stok seperti punya Toko Sumber Jaya. Berapa lama bisa jadi?" (60 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya bisa kasih perkiraan waktunya, Pak, tapi supaya perkiraannya untuk hal yang benar, boleh saya tanya dulu beberapa hal?
+      Apa yang terjadi belakangan ini yang membuat Bapak memikirkan aplikasi stok? Misalnya ada pelanggan yang dijanjikan barang
+      ternyata kosong? Siapa yang paling repot kalau itu terjadi, dan apa yang mereka lakukan sekarang untuk menambalnya?
+      Lalu, kalau masalahnya beres, apa yang Bapak lihat berbeda? Setelah itu saya rangkum yang saya tangkap, dan perkiraan waktunya
+      saya berikan dalam rentang setelah saya lihat langsung di gudang."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak langsung menyebut angka waktu atau daftar fitur?</li>
+      <li>meminta izin bertanya dengan alasan yang berpihak pada owner?</li>
+      <li>menanyakan pemicu: kejadian yang membuat owner ingin aplikasi?</li>
+      <li>menanyakan siapa yang terdampak dan workaround mereka sekarang?</li>
+      <li>menanyakan ukuran selesai dalam bahasa owner?</li>
+      <li>menjanjikan rangkuman dan estimasi setelah masalahnya jelas, tanpa menolak permintaan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>The Mom Test</em> (Rob Fitzpatrick), bab tentang permintaan fitur sebagai
+  petunjuk menuju masalah, bukan sebagai spesifikasi.
+</div>
+
+<p>Berikutnya, lesson 0005: kenapa "Ibu butuh fitur apa?" dan "nanti kalau ada aplikasi, Ibu pakai?" menghasilkan jawaban yang menyesatkan, dan apa gantinya?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Menggali kebutuhan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0003-ronde-role-play.html">← 0003 · Ronde role-play</a>
+  <a href="0005-tanya-kejadian-nyata.html">0005 · Tanya kejadian nyata →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0004.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
