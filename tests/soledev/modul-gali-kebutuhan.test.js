@@ -4,12 +4,10 @@
 // glosarium bersama, catatan kebutuhan + playback, order.js alur wawancara, dan .cite ISO/IEC/IEEE 29148 di 0011.
 // Aturan umum (kata opsi, posisi jawaban, format lisan, kicker track, nav ke tetangga, tautan) diuji track.test.js.
 //
-// Disalin dari template modul-peran.test.js; hanya blok KONFIGURASI MODUL, satu assert jangan/lakukan, dan test khusus yang berubah.
+// Pemeriksaan bersama modul (topik, kata kunci, pola lesson inti, kicker, GLOSSARY, nav) ada di _module.js.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { forTrack, assertCitesNumbered } = require("../helpers.js");
-
-const sd = forTrack("soledev");
+const { sd, moduleTests, table } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Menggali kebutuhan";
@@ -34,56 +32,7 @@ const KEYWORDS = ["bikin aplikasi stok", "masalah di balik", "kejadian terakhir"
   "catatan kebutuhan", "playback", "jadi yang saya tangkap", "29148", "Pak Hendra", "Bu Rina", "Dodi", "Bu Sari"];
 // -----------------------------------------------------------------------------------------------------------------
 
-const NUMS = Object.keys(LESSONS);
-
-test(`modul ${MODULE}: topics, prefix ${PREFIX}, >=2 mc per topic, >=1 oral per lesson`, () => {
-  sd.assertModuleTopics(LESSONS, PREFIX);
-});
-
-test(`modul ${MODULE}: lessons are listed as tersedia in the index`, () => {
-  sd.assertListedAsTersedia(LESSONS);
-});
-
-test(`modul ${MODULE} covers the spec keywords`, () => {
-  const html = NUMS.map(sd.readLesson).join("\n");
-  KEYWORDS.forEach(k => assert.ok(html.includes(k), `belum membahas ${k}`));
-});
-
-test(`modul ${MODULE}: each core lesson follows concept → full example → "Kenapa ini bekerja" → bank`, () => {
-  NUMS.forEach(n => {
-    const html = sd.readLesson(n);
-    assert.equal((html.match(/<div class="win">/g) || []).length, 1, `${n}: harus tepat satu target`);
-    assert.match(html, new RegExp(`<div class="kicker">Lesson ${n} · Sole Dev · Modul ${MODULE} · ±20 menit</div>`), `${n}: kicker`);
-    assert.ok(html.includes("CV Maju Bersama"), `${n}: benang merah CV Maju Bersama`);
-    assert.match(html, /<div class="transcript[ "]/, `${n}: butuh contoh lengkap .transcript`);
-    assert.match(html, /<p class="line persona"><span class="speaker">/, `${n}: transkrip butuh ucapan persona`);
-    assert.match(html, /<p class="line dev"><span class="speaker">Dev<\/span>/, `${n}: transkrip butuh ucapan Dev`);
-    assert.match(html, /<h2>[^<]*Kenapa ini bekerja[^<]*<\/h2>/, `${n}: butuh <h2> "Kenapa ini bekerja"`);
-    assert.match(html, /<div class="transcript jangan">\s*<p class="transcript-title">Jangan/, `${n}: butuh transkrip versi buruk`);
-    assert.match(html, /<div class="transcript lakukan">\s*<p class="transcript-title">Lakukan/, `${n}: butuh transkrip versi baik`);
-    const why = html.indexOf("Kenapa ini bekerja");
-    assert.ok(html.indexOf('class="transcript') < why, `${n}: contoh lengkap muncul sebelum analisis`);
-    assert.ok(why < html.indexOf('class="quiz"'), `${n}: analisis muncul sebelum bank soal`);
-    if (CITED.includes(n) || html.includes('class="cite"')) assertCitesNumbered(html, n);
-    LESSONS[n].topics.forEach(t =>
-      assert.match(html, new RegExp(`data-bank-lesson="${n}" data-bank-topic="${t}"`), `${n}: kuis ${t} belum dirender`));
-    const blocks = (html.match(/Lulus (jika|kalau) minimal 4 dari 6\./g) || []).length;
-    assert.equal(blocks, sd.lessonQuestions(n).oral.length, `${n}: blok lisan statis = soal lisan bank`);
-  });
-});
-
-test(`modul ${MODULE}: GLOSSARY section lists every topic slug of the module`, () => {
-  const section = sd.section("GLOSSARY.md", GLOSSARY_SECTION);
-  NUMS.forEach(n => LESSONS[n].topics.forEach(t => assert.ok(section.includes(`\`${t}\` (${n})`), `GLOSSARY: slug ${t} (${n})`)));
-});
-
-test(`modul ${MODULE} nav: ${PREV_FILE} → ${NUMS.join(" → ")} → ${NEXT_FILE}`, () => {
-  const files = [PREV_FILE, ...NUMS.map(n => LESSONS[n].file), NEXT_FILE];
-  NUMS.forEach((n, i) => {
-    const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
-  });
-});
+moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, CITED, KEYWORDS });
 
 // --- Test khusus lesson modul ini ---------------------------------------------------------------------------------
 
@@ -113,7 +62,7 @@ test("0007 covers shadowing the warehouse, workarounds, and collecting real data
 
 test("0008 has a stakeholder map naming the owner as decision maker", () => {
   const html = sd.readLesson("0008");
-  const map = (html.match(/<table>[\s\S]*?<\/table>/g) || []).find(t => t.includes("Pak Hendra") && t.includes("Dodi") && t.includes("Bu Sari")) || "";
+  const map = table(html, "Pak Hendra", "Dodi", "Bu Sari");
   assert.ok(map, "0008 butuh tabel peta stakeholder dengan Pak Hendra, Dodi, Bu Sari");
   assert.match(html, /peta stakeholder/i);
   assert.ok(html.includes("pengambil keputusan"), "0008 belum menyebut pengambil keputusan");

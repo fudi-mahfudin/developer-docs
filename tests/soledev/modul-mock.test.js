@@ -9,9 +9,7 @@
 // Aturan umum (kata opsi, posisi jawaban, format lisan, kicker track, nav ke tetangga, tautan) diuji track.test.js.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { forTrack, assertCitesNumbered } = require("../helpers.js");
-
-const sd = forTrack("soledev");
+const { sd, moduleTests, assertJanganLakukan, table } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const GLOSSARY_SECTION = "## Mock";
@@ -34,44 +32,9 @@ const TIMER = '<div class="timer" data-segments="Pembuka:5,Gali kebutuhan:20,Sco
 const PERSONAS = ["Pak Hendra", "Bu Rina", "Dodi", "Bu Sari"];
 // -----------------------------------------------------------------------------------------------------------------
 
-const NUMS = Object.keys(LESSONS);
+moduleTests({ MODULE: "Mock", GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE,
+  kicker: n => `<div class="kicker">${KICKERS[n]}</div>`, core: false });
 const lower = s => s.toLowerCase();
-const tables = html => html.match(/<table>[\s\S]*?<\/table>/g) || [];
-const table = (html, ...words) => tables(html).find(t => words.every(w => t.includes(w)));
-
-test(`modul Mock: topics, prefix ${PREFIX}, >=2 mc per topic, >=1 oral per lesson`, () => {
-  sd.assertModuleTopics(LESSONS, PREFIX);
-});
-
-test("modul Mock: lessons are listed as tersedia in the index", () => {
-  sd.assertListedAsTersedia(LESSONS);
-});
-
-test("modul Mock: kicker marks the duration exceptions; one win; quizzes and static orals match the bank", () => {
-  NUMS.forEach(n => {
-    const html = sd.readLesson(n);
-    assert.ok(html.includes(`<div class="kicker">${KICKERS[n]}</div>`), `${n}: kicker`);
-    assert.equal((html.match(/<div class="win">/g) || []).length, 1, `${n}: harus tepat satu target`);
-    if (html.includes('class="cite"')) assertCitesNumbered(html, n);
-    LESSONS[n].topics.forEach(t =>
-      assert.match(html, new RegExp(`data-bank-lesson="${n}" data-bank-topic="${t}"`), `${n}: kuis ${t} belum dirender`));
-    const blocks = (html.match(/Lulus (jika|kalau) minimal 4 dari 6\./g) || []).length;
-    assert.equal(blocks, sd.lessonQuestions(n).oral.length, `${n}: blok lisan statis = soal lisan bank`);
-  });
-});
-
-test("modul Mock: GLOSSARY section lists every topic slug of the module", () => {
-  const section = sd.section("GLOSSARY.md", GLOSSARY_SECTION);
-  NUMS.forEach(n => LESSONS[n].topics.forEach(t => assert.ok(section.includes(`\`${t}\` (${n})`), `GLOSSARY: slug ${t} (${n})`)));
-});
-
-test(`modul Mock nav: ${PREV_FILE} → 0039 → 0040 → ${NEXT_FILE}`, () => {
-  const files = [PREV_FILE, ...NUMS.map(n => LESSONS[n].file), NEXT_FILE];
-  NUMS.forEach((n, i) => {
-    const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
-  });
-});
 
 // --- 0039: transkrip mock lengkap ----------------------------------------------------------------------------------
 
@@ -124,8 +87,7 @@ test("0039 is the capstone: it reuses the CV Maju Bersama facts and the techniqu
     "uji restore", "password manager", "update mingguan", "pendekatan saya", "langkah berikutnya"].forEach(k =>
     assert.ok(lower(html).includes(lower(k)), `0039: teknik "${k}" belum dipakai`));
   assert.match(html, /<h2>[^<]*Kenapa ini bekerja[^<]*<\/h2>/);
-  assert.match(html, /<div class="transcript jangan">\s*<p class="transcript-title">Jangan/);
-  assert.match(html, /<div class="transcript lakukan">\s*<p class="transcript-title">Lakukan/);
+  assertJanganLakukan(html, "0039");
 });
 
 // --- 0040: mock latihan dengan persona baru -------------------------------------------------------------------------
