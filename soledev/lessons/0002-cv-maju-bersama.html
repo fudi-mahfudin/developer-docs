@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · CV Maju Bersama: empat persona dan alur kerja Excel + WhatsApp</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0002 · Sole Dev · Modul Peran sole dev · ±20 menit</div>
+  <h1>CV Maju Bersama: empat persona dan alur kerja Excel + WhatsApp</h1>
+  <p class="subtitle">Perusahaan fiktif yang menjadi benang merah track ini: siapa orangnya, bagaimana order mengalir hari ini, dan di mana sakitnya.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menggambarkan alur order CV Maju Bersama dari WhatsApp sampai rekap piutang,
+  menyebut titik sakit tiap persona beserta biayanya dalam jam atau rupiah, dan menjelaskan kenapa Excel + WhatsApp adalah
+  "sistem lama" yang harus Anda kalahkan, bukan kebodohan yang harus Anda tertawakan.
+</div>
+
+<h2>1. Perusahaannya</h2>
+<p>
+  <strong>CV Maju Bersama</strong> adalah distributor bahan bangunan: semen, besi beton, cat, keramik, pipa. Pelanggannya toko bangunan dan
+  kontraktor proyek di sekitar kota. Stafnya ±40 orang: sales lapangan, tim gudang dan sopir, admin, dan bagian keuangan.
+  Perusahaan ini sudah untung bertahun-tahun <em>tanpa</em> aplikasi khusus. Semua berjalan dengan dua alat:
+</p>
+<ul>
+  <li><strong>Excel bersama</strong>: satu file stok di folder bersama, satu file order, dan file invoice per bulan.</li>
+  <li><strong>WhatsApp</strong>: grup "Order Masuk" untuk sales, grup gudang, dan chat pribadi ke owner untuk hal mendesak.</li>
+</ul>
+<p>
+  Ingat fakta itu setiap kali Anda tergoda meremehkan alur lama. Excel dan WhatsApp gratis, sudah dikuasai semua staf, dan jalan di HP murah.
+  Solusi apa pun yang Anda usulkan harus lebih baik daripada itu untuk orang yang memakainya, bukan hanya lebih rapi di mata developer.
+</p>
+
+<h2>2. Empat persona</h2>
+<p>Empat orang ini muncul di semua lesson. Kenali apa yang mereka pedulikan, karena itulah bahasa yang harus Anda pakai saat bicara dengan masing-masing.</p>
+<table>
+  <thead><tr><th>Persona</th><th>Peran</th><th>Titik sakit</th><th>Yang ia pedulikan</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Pak Hendra</strong></td><td>Owner, pengambil keputusan akhir</td><td>Pelanggan pindah ke kompetitor karena order salah; tidak tahu angka stok dan piutang tanpa bertanya</td><td>Uang dan waktu. Ingin "aplikasi seperti punya kompetitor"</td></tr>
+    <tr><td><strong>Bu Rina</strong></td><td>Admin gudang</td><td>Excel stok bentrok kalau dua orang mengedit bersamaan; angka selisih dengan fisik</td><td>Tidak disalahkan saat stok tidak cocok</td></tr>
+    <tr><td><strong>Dodi</strong></td><td>Sales lapangan</td><td>Kirim order lewat WA dari lokasi proyek dengan sinyal buruk; tidak tahu stok saat menawarkan</td><td>Cepat, bisa dari HP, tidak ribet</td></tr>
+    <tr><td><strong>Bu Sari</strong></td><td>Akuntan</td><td>Invoice dan rekap piutang diketik ulang dari chat WA; lembur tiap akhir bulan</td><td>Angka benar dan pulang tepat waktu</td></tr>
+  </tbody>
+</table>
+<p>
+  Perhatikan bahwa keempatnya tidak pernah meminta "database" atau "aplikasi". Pak Hendra bicara soal pelanggan yang pindah,
+  Bu Rina soal disalahkan, Dodi soal cepat, Bu Sari soal lembur. Itulah titik masuk percakapan Anda.
+</p>
+
+<h2>3. Alur kerja hari ini</h2>
+<p>Begini satu order mengalir dari lapangan sampai menjadi uang. Semua langkah ini manual:</p>
+<div class="flow">
+  <span class="box">Dodi kirim order via WA</span><span class="arrow">→</span>
+  <span class="box">Bu Rina cek stok di Excel</span><span class="arrow">→</span>
+  <span class="box">Barang dikirim + surat jalan</span><span class="arrow">→</span>
+  <span class="box">Bu Sari ketik invoice di Excel</span><span class="arrow">→</span>
+  <span class="box">Rekap piutang akhir bulan</span>
+</div>
+<p>Setiap panah adalah tempat informasi disalin ulang oleh manusia. Di situlah titik sakitnya:</p>
+<table>
+  <thead><tr><th>Langkah</th><th>Apa yang salah</th><th>Biaya (contoh fiktif)</th></tr></thead>
+  <tbody>
+    <tr><td>Order via WA</td><td>Pesan tenggelam di grup; satuan ditulis bebas ("10 dus", "10 box"); foto nota buram</td><td>±2 order per minggu terlambat diproses</td></tr>
+    <tr><td>Cek stok di Excel</td><td>File terkunci saat dibuka orang lain; stok belum dikurangi pengiriman pagi</td><td>Janji stok salah, pelanggan batal: ±Rp15 juta omzet sebulan</td></tr>
+    <tr><td>Surat jalan</td><td>Ditulis tangan, angka kadang beda dengan order</td><td>Retur dan kirim ulang, satu truk setengah hari</td></tr>
+    <tr><td>Invoice</td><td>Diketik ulang dari chat dan surat jalan</td><td>Bu Sari ±3 jam per hari</td></tr>
+    <tr><td>Rekap piutang</td><td>Dicocokkan manual dengan mutasi bank</td><td>2–3 malam lembur tiap akhir bulan</td></tr>
+  </tbody>
+</table>
+<p>
+  Angka di kolom kanan fiktif, tetapi bentuknya penting: setiap titik sakit diterjemahkan ke <strong>jam, rupiah, atau pelanggan</strong>.
+  Bentuk inilah yang dimengerti Pak Hendra, dan bentuk ini juga yang nanti dipakai untuk memilih masalah mana yang diselesaikan lebih dulu (modul Scope &amp; estimasi).
+</p>
+
+<h2>4. Contoh lengkap: percakapan pertama dengan Bu Sari</h2>
+<p>
+  Hari kedua bekerja. Dev belum menulis apa pun; ia sedang memetakan alur di atas. Ia mampir ke meja Bu Sari menjelang akhir bulan.
+</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Bu Sari, saya sedang belajar alur order sampai invoice. Boleh saya lihat cara Ibu membuat invoice tadi pagi?</p>
+  <p class="transcript-note">Minta melihat pekerjaan nyata yang baru terjadi, bukan bertanya "apa yang Ibu butuhkan dari aplikasi".</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Ini. Saya buka grup WA, cari order Dodi, cocokkan dengan surat jalan yang difoto sopir, baru ketik di Excel invoice.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Satu invoice biasanya berapa lama?</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Kalau cocok, lima menit. Kalau order dan surat jalan beda, bisa setengah jam karena harus telepon Dodi atau gudang.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kemarin yang beda ada berapa?</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Tiga dari dua puluhan. Satu karena Dodi tulis "10 dus" padahal maksudnya 10 sak.</p>
+  <p class="transcript-note">Titik sakit yang sebenarnya muncul: bukan "mengetik invoice", melainkan mencocokkan data yang sudah salah sejak order masuk di WA.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi kalau order dari Dodi sudah rapi dan sama dengan surat jalan, sebagian besar waktu Ibu kembali?</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Iya. Lemburnya itu karena yang beda-beda tadi, bukan karena ngetiknya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Terima kasih, Bu. Boleh saya foto satu contoh order, surat jalan, dan invoice yang tidak cocok? Nama pelanggannya bisa ditutup.</p>
+  <p class="transcript-note">Dev mengumpulkan contoh data asli dan menghormati data pelanggan. Ia belum menjanjikan apa pun.</p>
+</div>
+<p>
+  Hasil percakapan ini mengubah peta masalah: lembur Bu Sari ternyata berakar di langkah pertama (order via WA yang tidak terstruktur),
+  bukan di langkah invoice. Kalau dev langsung membuat "aplikasi invoice", lemburnya tetap ada.
+</p>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: meremehkan alur lama</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bu, Excel ini sudah tidak zaman. Nanti saya buatkan sistem ERP lengkap, invoice otomatis semua.</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Oh... ya sudah, terserah.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: pelajari alur lama sebagai sistem yang sudah jalan</p>
+  <p class="line dev"><span class="speaker">Dev</span> Boleh saya lihat cara Ibu membuat invoice tadi pagi? Bagian mana yang paling makan waktu?</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Yang lama itu mencocokkan, bukan ngetiknya.</p>
+</div>
+<ul>
+  <li>
+    <strong>Alur lama adalah sistem, bukan kesalahan.</strong> Excel + WhatsApp sudah membawa perusahaan sampai sini. Di dalamnya ada
+    workaround yang menyimpan aturan bisnis (misalnya "order Dodi di atas 100 sak harus ditelepon dulu"). Meremehkannya membuat staf menutup diri,
+    dan aturan itu hilang.
+  </li>
+  <li>
+    <strong>Persona bicara dalam bahasanya sendiri.</strong> Bu Sari tidak minta "integrasi"; ia ingin pulang tepat waktu. Pertanyaan tentang
+    pekerjaan yang baru terjadi menghasilkan angka (lima menit vs setengah jam, tiga dari dua puluhan), sedangkan "Ibu butuh fitur apa?" menghasilkan daftar keinginan.
+  </li>
+  <li>
+    <strong>Titik sakit sering berakar di hulu.</strong> Masalah yang terasa di ujung alur (lembur akuntan) bisa disebabkan langkah pertama
+    (order tidak terstruktur). Memetakan seluruh alur sebelum memilih solusi mencegah Anda membangun hal yang salah.
+  </li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Empat persona</h2>
+  <div class="quiz" data-bank-lesson="0002" data-bank-topic="peran-persona" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Alur kerja dan titik sakit</h2>
+  <div class="quiz" data-bank-lesson="0002" data-bank-topic="peran-titik-sakit" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Bu Rina, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Bu Rina: Pokoknya Excel stok ini kacau terus, Mas. Bisa tolong dibuatkan aplikasi saja?" (60 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Bisa saya bantu, Bu. Supaya tidak salah bikin, boleh saya tahu kapan terakhir Excel stoknya kacau dan apa yang terjadi waktu itu?
+      Misalnya kemarin, angka di Excel beda dengan barang di gudang, atau file-nya tidak bisa dibuka karena dipakai orang lain?
+      Kalau boleh, besok pagi saya ikut duduk di gudang sebentar untuk melihat cara Ibu mencatat barang masuk dan keluar, termasuk catatan
+      tambahan yang Ibu pakai di luar Excel. Lalu saya foto satu contoh hari yang angkanya tidak cocok. Setelah itu saya ceritakan ke Ibu dulu apa
+      yang saya tangkap, sebelum bicara aplikasi."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak langsung menyanggupi "aplikasi" atau menyebut teknologi?</li>
+      <li>menanyakan kejadian terakhir Excel stok kacau?</li>
+      <li>membedakan jenis masalah (selisih dengan fisik vs file bentrok)?</li>
+      <li>meminta melihat langsung cara kerja di gudang?</li>
+      <li>menanyakan atau menghargai workaround di luar Excel?</li>
+      <li>meminta contoh data asli dan berjanji memutar balik pemahaman sebelum solusi?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../GLOSSARY.md">GLOSSARY.md, bagian "Perusahaan dan persona"</a>: ringkasan CV Maju Bersama dan keempat persona untuk dibaca ulang sebelum lesson berikutnya.
+</div>
+
+<p>Berikutnya, lesson 0003: seperti apa ronde role-play di interview, apa rubriknya, dan bagaimana menjawab "ceritakan saat…" tanpa mengarang pengalaman?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Perusahaan dan persona", "Peran sole dev") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0001-apa-itu-sole-developer.html">← 0001 · Apa itu sole developer</a>
+  <a href="0003-ronde-role-play.html">0003 · Ronde role-play →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0002.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Ronde role-play: format, rubrik, kesalahan umum, menjawab "ceritakan saat…" tanpa STAR</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0003 · Sole Dev · Modul Peran sole dev · ±20 menit</div>
+  <h1>Ronde role-play: format, rubrik, kesalahan umum, menjawab "ceritakan saat…" tanpa STAR</h1>
+  <p class="subtitle">Interviewer berpura-pura menjadi user yang bingung. Yang dinilai bukan jawaban akhir, melainkan cara Anda sampai ke sana.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda tahu lima babak ronde role-play dan rubrik yang dipakai untuk menilainya, bisa mengenali
+  kesalahan umum (langsung ke solusi, jargon, menjanjikan semuanya), dan bisa menjawab pertanyaan "ceritakan saat…" dengan
+  "pendekatan saya…" berbasis skenario CV Maju Bersama, tanpa STAR dan tanpa mengarang pengalaman.
+</div>
+
+<h2>1. Format ronde</h2>
+<p>
+  Dalam ronde <strong>case/role-play</strong>, interviewer memerankan orang di perusahaan: biasanya owner, kadang staf seperti admin gudang.
+  Ia membuka dengan permintaan yang kabur ("saya mau aplikasi stok") lalu menjawab pertanyaan Anda sesuai perannya. Ia sengaja tidak
+  memberi semua informasi di awal; informasi baru keluar kalau Anda menanyakannya. Durasinya biasanya 30–60 menit.
+  Track ini memakai pembagian 45 menit berikut, yang juga dipakai di mock 0039 dan 0040:
+</p>
+<table>
+  <thead><tr><th>Babak</th><th>±Menit</th><th>Yang terjadi</th></tr></thead>
+  <tbody>
+    <tr><td>Pembuka</td><td>5</td><td>Perkenalan singkat, persona menyampaikan permintaan kabur</td></tr>
+    <tr><td>Gali kebutuhan</td><td>20</td><td>Anda bertanya tentang kejadian nyata, alur kerja, orang yang terlibat; lalu memutar balik pemahaman</td></tr>
+    <tr><td>Scope + estimasi</td><td>10</td><td>Irisan pertama, yang tidak termasuk, perkiraan waktu dalam rentang</td></tr>
+    <tr><td>Solusi + risiko</td><td>7</td><td>Usulan solusi termurah, cara merawatnya sendiri, risiko dan cadangannya</td></tr>
+    <tr><td>Penutup</td><td>3</td><td>Langkah berikutnya, pertanyaan Anda untuk interviewer</td></tr>
+  </tbody>
+</table>
+<p>
+  Perhatikan porsinya: hampir separuh waktu dipakai untuk menggali kebutuhan. Kandidat yang sudah bicara solusi di menit ketiga
+  kehilangan babak dengan bobot terbesar.
+</p>
+
+<h2>2. Rubrik penilaian</h2>
+<p>
+  Interviewer biasanya memegang rubrik seperti di bawah. Dimensinya diturunkan dari empat pertanyaan owner di lesson 0001.
+  Rubrik ini juga dipakai untuk menilai mock Anda sendiri nanti.
+</p>
+<table>
+  <thead><tr><th>Dimensi rubrik</th><th>Sinyal kuat</th><th>Sinyal lemah</th></tr></thead>
+  <tbody>
+    <tr><td>Menggali masalah</td><td>Bertanya kejadian terakhir, angka, siapa yang terdampak</td><td>Bertanya "fiturnya apa saja?" lalu mencatat daftar</td></tr>
+    <tr><td>Bahasa bisnis</td><td>Bicara dalam jam, rupiah, pelanggan; istilah teknis dijelaskan</td><td>Jargon tanpa penjelasan</td></tr>
+    <tr><td>Scope dan trade-off</td><td>Irisan pertama yang kecil, menyebut yang tidak termasuk</td><td>Menyanggupi semua, estimasi satu angka pasti</td></tr>
+    <tr><td>Solusi yang bisa dirawat</td><td>Pilihan termurah, termasuk beli atau tetap di spreadsheet</td><td>Stack favorit tanpa alasan bisnis</td></tr>
+    <tr><td>Kejujuran dan kendali</td><td>Mengaku belum tahu lalu menyebut cara mencari tahu; merangkum di akhir</td><td>Mengarang jawaban, percakapan berputar tanpa arah</td></tr>
+  </tbody>
+</table>
+
+<h2>3. Kesalahan umum</h2>
+<ul>
+  <li><strong>Langsung ke solusi.</strong> Mendengar "aplikasi stok" lalu menjelaskan arsitektur. Babak gali kebutuhan hilang.</li>
+  <li><strong>Jargon.</strong> "API", "cloud", "real-time" tanpa penjelasan. Owner berhenti mengikuti, dan diam-diam menilai Anda sulit diajak bicara.</li>
+  <li><strong>Menjanjikan semuanya.</strong> "Bisa, Pak, sebulan" terdengar percaya diri, tetapi di rubrik masuk sinyal lemah scope.</li>
+  <li><strong>Interogasi tanpa playback.</strong> Dua puluh pertanyaan beruntun tanpa pernah berkata "jadi yang saya tangkap…". Persona merasa diperiksa, bukan didengar.</li>
+  <li><strong>Keluar dari peran.</strong> Bertanya ke interviewer "jawaban yang Anda cari apa?" Tetaplah bicara dengan persona.</li>
+</ul>
+
+<h2>4. Contoh lengkap: lima menit pertama ronde</h2>
+<p>Interviewer memerankan Pak Hendra. Ini pembuka yang mengamankan babak gali kebutuhan:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi begini, saya mau aplikasi stok. Biar tidak kacau lagi seperti sekarang.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Baik, Pak. Supaya yang saya buat benar-benar mengurangi kekacauan itu, boleh saya tanya beberapa hal dulu sebelum bicara aplikasinya?</p>
+  <p class="transcript-note">Minta izin menggali dan memberi alasannya dalam bahasa owner. Rubrik "kendali": dev yang mengatur arah percakapan.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Silakan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kapan terakhir stok bikin masalah, dan apa yang terjadi waktu itu?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kemarin. Cat tembok 50 pail dijanjikan ke kontraktor, ternyata cuma ada 20. Proyeknya mundur, dia marah.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Itu sering terjadi? Kira-kira berapa kali sebulan?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Yang besar begitu mungkin dua-tiga kali. Yang kecil tiap minggu.</p>
+  <p class="transcript-note">Rubrik "menggali masalah": kejadian nyata, lalu frekuensi. Belum ada satu pun kata teknis.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi yang saya tangkap: masalah utamanya janji stok ke pelanggan yang ternyata salah, dua-tiga kali sebulan untuk order besar, dan itu membuat pelanggan kecewa. Betul begitu, Pak?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Betul. Itu yang paling bikin saya pusing.</p>
+  <p class="transcript-note">Playback singkat. Sekarang dev dan owner sepakat masalahnya sebelum masuk babak scope.</p>
+</div>
+
+<h2>5. Menjawab "ceritakan saat…" tanpa STAR</h2>
+<p>
+  Di tengah ronde, interviewer sering keluar sebentar dari perannya: "Ceritakan saat Anda harus menolak permintaan user."
+  Banyak panduan interview menyarankan STAR (format cerita Situation–Task–Action–Result tentang pengalaman masa lalu).
+  Track ini sengaja <strong>tanpa STAR</strong>: pengalaman Anda mungkin belum pernah persis sama dengan posisi sole developer,
+  dan cerita yang dipaksakan atau dikarang mudah runtuh saat interviewer bertanya detail.
+</p>
+<p>Sebagai gantinya, jawab dengan pendekatan berbasis skenario. Polanya:</p>
+<ol>
+  <li><strong>Jujur soal konteks</strong> dalam satu kalimat kalau belum pernah mengalami persis ("Di posisi sebelumnya keputusan itu dipegang PM, jadi saya ceritakan pendekatan saya").</li>
+  <li><strong>"Pendekatan saya…"</strong> lalu satu skenario konkret di CV Maju Bersama, dengan persona dan angka.</li>
+  <li><strong>Langkah berurutan</strong>, dua sampai empat, yang bisa diperiksa.</li>
+  <li><strong>Cara tahu berhasil</strong>: apa yang Anda lihat atau ukur sesudahnya.</li>
+</ol>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: jawaban umum, atau cerita yang tidak bisa dipertahankan</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ceritakan saat kamu harus menolak permintaan user.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya selalu berusaha komunikasi yang baik dengan user, Pak. Kalau tidak bisa, saya jelaskan baik-baik supaya mereka mengerti.</p>
+  <p class="transcript-note">Tidak ada skenario, tidak ada langkah. Interviewer tidak bisa menilai apa pun dari jawaban ini.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: "pendekatan saya…" dengan skenario konkret</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ceritakan saat kamu harus menolak permintaan user.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Di tim saya sebelumnya keputusan scope dipegang PM, jadi saya ceritakan pendekatan saya di posisi seperti ini. Misalnya di tengah pengerjaan form order, Dodi minta fitur tanda tangan digital pelanggan. Pertama, saya tanya kejadian yang memicunya: ternyata minggu lalu ada pelanggan yang menyangkal sudah menerima barang. Kedua, saya hitung: fitur itu menambah kira-kira dua minggu dan menunda form order yang ditunggu Bu Sari. Ketiga, saya bawa pilihannya ke Bapak sebagai pengambil keputusan: tunda tanda tangan, dan sementara sopir memotret surat jalan yang sudah ditandatangani. Saya tahu ini berhasil kalau Dodi tetap memakai form order dan sengketa penerimaan barang tercatat dengan foto.</p>
+  <p class="transcript-note">Jujur soal konteks, "pendekatan saya", skenario dengan persona, langkah berurutan, pemutus yang benar (owner), dan cara tahu berhasil. Tidak ada pengalaman yang diklaim.</p>
+</div>
+
+<h2>6. Kenapa ini bekerja</h2>
+<table>
+  <thead><tr><th>Yang dilihat interviewer</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Pembuka ronde</td><td>Langsung ke solusi: "Kita buat aplikasi web dengan database cloud"</td><td>Minta izin bertanya, tanya kejadian terakhir, lalu playback</td></tr>
+    <tr><td>Bahasa</td><td>Jargon yang membuat persona diam</td><td>Kejadian, frekuensi, pelanggan yang kecewa</td></tr>
+    <tr><td>"Ceritakan saat…"</td><td>Kalimat umum, atau cerita STAR yang dikarang</td><td>Pendekatan saya + skenario CV Maju Bersama + langkah + cara tahu berhasil</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Rubrik menilai proses, bukan tebakan benar.</strong> Persona punya informasi tersembunyi; satu-satunya cara mendapatkannya adalah bertanya. Kandidat yang menebak solusi dengan benar tanpa bertanya tetap kehilangan nilai di dimensi terbesar.</li>
+  <li><strong>Playback mengubah interogasi menjadi percakapan.</strong> "Jadi yang saya tangkap…" memberi persona kesempatan mengoreksi, dan menunjukkan ke interviewer bahwa Anda memegang kendali.</li>
+  <li><strong>Skenario bisa diuji, klaim tidak.</strong> Interviewer bisa bertanya "kalau Dodi menolak?" dan Anda tetap bisa menjawab, karena Anda menjelaskan cara berpikir, bukan mengingat kejadian yang mungkin tidak pernah ada.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Format ronde, rubrik, dan kesalahan umum</h2>
+  <div class="quiz" data-bank-lesson="0003" data-bank-topic="peran-format-ronde" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Menjawab "ceritakan saat…"</h2>
+  <div class="quiz" data-bank-lesson="0003" data-bank-topic="peran-ceritakan-saat" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Pak Hendra: Ceritakan saat kamu harus menghadapi user yang minta perubahan mendadak di tengah pengerjaan." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Di tim saya sebelumnya perubahan masuk lewat PM, jadi saya ceritakan pendekatan saya di posisi seperti ini. Misalnya laporan piutang
+      untuk Bu Sari hampir selesai, lalu Bu Sari minta laporan itu juga dikirim otomatis ke WA pelanggan. Pertama, saya tanya apa yang memicunya:
+      ternyata bulan lalu tiga pelanggan telat bayar karena lupa jumlah tagihannya. Kedua, saya perkirakan biayanya: kira-kira satu minggu tambahan,
+      dan laporan utama mundur. Ketiga, saya bawa dua pilihan ke Pak Hendra: selesaikan laporan dulu dan kirim pengingat manual dari template
+      sementara, atau tunda laporan. Saya tahu berhasil kalau laporan dipakai Bu Sari di akhir bulan dan jumlah pelanggan telat bayar turun."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>jujur soal konteks pengalaman tanpa mengarang cerita?</li>
+      <li>memakai "pendekatan saya…" dengan skenario CV Maju Bersama dan persona?</li>
+      <li>menanyakan kejadian yang memicu permintaan perubahan?</li>
+      <li>menyebut dampak perubahan pada waktu atau pekerjaan lain?</li>
+      <li>membawa pilihan ke pengambil keputusan (owner), bukan memutuskan sendiri?</li>
+      <li>menutup dengan cara tahu berhasil yang bisa dilihat atau diukur?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>The Mom Test</em> (Rob Fitzpatrick), tentang pertanyaan yang menggali kejadian nyata.
+  Bab-bab itu menjadi bahan utama babak gali kebutuhan, yang dibahas mendalam di modul berikutnya.
+</div>
+
+<p>Berikutnya, lesson 0004: Pak Hendra minta "bikin aplikasi stok". Bagaimana menemukan masalah di balik permintaan itu?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Peran sole dev") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0002-cv-maju-bersama.html">← 0002 · CV Maju Bersama</a>
+  <a href="0004-masalah-bukan-fitur.html">0004 · Masalah, bukan fitur →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0003.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

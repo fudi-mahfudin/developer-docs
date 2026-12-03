@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Apa itu sole developer: peran rangkap dan prinsip inti track</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0001 · Sole Dev · Modul Peran sole dev · ±20 menit</div>
+  <h1>Apa itu sole developer: peran rangkap dan prinsip inti track</h1>
+  <p class="subtitle">Satu orang memegang analisis, kode, operasional, dan dukungan user. Interviewer menilai apakah Anda bisa dipercaya memegang semuanya.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyebut empat peran rangkap seorang sole developer, menjelaskan apa yang
+  sebenarnya dinilai interviewer di perusahaan non-tech, dan menjawab permintaan owner dengan prinsip inti track:
+  <em>masalah bisnis dulu, solusi termurah yang menyelesaikannya, dan hanya yang sanggup kamu rawat sendiri.</em>
+</div>
+
+<h2>1. Satu orang, empat peran</h2>
+<p>
+  Di perusahaan software, pekerjaan dibagi: ada business analyst yang menggali kebutuhan, developer yang menulis kode,
+  tim ops yang menjaga server tetap hidup, dan tim support yang menjawab keluhan user. Di perusahaan non-tech yang hanya
+  punya satu developer, keempat topi itu dipakai <strong>orang yang sama</strong>, sering di hari yang sama.
+</p>
+<p>
+  Sepanjang track ini kita memakai satu perusahaan fiktif: <strong>CV Maju Bersama</strong>, distributor bahan bangunan dengan ±40 staf.
+  Order masuk lewat WhatsApp, stok dicatat di Excel bersama, invoice dibuat manual. Anda melamar sebagai developer pertama dan satu-satunya.
+  Begini wajah keempat peran itu di sana:
+</p>
+<table>
+  <thead><tr><th>Peran</th><th>Contoh pekerjaan di CV Maju Bersama</th><th>Kalau diabaikan</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Analyst</strong></td><td>Duduk dengan Bu Rina di gudang untuk melihat kenapa stok di Excel sering selisih</td><td>Membangun fitur yang tidak menyelesaikan masalah</td></tr>
+    <tr><td><strong>Developer</strong></td><td>Membuat form order sederhana untuk Dodi dan sales lain</td><td>Tidak ada yang berubah; semua tetap di Excel</td></tr>
+    <tr><td><strong>Ops</strong></td><td>Memastikan backup jalan tiap malam dan tahu kalau sistem mati</td><td>Data hilang, dan Andalah yang ditanya</td></tr>
+    <tr><td><strong>Support</strong></td><td>Mengajari Bu Sari memakai laporan piutang baru, menjawab "kok tidak bisa login?"</td><td>Staf kembali ke Excel diam-diam</td></tr>
+  </tbody>
+</table>
+<p>
+  Perhatikan kolom kanan: tidak ada peran yang boleh "nanti saja". Kalau Anda hanya pandai di kolom developer,
+  sistem Anda bisa bagus secara teknis tapi gagal dipakai, atau dipakai lalu rusak tanpa ada yang tahu.
+</p>
+
+<h2>2. Apa yang dinilai interviewer</h2>
+<p>
+  Yang mewawancarai Anda sering bukan engineer. Bisa owner, manajer operasional, atau kepala keuangan.
+  Mereka tidak bisa menilai kualitas kode Anda, jadi mereka menilai hal yang bisa mereka lihat. Di kepala mereka ada empat pertanyaan:
+</p>
+<ol>
+  <li><strong>Apakah dia paham bisnis saya?</strong> Apakah pertanyaannya tentang order, stok, dan uang, atau langsung tentang teknologi?</li>
+  <li><strong>Apakah saya mengerti omongannya?</strong> Jargon yang tidak dijelaskan terdengar seperti menyembunyikan sesuatu.</li>
+  <li><strong>Apakah dia tahu batas satu orang?</strong> Kandidat yang menjanjikan semua fitur dalam sebulan justru terdengar berisiko.</li>
+  <li><strong>Kalau sistemnya rusak jam 7 pagi, apakah saya aman?</strong> Backup, akses, dan siapa yang tahu caranya.</li>
+</ol>
+<p>
+  Karena itu ronde interview untuk posisi ini sering berbentuk <strong>role-play</strong>: interviewer memerankan user atau owner,
+  menyampaikan permintaan yang kabur, lalu melihat apa yang Anda lakukan. Formatnya dibahas di lesson 0003.
+</p>
+
+<h2>3. Prinsip inti track</h2>
+<p>Seluruh track ini memegang satu prinsip dengan tiga bagian. Urutannya penting:</p>
+<div class="flow">
+  <span class="box">Masalah bisnis dulu</span><span class="arrow">→</span>
+  <span class="box">Solusi termurah yang menyelesaikannya</span><span class="arrow">→</span>
+  <span class="box">Hanya yang sanggup kamu rawat sendiri</span>
+</div>
+<ul>
+  <li>
+    <strong>Masalah bisnis dulu.</strong> "Bikin aplikasi stok" adalah usulan solusi, bukan masalah. Masalahnya mungkin
+    "sales menjanjikan barang yang ternyata habis, lalu pelanggan batal order". Masalah bisnis bisa dihitung dalam jam, rupiah, atau pelanggan yang hilang.
+  </li>
+  <li>
+    <strong>Solusi termurah yang menyelesaikannya.</strong> Murah dihitung total: uang, waktu Anda, dan waktu staf belajar hal baru.
+    Kadang jawabannya bukan kode sama sekali: template Excel yang dikunci, atau <strong>SaaS</strong> (aplikasi siap pakai yang dibayar per bulan
+    dan dijalankan oleh vendornya, misalnya software akuntansi online).
+  </li>
+  <li>
+    <strong>Hanya yang sanggup kamu rawat sendiri.</strong> Setiap server, library, dan integrasi adalah sesuatu yang harus Anda perbaiki
+    saat rusak, tanpa rekan untuk ditanya. Kalau Anda sakit seminggu, sistem itu tetap harus jalan.
+  </li>
+</ul>
+<p>
+  Prinsip ini akan dipakai sebagai lensa di modul Keputusan teknis dan di rubrik mock. Di interview, prinsip ini terdengar sebagai
+  urutan pertanyaan dan usulan Anda, bukan sebagai slogan yang diucapkan.
+</p>
+
+<h2>4. Contoh lengkap: Pak Hendra minta "aplikasi seperti kompetitor"</h2>
+<p>
+  Pak Hendra, owner CV Maju Bersama, membuka percakapan dengan permintaan yang biasa didengar sole developer.
+  Ikuti bagaimana dev memakai keempat peran dan prinsip inti tanpa menyebutnya.
+</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Toko Sumber Jaya sebelah sudah punya aplikasi buat sales-nya. Saya mau yang seperti itu. Bisa sebulan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bisa saya pelajari dulu, Pak. Sebelum bicara waktu, boleh saya tahu masalah apa yang paling sering terjadi sekarang dengan sales?</p>
+  <p class="transcript-note">Topi analyst. Dev tidak menolak dan tidak menjanjikan. Ia menunda jawaban "sebulan" sampai masalahnya jelas.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ya macam-macam. Order sering salah, stok tidak cocok.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kapan terakhir order salah, Pak? Apa yang terjadi waktu itu?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Selasa kemarin. Dodi janji semen 200 sak ke proyek di Bekasi, ternyata di gudang tinggal 80. Pelanggannya marah, sebagian order pindah ke Sumber Jaya.</p>
+  <p class="transcript-note">Masalah bisnis muncul: janji stok yang salah membuat pelanggan pindah. Ini lebih tajam daripada "mau aplikasi".</p>
+  <p class="line dev"><span class="speaker">Dev</span> Waktu itu Dodi tahu stoknya dari mana?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Dia tanya di grup WA, Bu Rina jawab dari Excel. Tapi Excel-nya belum di-update dari pengiriman pagi.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi yang mahal sekarang adalah stok yang dilihat sales tidak sama dengan stok di gudang. Kalau stok yang dilihat Dodi selalu benar, apakah itu sudah menyelesaikan sebagian besar masalah order?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sebagian besar, iya. Yang lain-lain bisa belakangan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kalau begitu langkah pertama saya mungkin lebih kecil dari aplikasi Sumber Jaya: satu tempat stok yang selalu terbaru dan bisa dibuka Dodi dari HP. Saya cek dulu apakah ada layanan siap pakai yang cukup, supaya tidak semua harus saya bangun dan rawat sendiri. Minggu depan saya bawa dua pilihan beserta biayanya.</p>
+  <p class="transcript-note">Solusi termurah dan sanggup dirawat sendiri: irisan kecil yang menyelesaikan masalah terbesar, dengan opsi beli sebelum bangun. Topi ops dan support sudah terbayang sejak awal.</p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<p>Bandingkan dengan pembuka yang sering muncul dari developer yang terbiasa bekerja di tim software:</p>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: langsung ke solusi, dengan jargon</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Saya mau aplikasi seperti punya Sumber Jaya. Bisa sebulan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bisa, Pak. Saya buat mobile app pakai React Native, backend microservices di cloud, plus dashboard real-time. Sebulan cukup kalau saya lembur.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: tanya masalah, usulkan irisan kecil</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Saya mau aplikasi seperti punya Sumber Jaya. Bisa sebulan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Boleh saya tahu dulu masalah apa yang paling sering terjadi sekarang? Kapan terakhir kejadian?</p>
+</div>
+<table>
+  <thead><tr><th>Pertanyaan di kepala owner</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Paham bisnis saya?</td><td>Tidak bertanya apa pun tentang order atau pelanggan</td><td>Menemukan kerugian nyata: pelanggan pindah ke kompetitor</td></tr>
+    <tr><td>Saya mengerti omongannya?</td><td>React Native, microservices, real-time tanpa penjelasan</td><td>"Satu tempat stok yang selalu terbaru, bisa dibuka dari HP"</td></tr>
+    <tr><td>Tahu batas satu orang?</td><td>Menjanjikan semuanya sebulan, dengan lembur</td><td>Irisan pertama yang kecil, opsi beli sebelum bangun</td></tr>
+    <tr><td>Aman kalau rusak?</td><td>Banyak komponen yang harus dirawat sendirian</td><td>Memilih yang bisa dirawat satu orang sejak awal</td></tr>
+  </tbody>
+</table>
+<p>
+  Versi "jangan" bukan salah karena teknologinya buruk. Ia salah karena urutannya terbalik: solusi dipilih sebelum masalahnya diketahui,
+  dan biaya merawatnya tidak dihitung. Versi "lakukan" tidak terdengar kurang pintar. Ia terdengar seperti orang yang bisa dipercaya memegang
+  uang dan sistem perusahaan.
+</p>
+<p class="note">
+  Pola ini dipakai di semua lesson inti track ini: konsep singkat, contoh lengkap (transkrip atau artefak jadi), lalu analisis "Kenapa ini bekerja"
+  dengan versi jangan dan lakukan berdampingan. Latihan aktif ada di bank soal di bawah.
+</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Empat peran sole developer</h2>
+  <div class="quiz" data-bank-lesson="0001" data-bank-topic="peran-peran-rangkap" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Prinsip inti track</h2>
+  <div class="quiz" data-bank-lesson="0001" data-bank-topic="peran-prinsip-inti" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0019.</p>
+  <blockquote>"Pak Hendra: Saya sudah lihat aplikasi kasir dan stok yang dipakai toko lain. Kamu bisa bikin yang sama untuk kita? Berapa lama?" (60 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Bisa saya pelajari, Pak. Sebelum menyebut waktu, saya ingin tahu dulu masalah apa yang paling merugikan sekarang. Kapan terakhir urusan stok
+      atau kasir bikin repot, dan apa yang terjadi? Kalau masalahnya misalnya stok yang dilihat sales tidak sama dengan gudang, langkah pertama saya
+      mungkin jauh lebih kecil dari aplikasi toko itu. Saya juga akan cek dulu apakah ada aplikasi siap pakai yang cukup, karena semua yang saya bangun
+      harus saya rawat sendiri, termasuk backup dan saat ada yang rusak. Setelah tahu masalahnya, saya bawa pilihan beserta perkiraan biaya dan waktu dalam rentang."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak langsung menyebut lama pengerjaan atau teknologi?</li>
+      <li>menanyakan masalah yang paling merugikan sekarang?</li>
+      <li>meminta kejadian nyata terakhir, bukan pendapat umum?</li>
+      <li>menawarkan langkah pertama yang lebih kecil dari "aplikasi seperti toko lain"?</li>
+      <li>menyebut opsi beli atau layanan siap pakai sebelum membangun sendiri?</li>
+      <li>menyinggung biaya merawat sendiri (backup, perbaikan) tanpa jargon?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>The Mom Test</em> (Rob Fitzpatrick), bab 1, tentang kenapa pendapat dan permintaan fitur
+  bukan bukti masalah. Buku ini menjadi dasar praktik wawancara di modul Menggali kebutuhan.
+</div>
+
+<p>Berikutnya, lesson 0002: siapa saja orang di CV Maju Bersama, dan seperti apa alur kerja Excel + WhatsApp yang akan Anda ganti?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Perusahaan dan persona", "Peran sole dev") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="../index.html">← Indeks</a>
+  <a href="0002-cv-maju-bersama.html">0002 · CV Maju Bersama: empat persona dan alur kerja Excel + WhatsApp →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0001.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

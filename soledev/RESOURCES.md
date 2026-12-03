@@ -23,7 +23,7 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
 ## Bacaan (bukan untuk cite)
 
 - *The Mom Test* (Rob Fitzpatrick)
-  Use for: bertanya tentang kejadian nyata, bukan opini atau janji di masa depan (modul Menggali kebutuhan).
+  Use for: bertanya tentang kejadian nyata, bukan opini atau janji di masa depan (modul Menggali kebutuhan). Disarankan sebagai bacaan lanjutan di lesson 0001 (bab 1: pendapat dan permintaan fitur bukan bukti masalah) dan 0003 (pertanyaan untuk babak gali kebutuhan).
 - *Just Enough Requirements Management* (Alan M. Davis)
   Use for: requirement secukupnya dan triage scope (modul Menggali kebutuhan, Scope & estimasi).
 - *Shape Up* (Ryan Singer)
