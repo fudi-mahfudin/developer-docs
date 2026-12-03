@@ -51,7 +51,7 @@ Ronde interview tempat interviewer memerankan owner atau staf dengan permintaan 
 _Avoid_: case study (yang biasanya berupa soal tertulis)
 
 **Rubrik role-play**:
-Lima dimensi penilaian ronde role-play: menggali masalah, bahasa bisnis, scope dan trade-off, solusi yang bisa dirawat, kejujuran dan kendali (lesson 0003).
+Lima dimensi penilaian ronde role-play: menggali masalah, bahasa bisnis, scope dan trade-off, solusi yang bisa dirawat, kejujuran dan kendali. Tiap dimensi diberi skor 1–4; lolos kalau total ≥ 15 dari 20 dan tidak ada dimensi bernilai 1 (lesson 0003, 0039, 0040; ringkasannya di `reference/rubrik-role-play.html`).
 
 **Pendekatan berbasis skenario**:
 Cara menjawab "ceritakan saat…" tanpa STAR: jujur soal konteks, "pendekatan saya…" dengan skenario CV Maju Bersama, langkah berurutan, dan cara tahu berhasil. Tidak mengklaim pengalaman yang tidak ada (lesson 0003).
@@ -416,6 +416,8 @@ Satu halaman ke owner: ringkasan tiga baris, tabel sebelum/sesudah dalam jam dan
 ## Mock
 
 Slug topik bank soal modul ini: `mock-babak-gali` (0039), `mock-babak-scope-solusi` (0039), `mock-persona-baru` (0040), `mock-menilai-diri` (0040).
+
+Cheat sheet penutup track (dibaca ulang menjelang interview): `reference/pertanyaan-penggali.html` (pertanyaan per tahap wawancara 0004–0011 beserta versi buruknya), `reference/template-one-pager.html` (template catatan kebutuhan 0011 dan one-pager scope + estimasi 0017–0018, dengan contoh CV Maju Bersama), `reference/rubrik-role-play.html` (babak dan rubrik 0003 dengan skor 1–4, daftar periksa operasional 0027–0031).
 
 **Titik penilaian**:
 Momen di ronde role-play saat interviewer mencatat sinyal kuat atau lemah untuk satu butir rubrik, misalnya pertanyaan pertama, playback, atau saat owner menekan "sebulan bisa, kan?". Di transkrip 0039 setiap titik penilaian diberi catatan yang menyebut butir rubriknya (lesson 0039).

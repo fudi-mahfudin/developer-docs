@@ -22,4 +22,4 @@
 | Mock | 0039 | Transkrip mock 45 menit beranotasi rubrik (**±30 menit, pengecualian durasi**) |
 | Mock | 0040 | Mock latihan dengan persona baru, `timer.js` (**±45 menit, opsional, pengecualian durasi**) |
 
-Menjelang interview: baca ulang tiga reference di `reference/` (pertanyaan penggali, template one-pager, rubrik role-play), baca lagi transkrip 0039, lalu ulangi mock 0040.
+Menjelang interview: baca ulang tiga reference, [pertanyaan penggali](reference/pertanyaan-penggali.html) (per tahap wawancara, dengan versi buruknya), [template one-pager](reference/template-one-pager.html) (catatan kebutuhan + one-pager scope dan estimasi, dengan contoh CV Maju Bersama), dan [rubrik role-play](reference/rubrik-role-play.html) (skor 1–4 per dimensi + daftar periksa operasional), baca lagi [transkrip 0039](lessons/0039-mock-transkrip.html), lalu ulangi [mock 0040](lessons/0040-mock-latihan.html).

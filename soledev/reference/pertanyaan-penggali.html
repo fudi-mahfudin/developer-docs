@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Pertanyaan penggali per tahap wawancara</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body class="reference">
+<main>
+<div class="kicker">Reference · Sole Dev · Pertanyaan penggali</div>
+<h1>Pertanyaan penggali per tahap wawancara</h1>
+<p class="subtitle">Ringkasan satu halaman untuk dibaca ulang menjelang interview, dari modul Menggali kebutuhan
+(<a href="../lessons/0004-masalah-bukan-fitur.html">0004</a>–<a href="../lessons/0011-catatan-kebutuhan.html">0011</a>).
+Urutan tahapnya sama dengan latihan urutan alur wawancara di lesson 0011. Setiap tahap: kalimat yang dipakai, versi buruknya, dan apa yang dibuka kalimat itu.
+Contoh memakai CV Maju Bersama; ganti nama dan angkanya dengan persona yang Anda hadapi.</p>
+
+<p class="note">Alur: pembuka → kejadian nyata → akar masalah → dampak dalam jam dan rupiah → stakeholder dan pengambil keputusan → playback → langkah berikutnya.
+Di ronde 45 menit, tahap 1–6 mengisi babak gali kebutuhan (±20 menit) dan menentukan nilai dimensi rubrik terbesar, "menggali masalah".</p>
+
+<h2>1. Pembuka: dari fitur ke masalah</h2>
+<p>Dari <a href="../lessons/0004-masalah-bukan-fitur.html">0004</a>. Permintaan datang sebagai solusi ("bikin aplikasi stok seperti Toko Sumber Jaya"). Jangan menolak, jangan langsung merancang: minta izin bertanya, lalu tiga pertanyaan pembuka.</p>
+<table>
+  <thead><tr><th>Lakukan</th><th>Jangan</th><th>Membuka</th></tr></thead>
+  <tbody>
+    <tr><td>"Supaya yang saya buat benar-benar menyelesaikan masalahnya, boleh saya tanya dulu beberapa hal?"</td><td>"Bisa, Pak." lalu daftar fitur (login, barcode, notifikasi)</td><td>Izin dengan alasan yang berpihak pada persona</td></tr>
+    <tr><td>Pemicu: "Apa yang terjadi belakangan ini yang membuat Bapak memikirkan aplikasi stok?"</td><td>"Fiturnya apa saja?"</td><td>Kejadian nyata, bukan daftar fitur</td></tr>
+    <tr><td>Yang terdampak: "Siapa yang paling repot kalau stok salah, dan apa yang mereka lakukan sekarang?"</td><td>"Pokoknya seperti punya mereka, ya, Pak?"</td><td>Orang lain dan workaround</td></tr>
+    <tr><td>Ukuran selesai: "Kalau masalah ini beres, apa yang Bapak lihat berbeda?"</td><td>"Nanti mau ada laporan apa saja?"</td><td>Ukuran keberhasilan dalam bahasa owner ("tidak ada janji barang kosong")</td></tr>
+  </tbody>
+</table>
+
+<h2>2. Kejadian nyata: satu kejadian terakhir, digali sampai habis</h2>
+<p>Dari <a href="../lessons/0005-tanya-kejadian-nyata.html">0005</a>. Masa lalu punya fakta; masa depan hanya punya niat baik. Frekuensi ditanyakan setelah ada satu kejadian konkret.</p>
+<table>
+  <thead><tr><th>Lakukan</th><th>Jangan</th><th>Membuka</th></tr></thead>
+  <tbody>
+    <tr><td>"Kapan terakhir angka stok di Excel tidak cocok dengan barang di gudang?"</td><td>"Menurut Ibu, Excel stok ini bagaimana?" (opini)</td><td>Kejadian segar dengan urutan dan angka (Senin: Excel 120 sak, fisik 85)</td></tr>
+    <tr><td>Urutan: "Lalu apa yang Ibu lakukan?" "Sesudah itu?"</td><td>"Pasti repot ya kalau file-nya terkunci?" (menggiring)</td><td>Workaround yang tidak akan disebut kalau ditanya umum (buku catatan keluar)</td></tr>
+    <tr><td>Angka: "Berapa selisihnya waktu itu?" "Berapa lama sampai beres?"</td><td>"Sering tidak cocok?"</td><td>Besar masalah yang bisa diuji</td></tr>
+    <tr><td>Frekuensi, setelah ada kejadian: "Bulan ini sudah berapa kali seperti itu?"</td><td>Frekuensi sebagai pembuka</td><td>Seberapa sering (3× sebulan ketahuan pelanggan)</td></tr>
+    <tr><td>"Supaya tidak terulang, Ibu sekarang melakukan apa?"</td><td>"Kalau nanti ada aplikasi di HP, Ibu mau pakai tiap hari?" (hipotetis)</td><td>Kebiasaan nyata, bukan janji gratis</td></tr>
+    <tr><td>Bukti: "Masih ada catatannya? Boleh saya lihat atau foto?"</td><td>"Ibu butuh fitur apa saja?" (daftar keinginan)</td><td>Data asli (foto halaman buku hari Sabtu)</td></tr>
+    <tr><td>Saat dijawab pendapat: "Yang terakhir kacau itu kapan, Bu?"</td><td>Membantah "pokoknya kacau terus"</td><td>Kembali ke kejadian tanpa membuat persona defensif</td></tr>
+  </tbody>
+</table>
+
+<h2>3. Akar masalah: tanya berlapis sampai jawabannya bisa diubah</h2>
+<p>Dari <a href="../lessons/0006-akar-masalah.html">0006</a>. 5 whys dari satu kejadian, dengan kalimat ramah. Berhenti kalau jawabannya bisa diubah perusahaan <em>dan</em> menghentikan gejala. Uji: kalau hal ini besok hilang, apakah keluhannya ikut berhenti?</p>
+<table>
+  <thead><tr><th>Lakukan</th><th>Jangan</th><th>Membuka</th></tr></thead>
+  <tbody>
+    <tr><td>"Apa yang membuat 35 sak itu belum masuk Excel?" "Waktu itu kendalanya apa?"</td><td>"Kenapa? Kenapa? Kenapa?"</td><td>Rantai sebab tanpa terdengar menyalahkan</td></tr>
+    <tr><td>"Waktu itu Ibu lihat sendiri?" atau minta buktinya</td><td>Menerima dugaan sebagai sebab</td><td>Jawaban berupa fakta yang bisa dicek</td></tr>
+    <tr><td>Saat sampai di orang: "Apa yang membuat orang yang teliti pun bisa salah di sini?"</td><td>"Bisa, Pak, nanti ketahuan siapa yang salah input." (alat pengawas)</td><td>Akar di proses: barang keluar tidak bisa dicatat saat terjadi</td></tr>
+    <tr><td>Saat sampai di hal yang tidak bisa disentuh ("sinyal di proyek jelek"): catat sebagai batasan, cari akar di sisi yang bisa diubah</td><td>Berhenti di batasan, atau berhenti tepat di "kenapa" kelima</td><td>Akar yang membuka solusi murah</td></tr>
+  </tbody>
+</table>
+
+<h2>4. Dampak: hitung dalam jam dan rupiah, sebut asumsinya</h2>
+<p>Dari <a href="../lessons/0009-bahasa-bisnis.html">0009</a>. Omzet bukan laba. Angka yang dikoreksi owner menjadi angka milik owner.</p>
+<table>
+  <thead><tr><th>Lakukan</th><th>Jangan</th><th>Membuka</th></tr></thead>
+  <tbody>
+    <tr><td>"Margin semen kira-kira berapa persen, Pak? 10%, betul?"</td><td>"Kerugian Rp15 juta per bulan hilang." (omzet disebut rugi)</td><td>Laba hilang ±Rp1,5 juta/bulan, dengan asumsi yang bisa dikoreksi</td></tr>
+    <tr><td>"Berapa jam sehari Ibu mencocokkan order? Berapa malam lembur sebulan?"</td><td>"Nanti efisiensinya naik."</td><td>Jam × hari × biaya per jam (±66 jam/bulan × ±Rp37.500)</td></tr>
+    <tr><td>"Kalau dihitung dari gaji dan tunjangan, kira-kira berapa per jam?"</td><td>Menebak angka sendiri tanpa menyebut asumsi</td><td>Angka yang dipercaya owner</td></tr>
+    <tr><td>"Waktu Ibu bilang 'stok', maksudnya angka di Excel atau barang di rak?"</td><td>Menganggap "titipan" sinonim "stok"</td><td>Glosarium bersama: stok fisik, titipan, dijanjikan, stok bebas</td></tr>
+  </tbody>
+</table>
+
+<h2>5. Stakeholder dan pengambil keputusan</h2>
+<p>Dari <a href="../lessons/0008-banyak-stakeholder.html">0008</a>. Tanyakan pengambil keputusan sebelum ada konflik. Dev menyajikan trade-off, owner memutuskan.</p>
+<table>
+  <thead><tr><th>Lakukan</th><th>Jangan</th><th>Membuka</th></tr></thead>
+  <tbody>
+    <tr><td>"Selain Bu Rina dan Dodi, siapa lagi yang menyentuh order ini sebelum barang sampai?"</td><td>Hanya bertanya ke orang yang paling sering ditemui</td><td>Stakeholder tanpa nama (admin order)</td></tr>
+    <tr><td>"Kalau nanti kebutuhan Dodi dan Bu Sari berbeda, siapa yang Bapak mau memutuskan?"</td><td>Memutuskan sendiri, atau mengikuti suara paling keras</td><td>Peran yang jelas sejak awal</td></tr>
+    <tr><td>"Saya catat. Soal harga, ini perlu diputuskan Pak Hendra; saya bawa dua pilihannya minggu ini."</td><td>"Siap, Dod, harga boleh kosong." (mengiyakan tiap orang terpisah)</td><td>Konflik kecil dengan dua pilihan dan konsekuensi dalam menit dan rupiah</td></tr>
+    <tr><td>"Yang Ibu butuhkan sebenarnya harga, satuan, dan pelanggan yang benar, ya?"</td><td>Membawa "Dodi mau begini, Bu Sari mau begitu" mentah ke owner</td><td>Keinginan dipisahkan dari kebutuhan; sebagian besar konflik hilang</td></tr>
+  </tbody>
+</table>
+
+<h2>6. Playback: "jadi yang saya tangkap…", lalu minta koreksi</h2>
+<p>Dari <a href="../lessons/0011-catatan-kebutuhan.html">0011</a>. Singkat (masalah, akar, angka, siapa terdampak), dalam bahasa persona, menyebut yang belum diketahui, diakhiri pertanyaan terbuka. Playback kecil tiap topik selesai, satu playback utuh di akhir babak gali.</p>
+<table>
+  <thead><tr><th>Lakukan</th><th>Jangan</th><th>Membuka</th></tr></thead>
+  <tbody>
+    <tr><td>"Jadi yang saya tangkap: sales menjanjikan stok yang tidak ada, dua kali bulan ini, karena barang keluar baru dicatat sore."</td><td>"Jadi intinya Bapak mau sistem stok yang mudah dan cepat."</td><td>Pemahaman yang bisa dikoreksi, dengan angka</td></tr>
+    <tr><td>"Yang belum saya tahu: apakah spreadsheet sudah cukup."</td><td>Berlagak sudah tahu semuanya</td><td>Kejujuran; owner tahu apa yang masih terbuka</td></tr>
+    <tr><td>"Apa yang saya lewatkan atau salah tangkap, Pak?"</td><td>"Betul, kan, Pak?" (hanya mengundang "betul")</td><td>Koreksi dan kebutuhan baru ("satu lagi, piutang")</td></tr>
+    <tr><td>Permintaan baru: "Saya catat terpisah, kita bahas di urutan prioritas."</td><td>Menyelipkan permintaan baru diam-diam ke scope</td><td>Bahan prioritisasi, bukan scope creep</td></tr>
+  </tbody>
+</table>
+
+<h2>7. Langkah berikutnya: observasi, sketsa, catatan kebutuhan</h2>
+<p>Dari <a href="../lessons/0007-observasi-kerja.html">0007</a> dan <a href="../lessons/0010-validasi-dengan-sketsa.html">0010</a>. Orang tidak bisa menceritakan hal yang tidak mereka sadari; tugas nyata memperlihatkan perilaku, bukan niat.</p>
+<table>
+  <thead><tr><th>Lakukan</th><th>Jangan</th><th>Membuka</th></tr></thead>
+  <tbody>
+    <tr><td>"Saya cuma ikut melihat ya, Bu, kerja seperti biasa saja. Kalau ada jeda saya tanya sedikit."</td><td>"Kenapa ditulis di buku? Harusnya langsung ke Excel."</td><td>Workaround asli ("aman 70", palet "TITIPAN")</td></tr>
+    <tr><td>"Boleh saya foto lima surat jalan dan pesan WA seminggu?"</td><td>Merancang dari contoh karangan sendiri</td><td>Data asli (5 cara menulis "sak")</td></tr>
+    <tr><td>"Coba isi order yang tadi pagi kamu kirim lewat WA. Saya cuma lihat, tidak bantu."</td><td>"Ini desainnya. Bagus, kan?"</td><td>Di mana user berhenti (cari pelanggan, tanggal kirim)</td></tr>
+    <tr><td>"Tadi berhenti di bagian pelanggan, kenapa?"</td><td>"Bagus tidak?"</td><td>Perilaku, bukan pujian sopan</td></tr>
+    <tr><td>"Catatannya saya kirim ke WA Bapak hari ini, satu halaman."</td><td>Menutup tanpa langkah berikutnya</td><td>Catatan kebutuhan (<a href="template-one-pager.html">template one-pager</a>)</td></tr>
+  </tbody>
+</table>
+
+<p class="note">Cheat sheet lain: <a href="template-one-pager.html">template one-pager</a> · <a href="rubrik-role-play.html">rubrik role-play</a> · <a href="../index.html">Indeks</a></p>
+</main>
+</body>
+</html>

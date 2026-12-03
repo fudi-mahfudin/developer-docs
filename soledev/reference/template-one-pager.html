@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Template catatan kebutuhan dan one-pager scope</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body class="reference">
+<main>
+<div class="kicker">Reference · Sole Dev · Template one-pager</div>
+<h1>Template catatan kebutuhan dan one-pager scope</h1>
+<p class="subtitle">Ringkasan satu halaman untuk dibaca ulang menjelang interview atau take-home. Catatan kebutuhan menyepakati <em>masalah</em>
+(<a href="../lessons/0011-catatan-kebutuhan.html">0011</a>); one-pager menyepakati <em>pekerjaan</em>
+(<a href="../lessons/0018-kesepakatan-tertulis.html">0018</a>), dengan estimasi rentang dari <a href="../lessons/0017-estimasi-rentang.html">0017</a>.
+Masing-masing: template kosong, lalu contoh terisi untuk CV Maju Bersama.</p>
+
+<h2>1. Template catatan kebutuhan</h2>
+<table>
+  <thead><tr><th colspan="2">Catatan kebutuhan · &lt;nama masalah&gt; · &lt;perusahaan&gt; · versi &lt;n&gt;</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Masalah</strong></td><td>Satu atau dua kalimat, dengan angka: berapa kali, berapa jam, berapa rupiah, pelanggan mana yang hilang.</td></tr>
+    <tr><td><strong>Akar</strong></td><td>Sebab yang bisa diubah perusahaan dan, kalau diubah, menghentikan gejalanya. Bukan nama orang.</td></tr>
+    <tr><td><strong>Terdampak / memutuskan</strong></td><td>Siapa yang merasakan masalahnya (termasuk yang tanpa nama), dan siapa pengambil keputusan.</td></tr>
+    <tr><td><strong>Kebutuhan</strong></td><td>K1, K2, …: satu kebutuhan per baris, istilah dari glosarium bersama, masing-masing lolos enam karakteristik di bagian 5.</td></tr>
+    <tr><td><strong>Batasan</strong></td><td>Yang tidak bisa diubah: sinyal, HP pribadi, tidak ada staf IT lain.</td></tr>
+    <tr><td><strong>Bukti</strong></td><td>Observasi, foto data asli, hasil uji spreadsheet atau sketsa.</td></tr>
+    <tr><td><strong>Terbuka</strong></td><td>Keputusan yang belum diambil dan permintaan baru yang dibawa ke prioritisasi.</td></tr>
+  </tbody>
+</table>
+
+<h2>2. Contoh terisi: catatan kebutuhan CV Maju Bersama</h2>
+<table>
+  <thead><tr><th colspan="2">Catatan kebutuhan · Order dan stok bebas · CV Maju Bersama · versi 1</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Masalah</strong></td><td>Sales menjanjikan stok yang ternyata tidak ada (bulan ini 2 kali ketahuan pelanggan, 1 pelanggan pindah; laba hilang ±Rp1,5 juta/bulan dengan margin 8–10%). Bu Sari ±3 jam/hari mencocokkan order dengan surat jalan (±66 jam/bulan) plus 2–3 malam lembur.</td></tr>
+    <tr><td><strong>Akar</strong></td><td>(1) Barang keluar baru dicatat sore karena file stok terkunci saat dipakai cek stok. (2) Titipan tidak tercatat di Excel. (3) Order masuk lewat WA dengan satuan, harga, dan tanggal kirim yang tidak seragam.</td></tr>
+    <tr><td><strong>Terdampak / memutuskan</strong></td><td>Dodi dan sales lain, Bu Rina, Bu Sari, admin order. Keputusan: Pak Hendra.</td></tr>
+    <tr><td><strong>Kebutuhan</strong></td><td>K1. Barang keluar tercatat saat dimuat ke truk.<br>
+      K2. Titipan dicatat terpisah dari stok bebas.<br>
+      K3. Sales melihat stok bebas dari HP sebelum menjanjikan barang.<br>
+      K4. Order berisi pelanggan, barang, jumlah, dan satuan yang dipilih dari daftar.<br>
+      K5. Order punya tanggal kirim, bisa hari ini atau sesudahnya.<br>
+      K6. Harga nego wajib diisi sebelum order terkirim (keputusan Pak Hendra).<br>
+      K7. Order bisa diisi tanpa sinyal dan terkirim saat sinyal ada.<br>
+      K8. Order bisa dikirim dalam ±1 menit dari HP.</td></tr>
+    <tr><td><strong>Batasan</strong></td><td>Sinyal buruk di lokasi proyek; sales memakai HP sendiri; tidak ada staf IT selain dev.</td></tr>
+    <tr><td><strong>Bukti</strong></td><td>Observasi gudang (stok aman, titipan 60 sak); foto buku catatan keluar dan 5 surat jalan; uji spreadsheet seminggu: 37 dari 41 order masuk, 0 satuan salah, 4 gagal karena sinyal.</td></tr>
+    <tr><td><strong>Terbuka</strong></td><td>Apakah spreadsheet yang dirapikan sudah cukup, atau perlu aplikasi? Rekap piutang (permintaan Pak Hendra, dibawa ke prioritisasi).</td></tr>
+  </tbody>
+</table>
+<p class="note">Di modul Scope, kebutuhan akses dan keandalan ditambahkan sebagai K9–K12 (<a href="../lessons/0013-kebutuhan-non-fungsional.html">0013</a>): akun per orang, harga beli/margin dan harga nego hanya untuk yang berhak, order terkirim tidak hilang.</p>
+
+<h2>3. Template one-pager scope dan estimasi</h2>
+<table>
+  <thead><tr><th>Bagian</th><th>Isi</th><th>Asalnya</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Masalah</strong></td><td>Dari catatan kebutuhan, dengan angka</td><td>0011</td></tr>
+    <tr><td><strong>Tujuan</strong></td><td>Ukuran selesai dalam bahasa owner</td><td>0004, 0011</td></tr>
+    <tr><td><strong>Scope</strong></td><td>Irisan pertama end-to-end: alur, user, barang/lokasi (lebar), nomor kebutuhan</td><td><a href="../lessons/0014-mvp-irisan-pertama.html">0014</a>, <a href="../lessons/0012-user-story-dan-kriteria.html">0012</a></td></tr>
+    <tr><td><strong>Tidak termasuk</strong></td><td>Should/Could/Won't, change request yang ditunda beserta cara sementaranya</td><td><a href="../lessons/0015-prioritisasi.html">0015</a>, <a href="../lessons/0016-belum-sekarang.html">0016</a></td></tr>
+    <tr><td><strong>Jadwal</strong></td><td>Urutan minggu, titik pembaruan, pilot, keputusan perluasan</td><td>0017</td></tr>
+    <tr><td><strong>Estimasi</strong></td><td>Rentang dari potongan pekerjaan (hari kerja), dikonversi dengan hari proyek per minggu; sebut angka untuk rencana (batas atas)</td><td>0017</td></tr>
+    <tr><td><strong>Asumsi</strong></td><td>Waktu dev untuk proyek vs dukungan harian, waktu user, alat yang dikuasai, tidak ada CR tanpa perubahan tertulis</td><td>0017</td></tr>
+    <tr><td><strong>Risiko</strong></td><td>Yang bisa membuat asumsi salah, dan mitigasinya (kabar paling lambat di titik pembaruan)</td><td>0017</td></tr>
+    <tr><td><strong>Definisi selesai</strong></td><td>Criteria dicentang user; pilot dengan ukuran selesai; backup diuji restore; panduan + pelatihan</td><td>0018</td></tr>
+    <tr><td><strong>Pertanyaan terbuka</strong></td><td>Yang masih perlu dijawab owner</td><td>0018</td></tr>
+    <tr><td><strong>Persetujuan</strong></td><td>Siapa menyetujui, lewat apa; perubahan scope lewat change request, perubahan estimasi tertulis</td><td>0015, 0016</td></tr>
+  </tbody>
+</table>
+<p>Cara membuat estimasi: pecah irisan menjadi potongan beberapa hari → beri rentang tiap potongan → hitung waktu Anda yang sebenarnya → tulis asumsi dan risiko → jangan menjawab di tempat ("beri saya waktu sampai besok").
+Rentang lebar di awal itu jujur (cone of uncertainty); gantinya, janjikan <strong>titik pembaruan</strong>.</p>
+
+<h2>4. Contoh terisi: one-pager CV Maju Bersama</h2>
+<table>
+  <thead><tr><th colspan="2">One-pager scope · Order sampai barang dimuat (irisan pertama) · CV Maju Bersama · versi 1</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Masalah</strong></td><td>Sales menjanjikan stok yang ternyata tidak ada (bulan ini 2 kali ketahuan, 1 pelanggan pindah ke Toko Sumber Jaya; laba hilang ±Rp1,5 juta/bulan). Bu Sari ±3 jam/hari mencocokkan order dan menelepon sales soal harga.</td></tr>
+    <tr><td><strong>Tujuan</strong></td><td>Tidak ada janji barang kosong dari sales yang memakai sistem; Bu Sari tidak perlu menelepon soal harga dan satuan.</td></tr>
+    <tr><td><strong>Scope</strong></td><td>Sales mengirim order dari HP (pelanggan, barang, satuan dari daftar, tanggal kirim, harga nego wajib) dan melihat stok bebas; titipan terpisah; Bu Rina mencatat muat, termasuk muat sebagian; Bu Sari melihat order dan harga nego; akun per orang dengan hak lihat sesuai peran; isian tidak hilang saat sinyal putus; backup harian. Lebar: Dodi + 1 sales, 30 barang paling laku, satu gudang. (K1–K12; K7 versi sederhana.)</td></tr>
+    <tr><td><strong>Tidak termasuk</strong></td><td>Rekap piutang (urutan berikutnya, keputusan Pak Hendra); sinkronisasi penuh tanpa sinyal; invoice otomatis; notifikasi WA ke pelanggan (sementara: template WA oleh admin order, CR #3); laporan penjualan; aplikasi untuk pelanggan; barang di luar 30 teratas (tetap lewat WA sampai perluasan).</td></tr>
+    <tr><td><strong>Jadwal</strong></td><td>Minggu 1–2: data barang dan pelanggan bersih, form order dicoba Dodi; <em>titik pembaruan estimasi di akhir minggu 2</em>. Minggu 3–5: stok bebas, titipan, pencatatan muat. Minggu terakhir: uji dengan acceptance criteria bersama Bu Rina dan Dodi. Lalu pilot 2 minggu. Lalu keputusan perluasan ke semua sales.</td></tr>
+    <tr><td><strong>Estimasi</strong></td><td>4–7 minggu sampai pilot dimulai (16–28 hari kerja, 4 hari proyek per minggu). Untuk rencana: pakai 7 minggu. Rinciannya di bawah.</td></tr>
+    <tr><td><strong>Asumsi</strong></td><td>Dev 4 hari/minggu di proyek, 1 hari dukungan harian; Bu Rina ±2 jam/minggu; dev memakai alat yang sudah dikuasainya; tidak ada change request yang masuk irisan ini tanpa mengubah jadwal secara tertulis.</td></tr>
+    <tr><td><strong>Risiko</strong></td><td>Data Excel lebih kotor dari contoh; dev sakit atau gangguan besar di sistem lama. Mitigasi: kabar paling lambat di titik pembaruan, bukan di akhir.</td></tr>
+    <tr><td><strong>Definisi selesai</strong></td><td>(1) Semua acceptance criteria dicoba dan dicentang Bu Rina, Dodi, atau Bu Sari. (2) Pilot 2 minggu: 0 janji barang kosong dari dua sales pilot, Bu Sari tidak menelepon soal harga untuk order mereka. (3) Backup harian berjalan dan sudah sekali diuji dipulihkan. (4) Panduan satu halaman untuk sales dan gudang; Bu Rina dan dua sales pilot sudah dilatih.</td></tr>
+    <tr><td><strong>Pertanyaan terbuka</strong></td><td>Siapa sales kedua untuk pilot (usul: yang paling sering ke lokasi proyek)?</td></tr>
+    <tr><td><strong>Persetujuan</strong></td><td>Disetujui Pak Hendra (balasan WA). Perubahan scope lewat change request; perubahan estimasi diberitahukan tertulis.</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Potongan pekerjaan (rincian estimasi)</th><th>Hari kerja</th></tr></thead>
+  <tbody>
+    <tr><td>Membersihkan daftar 30 barang dan ±60 pelanggan dari Excel bersama Bu Rina</td><td>2–4</td></tr>
+    <tr><td>Form order dari HP (K4–K6, K8) dan akun per orang (K9–K11)</td><td>4–7</td></tr>
+    <tr><td>Stok bebas dan titipan terlihat dari HP (K2, K3)</td><td>3–5</td></tr>
+    <tr><td>Pencatatan muat di gudang, termasuk muat sebagian (K1)</td><td>2–4</td></tr>
+    <tr><td>Isian tidak hilang saat sinyal putus (K7 sederhana) dan backup harian (K12)</td><td>2–3</td></tr>
+    <tr><td>Uji bersama Bu Rina dan Dodi memakai acceptance criteria, lalu perbaikan</td><td>3–5</td></tr>
+    <tr><td><strong>Total</strong></td><td><strong>16–28 hari kerja ≈ 4–7 minggu</strong></td></tr>
+  </tbody>
+</table>
+<p><strong>Titik pembaruan:</strong> akhir minggu ke-2, setelah data bersih dan form order dicoba Dodi.</p>
+<p>Saat menyampaikan: owner hampir selalu mendengar angka terkecil ("jadi empat minggu, ya"). Jawab dengan angka untuk rencana (tujuh minggu), asumsi utama dalam bahasa owner, dan titik pembaruan: "akhir minggu kedua saya kabari rentang yang lebih sempit."</p>
+
+<h2>5. Periksa setiap baris kebutuhan</h2>
+<p>Standar rekayasa kebutuhan ISO/IEC/IEEE 29148 memuat karakteristik requirement yang baik<sup class="cite"><a href="https://www.iso.org/standard/72089.html">[1]</a></sup><sup class="cite"><a href="https://standards.ieee.org/ieee/29148/6937/">[2]</a></sup>. Enam yang dipakai di lesson 0011:</p>
+<table>
+  <thead><tr><th>Karakteristik</th><th>Belum baik</th><th>Sudah baik</th></tr></thead>
+  <tbody>
+    <tr><td>Necessary (perlu)</td><td>"Ada logo kantor di form"</td><td>"Satuan dipilih dari daftar"</td></tr>
+    <tr><td>Unambiguous (tidak ambigu)</td><td>"Sales bisa lihat stok"</td><td>"Sales melihat stok bebas"</td></tr>
+    <tr><td>Singular (tunggal)</td><td>"Form order cepat dan bisa offline dan cetak invoice"</td><td>Tiga baris terpisah</td></tr>
+    <tr><td>Complete (lengkap)</td><td>"Ada tanggal"</td><td>"Order punya tanggal kirim, bisa hari ini atau sesudahnya"</td></tr>
+    <tr><td>Feasible (bisa dicapai)</td><td>"Stok selalu 100% akurat"</td><td>"Barang keluar tercatat saat dimuat ke truk"</td></tr>
+    <tr><td>Verifiable (bisa diperiksa)</td><td>"Order mudah diisi"</td><td>"Order bisa dikirim dalam ±1 menit dari HP"</td></tr>
+  </tbody>
+</table>
+
+<h2>6. Kalau dipakai untuk take-home</h2>
+<ul>
+  <li>Mulai dari masalah dengan angka yang ada di brief, bukan dari stack teknologi.</li>
+  <li>Tulis asumsi untuk setiap informasi yang tidak ada di brief, misalnya "Asumsi: ±10 user, karena brief tidak menyebut jumlah sales".</li>
+  <li>Selalu ada bagian "Tidak termasuk" dan estimasi rentang.</li>
+  <li>Tutup dengan pertanyaan yang akan Anda ajukan ke owner, sebagai ganti wawancara yang tidak bisa dilakukan.</li>
+  <li>Tetap satu halaman. Bacakan bersama owner, mulai dari "Tidak termasuk", lalu minta persetujuan tertulis (balasan WA cukup).</li>
+</ul>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://www.iso.org/standard/72089.html">[1] ISO/IEC/IEEE 29148:2018 — Systems and software engineering — Life cycle processes — Requirements engineering (halaman resmi ISO)</a> ·
+  <a href="https://standards.ieee.org/ieee/29148/6937/">[2] IEEE/ISO/IEC 29148-2018 (halaman resmi IEEE Standards Association)</a>
+</p>
+<p class="note">Cheat sheet lain: <a href="pertanyaan-penggali.html">pertanyaan penggali</a> · <a href="rubrik-role-play.html">rubrik role-play</a> · <a href="../index.html">Indeks</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · Rubrik role-play dan daftar periksa operasional</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body class="reference">
+<main>
+<div class="kicker">Reference · Sole Dev · Rubrik role-play</div>
+<h1>Rubrik role-play dan daftar periksa operasional</h1>
+<p class="subtitle">Ringkasan satu halaman untuk dibaca ulang menjelang interview. Babak dan rubrik dari <a href="../lessons/0003-ronde-role-play.html">0003</a>,
+skala skor dari mock <a href="../lessons/0039-mock-transkrip.html">0039</a> dan <a href="../lessons/0040-mock-latihan.html">0040</a>, daftar periksa
+operasional dari modul Delivery &amp; operasional (<a href="../lessons/0027-backup-dan-restore.html">0027</a>–<a href="../lessons/0031-insiden-seorang-diri.html">0031</a>).
+Pakai bagian 2 untuk menilai rekaman mock Anda, dan bagian 3 saat interviewer bertanya "bagaimana dengan backup / keamanan / kalau sistem down?".</p>
+
+<h2>1. Babak ronde 45 menit</h2>
+<table>
+  <thead><tr><th>Babak</th><th>±Menit</th><th>Yang harus terjadi</th></tr></thead>
+  <tbody>
+    <tr><td>Pembuka</td><td>5</td><td>Minta izin bertanya; pemicu, yang terdampak, ukuran selesai. Belum bicara solusi.</td></tr>
+    <tr><td>Gali kebutuhan</td><td>20</td><td>Kejadian terakhir, akar, dampak jam dan rupiah, stakeholder dan pengambil keputusan, lalu playback (<a href="pertanyaan-penggali.html">pertanyaan penggali</a>)</td></tr>
+    <tr><td>Scope + estimasi</td><td>10</td><td>Irisan pertama, yang tidak termasuk, estimasi rentang dengan asumsi dan titik pembaruan (<a href="template-one-pager.html">template one-pager</a>)</td></tr>
+    <tr><td>Solusi + risiko</td><td>7</td><td>Pilihan termurah (termasuk beli atau tetap di spreadsheet), cara merawatnya sendiri, risiko dan cadangannya (bagian 3)</td></tr>
+    <tr><td>Penutup</td><td>3</td><td>Rangkuman, langkah berikutnya, pertanyaan Anda untuk interviewer</td></tr>
+  </tbody>
+</table>
+
+<h2>2. Rubrik lima dimensi, skor 1–4</h2>
+<table>
+  <thead><tr><th>Dimensi rubrik</th><th>Sinyal kuat (skor 4)</th><th>Sinyal lemah (skor 1)</th><th>Kalau lemah, baca ulang</th></tr></thead>
+  <tbody>
+    <tr><td>Menggali masalah</td><td>Bertanya kejadian terakhir, angka, siapa yang terdampak</td><td>Bertanya "fiturnya apa saja?" lalu mencatat daftar</td><td>0004, 0005, 0006, 0008</td></tr>
+    <tr><td>Bahasa bisnis</td><td>Bicara dalam jam, rupiah, pelanggan; istilah teknis dijelaskan</td><td>Jargon tanpa penjelasan</td><td>0009, 0011</td></tr>
+    <tr><td>Scope dan trade-off</td><td>Irisan pertama yang kecil, menyebut yang tidak termasuk</td><td>Menyanggupi semua, estimasi satu angka pasti</td><td>0014, 0016, 0017</td></tr>
+    <tr><td>Solusi yang bisa dirawat</td><td>Pilihan termurah, termasuk beli atau tetap di spreadsheet</td><td>Stack favorit tanpa alasan bisnis</td><td>0020, 0021, 0022, 0036</td></tr>
+    <tr><td>Kejujuran dan kendali</td><td>Mengaku belum tahu lalu menyebut cara mencari tahu; merangkum di akhir</td><td>Mengarang jawaban, percakapan berputar tanpa arah</td><td>0003, 0011, transkrip 0039</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Skala per dimensi:</strong> 1 sinyal lemah; 2 sinyal kuat dan lemah sama banyak; 3 hampir selalu kuat dengan satu-dua selip; 4 kuat konsisten.</li>
+  <li><strong>Lolos:</strong> total ≥ 15 dari 20 <em>dan</em> tidak ada dimensi bernilai 1. Satu dimensi bernilai 1 berarti belum lolos, berapa pun totalnya.</li>
+  <li><strong>Bukti:</strong> satu kalimat per dimensi (menit berapa, kalimat apa). Contoh skor lengkap: ringkasan di akhir transkrip 0039 (18 dari 20).</li>
+  <li><strong>Melapor:</strong> tempel "Hasil Mock 0040 Sole Dev" ke agent (format di lesson 0040). Dimensi bernilai 1–2 dicatat sebagai dimensi lemah, lalu baca ulang lesson di kolom terakhir.</li>
+</ul>
+
+<h2>3. Daftar periksa operasional</h2>
+<p>Dipakai di babak solusi + risiko dan untuk pertanyaan "bagaimana kamu…". Jawaban kuat menyebut apa yang dicek, siapa yang menerima, dan apa tindakannya, bukan daftar teknologi.</p>
+
+<h3>Backup dan restore (<a href="../lessons/0027-backup-dan-restore.html">0027</a>)</h3>
+<ul>
+  <li>Daftar yang di-backup: database aplikasi, rahasia dan kunci enkripsi backup, kode dan catatan keputusan, Excel lama yang dibekukan. Server tidak perlu; bisa dibuat ulang dari kode.</li>
+  <li>Aturan 3-2-1: 3 salinan, 2 jenis media, 1 offsite<sup class="cite"><a href="https://www.cisa.gov/sites/default/files/publications/data_backup_options.pdf">[1]</a></sup>; plus satu salinan offline dan terenkripsi<sup class="cite"><a href="https://www.cisa.gov/stopransomware/ransomware-guide">[2]</a></sup>.</li>
+  <li>Salinan di akun atas nama perusahaan, kunci enkripsi di password manager perusahaan, bukan di laptop dev.</li>
+  <li>Lakukan uji restore berkala ke tempat terpisah, dicatat: lama pemulihan, yang dicek, masalah, tindakan. Langkah pemulihan tertulis.</li>
+  <li>Ke owner: berapa data yang paling banyak bisa hilang, berapa lama sampai pulih (bukan "aman, ada snapshot").</li>
+</ul>
+
+<h3>Monitoring (<a href="../lessons/0028-monitoring-sederhana.html">0028</a>)</h3>
+<ul>
+  <li>Apakah hidup: uptime check dari internet, alert kalau gagal dua kali berturut-turut.</li>
+  <li>Apakah sehat: alert kalau error melonjak dalam beberapa menit.</li>
+  <li>Apakah dipakai: pemeriksaan bisnis, misalnya nol order sampai pukul sembilan di hari kerja; backup tadi malam ada.</li>
+  <li>Setiap alert menuntut tindakan, punya penerima dan tindakan tertulis; domain dan tagihan juga ke owner.</li>
+  <li>Log cukup untuk menelusuri (waktu, akun, aksi, nomor order, error), tanpa password atau data pelanggan yang tidak perlu, disimpan terbatas.</li>
+</ul>
+
+<h3>Akun dan akses (<a href="../lessons/0029-keamanan-dasar.html">0029</a>)</h3>
+<ul>
+  <li>Akun per orang, tidak ada akun bersama per bagian.</li>
+  <li>Least privilege: hak akses dibatasi pada yang minimum untuk tugasnya<sup class="cite"><a href="https://csrc.nist.gov/glossary/term/least_privilege">[3]</a></sup>; matriks akses disetujui owner.</li>
+  <li>MFA untuk akun layanan (hosting, database, domain, repository, email, password manager) dan akun yang melihat data sensitif<sup class="cite"><a href="https://www.cisa.gov/MFA">[4]</a></sup>.</li>
+  <li>Password berbeda dan kuat untuk setiap akun lewat password manager perusahaan<sup class="cite"><a href="https://www.cisa.gov/secure-our-world/use-strong-passwords">[5]</a></sup>, dengan akses darurat untuk owner.</li>
+  <li>Checklist offboarding di hari terakhir: akun dinonaktifkan (bukan dihapus), sesi di HP dikeluarkan, password bersama diganti, daftar akun dicek ulang.</li>
+</ul>
+
+<h3>Data pribadi (<a href="../lessons/0030-data-pribadi.html">0030</a>)</h3>
+<ul>
+  <li>Inventaris data pribadi: data apa, subjek, untuk apa, dasar pemrosesan, siapa boleh melihat, retensi. Data yang tidak dibutuhkan tidak dikumpulkan.</li>
+  <li>UU PDP: perusahaan adalah pengendali; dasar pemrosesan dan prinsip terbatas, sesuai tujuan, aman, retensi; akses subjek dan pemberitahuan kegagalan pelindungan paling lambat 3 x 24 jam<sup class="cite"><a href="https://peraturan.go.id/id/uu-no-27-tahun-2022">[6]</a></sup>.</li>
+  <li>Permintaan memakai data untuk tujuan lain: tanyakan dasar pemrosesan, owner memutuskan, persetujuan dicatat.</li>
+  <li>Kalau bocor: hentikan penyebaran, kabari owner hari itu, kumpulkan data apa, kapan, bagaimana; owner dan konsultan memutuskan pemberitahuan.</li>
+  <li>Sebut batas peran Anda: ini bukan nasihat hukum.</li>
+</ul>
+
+<h3>Insiden seorang diri (<a href="../lessons/0031-insiden-seorang-diri.html">0031</a>)</h3>
+<ol>
+  <li>Pastikan masalahnya dan ukur dampak: siapa, sejak kapan, apa yang tidak bisa (triage berat / sedang / ringan).</li>
+  <li>Kabari staf sebelum memperbaiki: cara kerja sementara (rencana kembali, misalnya WA) dan jam kabar berikutnya.</li>
+  <li>Kabari owner singkat dalam bahasa bisnis.</li>
+  <li>Pulihkan layanan dulu, misalnya rollback ke versi sebelumnya; akar masalah setelah tenang.</li>
+  <li>Pastikan pulih dari HP user dan cocokkan data yang masuk lewat jalan lain.</li>
+  <li>Umumkan selesai.</li>
+  <li>Tulis postmortem ringan tanpa menyalahkan: dampak, kronologi, penyebab, kenapa lolos, tindakan dengan penanggung jawab dan tanggal.</li>
+</ol>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://www.cisa.gov/sites/default/files/publications/data_backup_options.pdf">[1] US-CERT/CISA — Data Backup Options (2012)</a> ·
+  <a href="https://www.cisa.gov/stopransomware/ransomware-guide">[2] CISA — #StopRansomware Guide</a> ·
+  <a href="https://csrc.nist.gov/glossary/term/least_privilege">[3] NIST CSRC Glossary — least privilege</a> ·
+  <a href="https://www.cisa.gov/MFA">[4] CISA — More than a Password (MFA)</a> ·
+  <a href="https://www.cisa.gov/secure-our-world/use-strong-passwords">[5] CISA — Use Strong Passwords</a> ·
+  <a href="https://peraturan.go.id/id/uu-no-27-tahun-2022">[6] UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (peraturan.go.id)</a>
+</p>
+<p class="note">Cheat sheet lain: <a href="pertanyaan-penggali.html">pertanyaan penggali</a> · <a href="template-one-pager.html">template one-pager</a> · <a href="../index.html">Indeks</a></p>
+</main>
+</body>
+</html>
