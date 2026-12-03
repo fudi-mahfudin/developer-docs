@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0023 · Data lama dan integrasi: migrasi dari Excel, data kotor, WA, akuntansi</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0023 · Sole Dev · Modul Keputusan teknis · ±20 menit</div>
+  <h1>Data lama dan integrasi: migrasi dari Excel, data kotor, WA, akuntansi</h1>
+  <p class="subtitle">Aplikasi baru dengan data lama yang salah tetap menjanjikan barang kosong. Pindahkan data sesedikit mungkin, bersihkan bersama pemiliknya, dan sambungkan sistem dengan cara paling sederhana yang cukup.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa merencanakan migrasi data Excel CV Maju Bersama (profil, aturan pembersihan bersama Bu Rina,
+  tabel pemetaan, migrasi uji, rekonsiliasi), lalu memilih tingkat integrasi dengan WhatsApp dan software akuntansi berdasarkan sumber
+  kebenaran tiap data.
+</div>
+
+<h2>1. Migrasi: pindahkan yang dibutuhkan irisan, bukan semuanya</h2>
+<p>
+  <strong>Migrasi data</strong> adalah memindahkan data dari sistem lama (di sini: Excel stok Bu Rina dan daftar pelanggan sales) ke sistem baru.
+  Data lama hampir selalu <strong>data kotor</strong>: satu barang ditulis beberapa cara, satuan tidak seragam, angka yang sudah diketahui salah,
+  catatan diselipkan di sel. Lesson 0007 sudah menemukan satuan semen ditulis lima cara di WA.
+</p>
+<p>Langkahnya:</p>
+<ol>
+  <li><strong>Salin, jangan ubah aslinya.</strong> File Excel asli disimpan hanya-baca sebagai pegangan kalau ada yang dipertanyakan.</li>
+  <li><strong>Profil dulu.</strong> Hitung masalahnya sebelum membersihkan: berapa baris, berapa duplikat, berapa penulisan satuan, berapa angka mustahil.</li>
+  <li><strong>Batasi ke irisan.</strong> Irisan pertama hanya butuh 30 barang paling laku dan pelanggan dua sales pilot (0014). Sisa ±400 jenis barang dibersihkan saat perluasan.</li>
+  <li><strong>Aturan pembersihan disepakati pemilik data.</strong> Bu Rina yang tahu bahwa "dus" pada semen adalah salah ketik. Dev tidak menebak.</li>
+  <li><strong>Tabel pemetaan</strong>: nilai lama → nilai baru, ditulis dan disimpan, supaya bisa diulang dan diperiksa.</li>
+  <li><strong>Migrasi uji</strong> ke salinan sistem baru, lalu <strong>rekonsiliasi</strong>: cocokkan jumlah dan total dengan sumber yang dipercaya.</li>
+  <li><strong>Hari pindah</strong> dengan stok awal dari hitung fisik. Alur cutover lengkap dibahas di lesson 0026.</li>
+</ol>
+<p>
+  Satu keputusan penting: <strong>angka stok tidak dipindahkan dari Excel</strong>. Excel sudah terbukti berbeda dari fisik (120 sak di Excel,
+  85 di gudang). Stok awal 30 barang diambil dari hitung fisik pada hari Minggu, saat gudang sepi. Data yang sudah diketahui salah tidak
+  menjadi benar karena pindah ke aplikasi.
+</p>
+
+<h2>2. Contoh lengkap: profil, pemetaan, rekonsiliasi</h2>
+<p>Artefak jadi. Profil sheet "Stok" (salinan Excel Bu Rina):</p>
+<ul>
+  <li>431 baris barang; 36 di antaranya barang yang sama dengan tulisan berbeda, jadi ±395 jenis.</li>
+  <li>Kolom satuan berisi 9 penulisan untuk 4 satuan sebenarnya.</li>
+  <li>19 barang tanpa harga, 3 barang dengan stok negatif, 11 sel berisi catatan ("titipan", "rusak 2").</li>
+  <li>Dari 30 barang irisan: 7 punya tulisan ganda, 2 punya catatan titipan di sel.</li>
+</ul>
+<table>
+  <thead><tr><th>Nilai lama</th><th>Nilai baru</th><th>Baris</th><th>Dasar</th></tr></thead>
+  <tbody>
+    <tr><td>"sak", "SAK", "zak", "sack"</td><td>sak</td><td>212</td><td>Aturan umum, disetujui Bu Rina</td></tr>
+    <tr><td>"dus", "bks" pada barang semen</td><td>sak</td><td>6</td><td>Dicek satu per satu dengan Bu Rina: salah ketik dari pesan sales</td></tr>
+    <tr><td>"Semen PC 40kg", "SEMEN PC 40 KG", "semen pc40"</td><td>Semen PC 40 kg (satu barang)</td><td>3 → 1</td><td>Bu Rina memastikan barangnya sama</td></tr>
+    <tr><td>Stok negatif (−5, −12, −3)</td><td>Dari hitung fisik</td><td>3</td><td>Angka mustahil; tidak dipakai</td></tr>
+    <tr><td>Catatan "titipan" di sel stok</td><td>Catatan titipan terpisah (K2)</td><td>2</td><td>60 sak titipan sudah lunas, tidak boleh terlihat sebagai stok bebas</td></tr>
+    <tr><td>Harga kosong</td><td>Ditanyakan ke Pak Hendra</td><td>19</td><td>Hanya yang termasuk 30 barang irisan; sisanya menunggu perluasan</td></tr>
+  </tbody>
+</table>
+<p>
+  Daftar ±60 pelanggan Dodi tidak dimigrasi otomatis: Dodi dan admin order mengetiknya ulang dalam satu sore sambil membuang pelanggan yang
+  sudah tidak aktif. Untuk data sekecil itu, mengetik ulang lebih murah dan lebih bersih daripada menulis skrip.
+</p>
+<p><strong>Rekonsiliasi</strong> setelah migrasi uji: 30 barang di sistem = 30 barang di daftar irisan; stok tiap barang = lembar hitung fisik yang ditandatangani Bu Rina; titipan 60 sak tampil terpisah; harga semen Rp62.000/sak sama dengan daftar harga Pak Hendra. Satu selisih (besi beton 10 mm: 2 batang) dicatat dan dijelaskan Bu Rina sebelum hari pindah.</p>
+<p>Percakapan saat menyusun tabel pemetaan:</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Bu, ada enam baris semen dengan satuan "dus" dan "bks". Semen ada yang dijual per dus?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Tidak ada, Mas. Itu sales salah ketik waktu kirim WA, terus saya salin apa adanya. Semua sak.</p>
+  <p class="transcript-note">Dev bertanya ke pemilik data alih-alih menebak. Aturan yang lahir dari jawaban ini masuk tabel pemetaan beserta dasarnya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Untuk stok awal, saya usul kita tidak pakai angka Excel. Hari Minggu kita hitung fisik tiga puluh barang itu berdua, Ibu tanda tangani lembarnya, dan itu yang masuk sistem.</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Setuju. Excel itu memang sudah tidak saya percaya, makanya saya pakai "aman 70".</p>
+  <p class="transcript-note">Workaround "aman 70" dari lesson 0007 adalah bukti bahwa angka lama tidak dipercaya pemiliknya sendiri. Migrasi tidak boleh membawanya masuk.</p>
+</div>
+
+<h2>3. Integrasi: tingkat paling sederhana yang cukup</h2>
+<p>
+  <strong>Integrasi</strong> adalah membuat dua sistem bertukar data. Setiap integrasi adalah bagian yang bisa rusak dan harus dirawat seorang
+  diri, jadi mulailah dari tingkat paling sederhana. Sebelum memilih tingkat, tetapkan <strong>sumber kebenaran</strong>: untuk setiap jenis data,
+  satu sistem yang memegang versi resmi. Sistem lain hanya menerima salinan. Hindari sinkronisasi dua arah; di situ data berbeda paling sering muncul.
+</p>
+<table>
+  <thead><tr><th>Data</th><th>Sumber kebenaran</th><th>Yang lain menerima</th></tr></thead>
+  <tbody>
+    <tr><td>Stok, titipan, muat</td><td>Aplikasi order–stok (Bu Rina)</td><td>Tidak ada</td></tr>
+    <tr><td>Order dan harga nego</td><td>Aplikasi order–stok (sales)</td><td>Software akuntansi: salinan order terkirim</td></tr>
+    <tr><td>Pelanggan</td><td>Aplikasi order–stok (admin order)</td><td>Software akuntansi: salinan nama dan alamat</td></tr>
+    <tr><td>Invoice dan piutang</td><td>Software akuntansi (Bu Sari)</td><td>Tidak disalin balik pada tahap ini</td></tr>
+  </tbody>
+</table>
+<p><strong>WhatsApp.</strong> Kebutuhan yang ada: memberi tahu pelanggan bahwa barang sudah dimuat (CR #3, sekarang admin order mengirim dari template). Tiga tingkat:</p>
+<ol>
+  <li><strong>Tanpa integrasi</strong>: admin order menyalin template ke WA. Itu yang berjalan sekarang.</li>
+  <li><strong>Tautan click-to-chat</strong>: tombol di aplikasi membuka WA dengan nomor pelanggan dan pesan yang sudah terisi, memakai format
+    <code>https://wa.me/&lt;nomor&gt;?text=&lt;pesan&gt;</code> dengan nomor dalam format internasional tanpa nol di depan<sup class="cite"><a href="https://faq.whatsapp.com/5913398998672934">[1]</a></sup>.
+    Admin order tinggal menekan kirim. Tanpa API dan tanpa biaya tambahan.</li>
+  <li><strong>WhatsApp Business Platform</strong>: aplikasi mengirim pesan sendiri lewat API. Pesan yang memulai percakapan di luar jendela
+    layanan 24 jam harus memakai template yang disetujui, dan biaya dihitung per pesan terkirim<sup class="cite"><a href="https://developers.facebook.com/docs/whatsapp/pricing">[2]</a></sup>.
+    Ada urusan pendaftaran, template, dan tagihan yang harus dirawat.</li>
+</ol>
+<p>Rekomendasi: tingkat 2 setelah irisan pertama berjalan; tingkat 3 hanya kalau jumlah pesan membuat admin order kewalahan.</p>
+<p>
+  <strong>Akuntansi.</strong> Software akuntansi SaaS untuk Bu Sari (keputusan 0020) menerima order terkirim. Mulai dengan ekspor file
+  (misalnya CSV) dari aplikasi order–stok, diimpor Bu Sari sekali sehari, kalau software yang dipilih punya fitur impor menurut
+  dokumentasinya. Sambungan API otomatis baru dipertimbangkan kalau impor manual memakan waktu Bu Sari lebih dari beberapa menit per hari.
+</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Bu Sari</span> Nanti order dari aplikasimu otomatis masuk ke software akuntansi saya, kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Untuk awal saya usul Ibu tekan "impor" sekali sehari, Bu, dari file yang dibuat aplikasi. Kira-kira dua menit. Kalau dua minggu berjalan dan itu merepotkan, baru saya sambungkan otomatis. Sambungan otomatis bisa rusak diam-diam, dan saya satu-satunya yang menjaganya.</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Dua menit dibanding tiga jam sekarang, tidak apa-apa.</p>
+</div>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: impor semua, malam itu juga, tanpa pemilik data</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak Hendra, semalam semua 431 baris Excel sudah saya impor ke aplikasi. Hari ini sales bisa langsung pakai.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Pak, di aplikasi semen masih 120 sak, saya sudah janji 40 ke kontraktor. Bu Rina bilang di gudang tinggal 85, dan 60 itu titipan.</p>
+  <p class="transcript-note">Angka yang sudah diketahui salah dipindahkan apa adanya, titipan tercampur dengan stok bebas, dan janji barang kosong terjadi lagi, kali ini lewat aplikasi baru. Kepercayaan pada aplikasi rusak di hari pertama.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: irisan saja, aturan dari pemilik data, stok dari hitung fisik</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, tiga puluh barang sudah masuk dengan aturan yang disetujui Bu Rina. Stoknya dari hitung fisik hari Minggu, titipan terpisah, dan sudah dicocokkan dengan lembar hitungan. Ada satu selisih besi beton, sudah dijelaskan Bu Rina.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Cakupan</td><td>Semua data, sekaligus</td><td>Yang dibutuhkan irisan; sisanya saat perluasan</td></tr>
+    <tr><td>Aturan pembersihan</td><td>Ditebak dev</td><td>Disepakati pemilik data, ditulis di tabel pemetaan</td></tr>
+    <tr><td>Angka yang tidak dipercaya</td><td>Dipindahkan apa adanya</td><td>Diganti dari sumber yang dipercaya (hitung fisik)</td></tr>
+    <tr><td>Bukti</td><td>"Impornya sukses"</td><td>Rekonsiliasi jumlah dan total, selisih dijelaskan</td></tr>
+    <tr><td>Integrasi</td><td>Otomatis dua arah sejak hari pertama</td><td>Sumber kebenaran per data, tingkat paling sederhana yang cukup</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Pemilik data tahu aturan yang tidak tertulis.</strong> "Dus pada semen adalah salah ketik" tidak ada di Excel; hanya Bu Rina yang tahu.</li>
+  <li><strong>Rekonsiliasi mengubah "sepertinya sudah benar" menjadi bukti.</strong> Bu Rina menandatangani lembar hitungan, jadi angka awal sistem adalah angka yang ia percaya.</li>
+  <li><strong>Integrasi sederhana gagal dengan terlihat.</strong> Kalau Bu Sari lupa impor, ia tahu. Kalau sambungan otomatis putus diam-diam, tidak ada yang tahu sampai akhir bulan.</li>
+  <li><strong>Di interview, pertanyaan "bagaimana dengan data lama?" hampir pasti muncul.</strong> Jawaban yang kuat menyebut profil, pemilik data, rekonsiliasi, dan stok awal dari sumber yang dipercaya.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Migrasi data kotor</h2>
+  <div class="quiz" data-bank-lesson="0023" data-bank-topic="putus-migrasi-data" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Integrasi dan sumber kebenaran</h2>
+  <div class="quiz" data-bank-lesson="0023" data-bank-topic="putus-integrasi" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0032.</p>
+  <blockquote>"Pak Hendra: Data stok kami bertahun-tahun di Excel, berantakan. Nanti dipindah semua ke aplikasi, kan? Kapan bisa langsung dipakai?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Tidak semua sekaligus, Pak. Untuk versi pertama, yang dipindah hanya tiga puluh barang paling laku dan pelanggan dua sales pilot. Excel aslinya
+      tidak saya ubah, saya simpan sebagai pegangan. Saya hitung dulu seberapa berantakan, lalu aturan merapikannya saya sepakati dengan Bu Rina,
+      karena dia yang tahu, misalnya, bahwa 'dus' pada semen itu salah ketik. Angka stoknya tidak saya ambil dari Excel, karena Bu Rina sendiri tidak
+      mempercayainya; hari Minggu kami hitung fisik dan Bu Rina tanda tangani. Setelah dipindah, saya cocokkan jumlahnya dengan lembar hitungan itu,
+      dan selisihnya dijelaskan sebelum sales memakai aplikasinya. Sisa barang dirapikan saat perluasan."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>membatasi migrasi ke data yang dibutuhkan versi pertama?</li>
+      <li>menyimpan data asli tanpa diubah?</li>
+      <li>mengukur dulu seberapa kotor datanya sebelum membersihkan?</li>
+      <li>menyepakati aturan pembersihan dengan pemilik data (Bu Rina)?</li>
+      <li>tidak memindahkan angka yang sudah diketahui salah (stok dari hitung fisik)?</li>
+      <li>menyebut rekonsiliasi sebelum aplikasi dipakai?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0024: build ringan, stack membosankan, biaya tiga tahun, rencana data. Bagaimana mencatat semua keputusan itu supaya Anda, penerus Anda, dan Pak Hendra masih tahu alasannya setahun lagi?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Keputusan teknis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://faq.whatsapp.com/5913398998672934">[1] WhatsApp Help Center — Cara menggunakan klik yang mengarahkan ke chat</a> ·
+  <a href="https://developers.facebook.com/docs/whatsapp/pricing">[2] Meta for Developers — Pricing on the WhatsApp Business Platform</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0022-biaya-total.html">← 0022 · Biaya total</a>
+  <a href="0024-mencatat-keputusan.html">0024 · Mencatat keputusan →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0023.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

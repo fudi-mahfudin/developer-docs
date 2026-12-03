@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0021 · Stack membosankan: yang sanggup dirawat sendiri</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0021 · Sole Dev · Modul Keputusan teknis · ±20 menit</div>
+  <h1>Stack membosankan: yang sanggup dirawat sendiri</h1>
+  <p class="subtitle">Teknologi terbaik untuk sole developer adalah yang bisa Anda perbaiki pukul tujuh pagi, sendirian, sambil Dodi menunggu di lokasi proyek.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa memilih stack untuk aplikasi order dan stok CV Maju Bersama dengan alasan "sanggup dirawat
+  sendiri", menuliskannya sebagai kartu stack yang juga mencatat apa yang sengaja tidak dipakai, memakai managed service dengan sadar
+  trade-off-nya, dan menolak resume-driven development dengan bahasa owner.
+</div>
+
+<h2>1. Kenapa membosankan itu bagus</h2>
+<p>
+  <strong>Stack</strong> adalah kumpulan teknologi yang membentuk aplikasi: bahasa dan framework, database, tempat aplikasi dijalankan, dan
+  layanan pendukungnya. <strong>Stack membosankan</strong> adalah stack yang sudah dipakai luas bertahun-tahun, sudah Anda kuasai, dan
+  masalah-masalahnya sudah ditulis orang lain di internet. Saat ada yang rusak, jawabannya bisa dicari dalam menit, bukan hari.
+</p>
+<p>
+  Di tim besar, satu teknologi baru yang bermasalah bisa ditangani bergiliran. Sole developer tidak punya giliran. Setiap teknologi
+  tambahan adalah satu hal lagi yang harus Anda pahami saat rusak, Anda perbarui saat ada celah keamanan, dan Anda wariskan ke penerus.
+  Pertanyaan pengujinya sederhana:
+</p>
+<ul>
+  <li>Kalau ini rusak pukul tujuh pagi saat sales mulai mengirim order, bisakah saya memperbaikinya sendirian dalam satu jam?</li>
+  <li>Kalau saya keluar, bisakah perusahaan menemukan developer di kotanya yang menguasai teknologi ini?</li>
+  <li>Apakah teknologi ini menyelesaikan masalah CV Maju Bersama, atau hanya menarik untuk saya pelajari?</li>
+</ul>
+
+<h2>2. Resume-driven development</h2>
+<p>
+  <strong>Resume-driven development</strong> adalah memilih teknologi karena bagus untuk CV developer, bukan karena masalahnya membutuhkannya.
+  Contohnya untuk sepuluh pengguna CV Maju Bersama: memecah aplikasi menjadi <em>microservices</em> (banyak layanan kecil yang saling
+  memanggil), menjalankannya di <em>Kubernetes</em> (platform untuk mengatur banyak container), atau membuat aplikasi Android native padahal
+  halaman web di browser HP sudah cukup. Semua itu teknologi yang sah di tempat lain. Untuk sepuluh pengguna dengan satu developer, semua itu
+  menambah hal yang bisa rusak tanpa menambah apa pun yang dirasakan Dodi atau Bu Rina.
+</p>
+<p>
+  Aturan praktis: <strong>paling banyak satu hal baru per proyek</strong>, dan hanya kalau hal itu menyelesaikan masalah yang tidak bisa
+  diselesaikan stack lama. Di proyek ini satu-satunya hal yang agak baru adalah menyimpan isian order di browser HP saat sinyal putus (K7
+  versi sederhana), karena gudang dan lokasi proyek memang sering tanpa sinyal.
+</p>
+
+<h2>3. Managed service: membayar supaya tidak bangun pukul tiga pagi</h2>
+<p>
+  <strong>Managed service</strong> adalah layanan yang servernya dirawat penyedia: pembaruan sistem operasi, tambalan keamanan, dan
+  biasanya backup otomatis. Contohnya database yang dikelola penyedia cloud, atau platform tempat aplikasi tinggal di-deploy tanpa mengurus
+  server. Lawannya adalah server sewaan biasa (VPS) yang semuanya Anda urus sendiri.
+</p>
+<table>
+  <thead><tr><th></th><th>Server sendiri (VPS)</th><th>Managed service</th></tr></thead>
+  <tbody>
+    <tr><td>Biaya bulanan</td><td>Lebih murah</td><td>Lebih mahal</td></tr>
+    <tr><td>Tambalan keamanan, pembaruan sistem</td><td>Tugas dev</td><td>Tugas penyedia</td></tr>
+    <tr><td>Backup</td><td>Dev menyusun sendiri</td><td>Biasanya tersedia, tetap harus diuji</td></tr>
+    <tr><td>Kalau dev sakit seminggu</td><td>Tidak ada yang menambal</td><td>Tetap ditambal</td></tr>
+    <tr><td>Risiko</td><td>Jam dev dan lupa menambal</td><td>Bergantung pada satu penyedia (dibahas di 0022)</td></tr>
+  </tbody>
+</table>
+<p>
+  Untuk sole developer, selisih biaya bulanan hampir selalu lebih kecil daripada jam yang dihemat. Tetapi managed tidak berarti lepas tangan:
+  backup yang disediakan penyedia tetap harus diuji dipulihkan (lesson 0027), dan akun layanan harus atas nama perusahaan, bukan akun pribadi dev.
+</p>
+
+<h2>4. Contoh lengkap: kartu stack CV Maju Bersama</h2>
+<p>Artefak jadi: satu tabel yang disimpan bersama kode, dibaca ulang setiap kali ada godaan menambah teknologi.</p>
+<table>
+  <thead><tr><th colspan="2">Kartu stack · Aplikasi order dan stok · CV Maju Bersama · versi 1</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Bentuk aplikasi</strong></td><td>Web app yang dibuka dari browser HP Android sales dan komputer kantor. Tanpa install dan tanpa pembaruan lewat toko aplikasi.</td></tr>
+    <tr><td><strong>Bahasa dan framework</strong></td><td>Yang sudah dipakai dev lebih dari dua tahun, versi dengan dukungan jangka panjang (LTS), banyak developer di kota ini yang menguasainya.</td></tr>
+    <tr><td><strong>Arsitektur</strong></td><td>Satu aplikasi (monolith), satu repositori kode milik akun perusahaan.</td></tr>
+    <tr><td><strong>Data</strong></td><td>Satu database relasional, managed. Stok, titipan, order, akun, dan hak lihat ada di satu tempat.</td></tr>
+    <tr><td><strong>Hosting</strong></td><td>Platform managed: deploy dari repositori, tambalan server oleh penyedia. Biaya: lihat 0022.</td></tr>
+    <tr><td><strong>Login dan hak akses</strong></td><td>Fitur bawaan framework, akun per orang (K9), hak lihat per peran (K10, K11).</td></tr>
+    <tr><td><strong>Tanpa sinyal</strong></td><td>Isian order disimpan di browser sampai terkirim (K7 versi sederhana). Satu-satunya hal baru di proyek ini.</td></tr>
+    <tr><td><strong>Backup</strong></td><td>Fitur backup otomatis layanan database ditambah salinan harian ke lokasi lain (dirinci di 0027).</td></tr>
+    <tr><td><strong>Tidak dipakai</strong></td><td>microservices, Kubernetes, antrean pesan, aplikasi Android native, database kedua, framework yang belum pernah dipakai dev. Ditinjau ulang kalau pengguna lebih dari ±50 orang atau ada cabang kedua.</td></tr>
+  </tbody>
+</table>
+<p>Seminggu kemudian, Pak Hendra datang dengan saran dari keponakannya:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Keponakan saya kerja di startup. Katanya sekarang harus microservices, terus aplikasinya harus Android, jangan web. Kompetitor juga punya aplikasi di Play Store.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Keponakan Bapak benar untuk startup dengan puluhan developer dan ribuan pengguna, Pak. Kita sepuluh orang dan developernya satu. Setiap bagian tambahan adalah satu hal lagi yang bisa rusak, dan yang memperbaikinya cuma saya.</p>
+  <p class="transcript-note">Dev tidak meremehkan sarannya. Ia menjelaskan bahwa konteksnya berbeda, dalam ukuran yang dimengerti owner: jumlah orang dan siapa yang memperbaiki.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Tapi aplikasi Android kan lebih bagus?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Untuk Dodi yang dibutuhkan: buka dari HP, lihat stok bebas, kirim order, dan isiannya tidak hilang kalau sinyal putus. Web di browser HP bisa semua itu. Bedanya, aplikasi Android harus di-install di HP pribadi enam sales dan diperbarui lewat Play Store setiap ada perbaikan. Kalau Pak Hendra mau, setelah pilot kita tanya Dodi apakah ada yang kurang.</p>
+  <p class="transcript-note">Jawaban kembali ke kebutuhan K1–K7 dan ke biaya merawat. Keputusan diuji dengan pemakai (Dodi), bukan dengan apa yang dimiliki kompetitor.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau kamu sakit, siapa yang jaga servernya?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Servernya dirawat penyedia, Pak, itu sebabnya saya pilih layanan yang sedikit lebih mahal per bulan. Tambalan keamanannya jalan walaupun saya sakit. Dan teknologinya umum, jadi developer lain di kota ini bisa meneruskan.</p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: stack untuk CV developer</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Kemarin aplikasinya tidak bisa dibuka setengah jam. Kenapa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Salah satu dari lima service-nya tidak bisa bicara dengan service lain, Bu, dan saya masih belajar cara membaca log di cluster-nya.</p>
+  <p class="transcript-note">Aplikasi untuk sepuluh pengguna dibuat dengan arsitektur tim besar. Dev menghabiskan pagi untuk masalah yang tidak akan ada di satu aplikasi sederhana, dan Bu Rina kembali ke buku catatan keluar.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: stack yang dikuasai, satu hal baru dengan alasan</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Kemarin aplikasinya tidak bisa dibuka setengah jam. Kenapa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pembaruan yang saya pasang pagi itu salah, Bu. Saya kembalikan ke versi sebelumnya dalam dua puluh menit. Mulai besok, pembaruan saya pasang sore setelah gudang tutup.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Alasan memilih</td><td>Teknologi yang ingin dipelajari</td><td>Teknologi yang sudah dikuasai dan umum</td></tr>
+    <tr><td>Jumlah bagian</td><td>Banyak layanan, banyak database</td><td>Satu aplikasi, satu database</td></tr>
+    <tr><td>Hal baru</td><td>Banyak, tanpa alasan bisnis</td><td>Paling banyak satu, untuk masalah nyata (sinyal)</td></tr>
+    <tr><td>Server</td><td>Dirawat sendiri untuk menghemat biaya bulanan</td><td>Managed service, selisih biaya dibandingkan dengan jam dev</td></tr>
+    <tr><td>Yang tidak dipakai</td><td>Tidak pernah ditulis, jadi terus tergoda</td><td>Ditulis di kartu stack, dengan syarat kapan ditinjau ulang</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Kemampuan merawat adalah fitur.</strong> Pengguna tidak melihat stack, mereka melihat aplikasi yang bisa dibuka pukul tujuh pagi.</li>
+  <li><strong>Baris "Tidak dipakai" menghentikan perdebatan berulang.</strong> Saat ada saran baru, Anda menunjuk syarat tinjau ulang (lebih dari ±50 pengguna, cabang kedua), bukan berdebat dari nol.</li>
+  <li><strong>Di interview, pertanyaan "kenapa tidak pakai teknologi terbaru?" menguji kedewasaan.</strong> Jawaban yang kuat menyebut skala, jumlah developer, dan siapa yang memperbaiki saat rusak, bukan nama framework.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Stack membosankan</h2>
+  <div class="quiz" data-bank-lesson="0021" data-bank-topic="putus-stack-membosankan" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Managed service</h2>
+  <div class="quiz" data-bank-lesson="0021" data-bank-topic="putus-managed-service" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0032.</p>
+  <blockquote>"Pak Hendra: Keponakan saya bilang aplikasinya harus pakai microservices dan dibuat aplikasi Android, biar seperti startup. Kenapa kamu tidak mau?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Itu cocok untuk startup dengan banyak developer dan ribuan pengguna, Pak. Kita sepuluh orang dan developernya satu, jadi setiap bagian
+      tambahan adalah satu hal lagi yang bisa rusak dan hanya saya yang memperbaikinya. Yang dibutuhkan Dodi adalah melihat stok bebas dan mengirim
+      order dari HP, walaupun sinyal putus; web di browser HP bisa itu tanpa harus install dan update di HP enam sales. Saya pakai teknologi yang
+      sudah saya kuasai dan banyak dikuasai developer lain di kota ini, jadi kalau saya sakit atau keluar ada yang bisa meneruskan. Servernya dirawat
+      penyedia supaya tambalan keamanan tetap jalan. Kalau nanti pengguna jauh bertambah atau ada cabang kedua, kita tinjau ulang. Setelah pilot,
+      kita tanya Dodi apakah ada yang kurang."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak meremehkan saran, tetapi menjelaskan konteks yang berbeda (skala, jumlah developer)?</li>
+      <li>kembali ke kebutuhan pengguna (stok bebas, order dari HP, sinyal)?</li>
+      <li>menyebut biaya merawat setiap bagian tambahan untuk satu developer?</li>
+      <li>menyebut kemudahan mencari penerus untuk teknologi yang dipilih?</li>
+      <li>menyebut managed service atau siapa yang merawat server?</li>
+      <li>menyebut syarat kapan pilihan ini ditinjau ulang?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: esai <em>Choose Boring Technology</em> (Dan McKinley), tentang membatasi
+  teknologi baru per proyek. Lesson ini memakai gagasannya sebagai praktik.
+</div>
+
+<p>Berikutnya, lesson 0022: build ringan, stack membosankan, managed service. Berapa biayanya dalam tiga tahun, dan bagaimana menyajikannya supaya Pak Hendra membandingkan apel dengan apel?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Keputusan teknis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0020-build-vs-buy.html">← 0020 · Build vs buy</a>
+  <a href="0022-biaya-total.html">0022 · Biaya total →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0021.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

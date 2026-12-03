@@ -215,6 +215,59 @@ Tugas interview berupa brief atau transkrip owner yang dijawab dengan one-pager 
 
 ## Keputusan teknis
 
+Slug topik bank soal modul ini: `putus-build-vs-buy` (0020), `putus-kriteria-memilih` (0020), `putus-stack-membosankan` (0021), `putus-managed-service` (0021), `putus-biaya-total` (0022), `putus-vendor-lock-in` (0022), `putus-migrasi-data` (0023), `putus-integrasi` (0023), `putus-catatan-keputusan` (0024), `putus-menjelaskan-keputusan` (0024).
+
+**Build vs buy**:
+Memilih antara empat pilihan, dari yang termurah dirawat: spreadsheet saja, SaaS, no-code, build. Mulai dari atas dan turun hanya kalau pilihan di atasnya gagal kriteria. Build untuk bagian yang khas perusahaan, beli untuk yang umum (akuntansi) (lesson 0020).
+_Avoid_: build sebagai refleks karena Anda developer
+
+**No-code**:
+Alat untuk menyusun form, tabel, dan aturan dengan klik, tanpa menulis kode; biasanya berlangganan per user. Aturan bisnisnya tersimpan di dalam alat, sehingga sulit diuji ulang dan dipindahkan (lesson 0020, 0022).
+
+**Kriteria memilih**:
+Syarat yang ditulis sebelum melihat produk, berasal dari kebutuhan yang disepakati (K1–K12, acceptance criteria): masalah utama, aturan khas, biaya total 3 tahun, sanggup dirawat, waktu sampai pilot, data bisa dibawa keluar. Diuji dengan kasus asli di masa coba (lesson 0020).
+_Avoid_: menilai dari demo atau brosur
+
+**Stack membosankan**:
+Teknologi yang sudah dipakai luas, dikuasai dev, dan mudah dicari penerusnya. Satu aplikasi, satu database, paling banyak satu hal baru per proyek dan hanya untuk masalah nyata. Dicatat di kartu stack beserta yang sengaja tidak dipakai dan syarat tinjau ulangnya (lesson 0021).
+
+**Resume-driven development**:
+Memilih teknologi karena bagus untuk CV developer, bukan karena masalahnya membutuhkan (microservices, Kubernetes, aplikasi native untuk sepuluh pengguna) (lesson 0021).
+_Avoid_: "biar seperti startup"
+
+**Managed service**:
+Layanan yang servernya dirawat penyedia (pembaruan, tambalan keamanan, biasanya backup otomatis). Lebih mahal per bulan daripada server sewaan biasa (VPS), tetapi menghemat jam dev dan tetap ditambal saat dev sakit. Backup-nya tetap harus diuji; akunnya atas nama perusahaan (lesson 0021).
+
+**Biaya total kepemilikan (TCO)**:
+Semua biaya solusi selama dipakai, dihitung 3 tahun: langganan, hosting, waktu dev menyiapkan dan merawat (biaya kesempatan walaupun dev sudah digaji), dan biaya keluar. Disajikan per tahun di samping biaya masalahnya (lesson 0022).
+_Avoid_: "cuma Rp… sebulan", "gratis, saya yang bikin"
+
+**Vendor lock-in**:
+Keadaan ketika pindah dari sebuah produk menjadi sangat mahal (data, logika, kebiasaan, atau orang). Dikurangi dengan memeriksa dan mencoba ekspor, akun atas nama perusahaan, ekspor berkala; untuk build, "vendor"-nya adalah dev (lesson 0022).
+
+**Migrasi data**:
+Memindahkan data dari sistem lama: salin tanpa mengubah aslinya, profil dulu, batasi ke irisan, aturan pembersihan disepakati pemilik data, tabel pemetaan, migrasi uji, rekonsiliasi. Angka yang sudah diketahui salah (stok Excel) diganti dari sumber yang dipercaya (hitung fisik) (lesson 0023).
+
+**Data kotor**:
+Data lama dengan penulisan ganda, satuan tidak seragam, angka mustahil, dan catatan di sel. Dibersihkan dengan tabel pemetaan nilai lama → nilai baru beserta dasarnya (lesson 0023).
+
+**Rekonsiliasi**:
+Mencocokkan jumlah dan total hasil migrasi dengan sumber yang dipercaya (lembar hitung fisik, daftar harga) dan menjelaskan setiap selisih sebelum sistem dipakai (lesson 0023).
+_Avoid_: "impornya sukses" sebagai bukti
+
+**Sumber kebenaran**:
+Untuk setiap jenis data, satu sistem yang memegang versi resmi; sistem lain hanya menerima salinan. Dasar memilih integrasi; hindari sinkronisasi dua arah (lesson 0023).
+
+**Integrasi**:
+Membuat dua sistem bertukar data. Mulai dari tingkat paling sederhana yang cukup: manual, lalu tautan atau impor file, baru API otomatis kalau volume menuntut. Integrasi sederhana gagal dengan terlihat (lesson 0023).
+
+**Catatan keputusan**:
+Dokumen pendek per keputusan yang mahal dibalik: tanggal, status, diputuskan oleh, konteks, pilihan yang dipertimbangkan, keputusan, alasan, konsekuensi, tinjau ulang kalau. Disimpan di repositori dan folder perusahaan; saat berubah, tulis catatan baru dan tandai yang lama "Diganti oleh". Versi ringan dari architecture decision record (ADR) (lesson 0024).
+_Avoid_: alasan hanya di kepala dev atau di chat WA
+
+**Syarat tinjau ulang**:
+Kondisi yang membuat keputusan layak dibuka lagi (misalnya SaaS sudah bisa muat sebagian, ada cabang kedua). Membuat penerus tahu kapan boleh mengganti dan owner tahu kapan pertanyaannya layak dibahas (lesson 0021, 0024).
+
 ## Delivery & operasional
 
 ## Komunikasi berkelanjutan

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0020 · Build vs buy: SaaS, no-code, atau spreadsheet saja</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0020 · Sole Dev · Modul Keputusan teknis · ±20 menit</div>
+  <h1>Build vs buy: SaaS, no-code, atau spreadsheet saja</h1>
+  <p class="subtitle">Membangun sendiri adalah pilihan terakhir yang paling mahal untuk dirawat. Pilihan itu baru menang kalau kriteria yang ditulis sebelumnya menunjukkan pilihan lain gagal.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membandingkan empat pilihan (spreadsheet saja, SaaS, no-code, build) untuk irisan pertama
+  CV Maju Bersama dengan kriteria yang ditulis sebelum melihat produk, mengujinya memakai acceptance criteria, dan menyajikan rekomendasi
+  yang diputuskan owner.
+</div>
+
+<h2>1. Empat pilihan, bukan dua</h2>
+<p>
+  "Build vs buy" terdengar seperti dua pilihan, padahal untuk perusahaan kecil ada empat. Urutannya dari yang paling murah dirawat:
+</p>
+<table>
+  <thead><tr><th>Pilihan</th><th>Artinya</th><th>Siapa yang merawat</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Spreadsheet saja</strong></td><td>Excel atau spreadsheet online yang dirapikan: daftar pilihan, kolom dikunci, satu file bersama</td><td>Staf sendiri, dibantu dev sesekali</td></tr>
+    <tr><td><strong>SaaS</strong></td><td>Software as a Service: aplikasi jadi yang dijalankan vendor dan dibayar per bulan, biasanya per user</td><td>Vendor; dev hanya mengatur dan melatih</td></tr>
+    <tr><td><strong>No-code</strong></td><td>Alat untuk menyusun form, tabel, dan aturan dengan klik, tanpa menulis kode; biasanya juga berlangganan</td><td>Dev (aturannya), vendor (alatnya)</td></tr>
+    <tr><td><strong>Build</strong></td><td>Aplikasi yang ditulis dan dijalankan sendiri</td><td>Dev, sepenuhnya, selama aplikasi itu dipakai</td></tr>
+  </tbody>
+</table>
+<p>
+  Prinsip inti track ini (lesson 0001) menentukan cara memilih: <em>masalah bisnis dulu, solusi termurah yang menyelesaikannya, dan hanya
+  yang sanggup kamu rawat sendiri.</em> Artinya Anda mulai dari pilihan paling atas dan turun hanya kalau pilihan di atasnya terbukti gagal
+  menyelesaikan masalah. Build bukan pilihan default karena Anda kebetulan developer.
+</p>
+
+<h2>2. Kriteria ditulis sebelum melihat produk</h2>
+<p>
+  Kesalahan yang paling umum: melihat demo produk dulu, lalu menilai pilihan dengan fitur yang dipamerkan demo itu. Kriteria yang benar
+  berasal dari kebutuhan yang sudah disepakati, yaitu K1–K12 dan acceptance criteria (lesson 0011–0013). Untuk CV Maju Bersama, dev
+  menuliskan enam kriteria:
+</p>
+<ol>
+  <li><strong>Menyelesaikan masalah utama</strong>: sales melihat stok bebas dari HP sebelum menjanjikan barang (K1–K3).</li>
+  <li><strong>Aturan khas CV</strong>: titipan terpisah, muat sebagian, harga nego hanya terlihat oleh yang berhak (K2, K1, K11).</li>
+  <li><strong>Biaya total 3 tahun</strong>, bukan harga per bulan (dirinci di lesson 0022).</li>
+  <li><strong>Sanggup dirawat</strong> oleh satu orang, dan tetap jalan kalau orang itu tidak ada.</li>
+  <li><strong>Waktu sampai pilot</strong> dengan Dodi dan satu sales lain.</li>
+  <li><strong>Data bisa dibawa keluar</strong> dalam format umum kalau suatu saat pindah.</li>
+</ol>
+<p>
+  Lalu setiap pilihan diuji, bukan ditebak. Untuk SaaS dan no-code, dev memakai masa coba gratis dan menjalankan beberapa acceptance criteria
+  dari lesson 0012 apa adanya, misalnya "Kalau order 50 sak hanya naik 35 ke truk, maka sisa 15 tetap dijanjikan untuk besok". Satu pilihan
+  cukup diuji setengah hari. Tidak perlu sempurna; yang dicari adalah kriteria yang jelas gagal.
+</p>
+<p class="note">
+  Dalam cerita CV Maju Bersama, keputusan ini diambil di antara catatan kebutuhan (0011, pertanyaan terbuka "spreadsheet cukup atau perlu
+  aplikasi?") dan irisan pertama (0014). Estimasi 4–7 minggu di lesson 0017 sudah memakai hasilnya. Modul ini membedah keputusan itu.
+</p>
+
+<h2>3. Contoh lengkap: matriks pilihan untuk irisan pertama</h2>
+<p>
+  Artefak jadi: matriks yang dikirim dev ke Pak Hendra. Produk SaaS dan no-code sengaja tidak disebut namanya di lesson ini; hasilnya fiktif,
+  tetapi polanya umum. Biaya per tahun adalah <strong>contoh ilustratif</strong>, bukan harga vendor mana pun.
+</p>
+<table>
+  <thead><tr><th>Kriteria</th><th>Spreadsheet saja</th><th>SaaS inventori</th><th>No-code</th><th>Build ringan</th></tr></thead>
+  <tbody>
+    <tr><td>Masalah utama (K1–K3)</td><td>Sebagian: sudah diuji seminggu (0010), 37 dari 41 order masuk, tetapi stok bebas dihitung rumus yang mudah rusak saat 6 sales dan gudang mengisi bersamaan</td><td>Ya</td><td>Ya</td><td>Ya</td></tr>
+    <tr><td>Aturan khas (titipan, muat sebagian, K11)</td><td>Gagal K11: siapa pun yang bisa membuka file bisa melihat harga nego sales lain</td><td>Titipan bisa ditiru dengan "gudang" kedua; muat sebagian tidak ada (order harus dikirim penuh atau dibatalkan); harga nego per sales hanya di paket tertinggi</td><td>Bisa, tetapi aturannya tersebar di puluhan pengaturan klik yang sulit diuji ulang</td><td>Ya, dibuat persis</td></tr>
+    <tr><td>Biaya per tahun (contoh ilustratif, rincian di 0022)</td><td>±Rp14 juta (hampir semuanya waktu dev menambal rumus)</td><td>±Rp35 juta</td><td>±Rp24–25 juta</td><td>±Rp22–24 juta</td></tr>
+    <tr><td>Sanggup dirawat satu orang</td><td>Ya, tetapi rapuh</td><td>Paling ringan: vendor yang merawat</td><td>Sedang: logika terkunci di alat</td><td>Ya, kalau stack membosankan (0021) dan keputusan dicatat (0024)</td></tr>
+    <tr><td>Waktu sampai pilot</td><td>±1 minggu</td><td>±2 minggu</td><td>±3–4 minggu</td><td>4–7 minggu</td></tr>
+    <tr><td>Data bisa dibawa keluar</td><td>Ya</td><td>Ekspor ada, tetapi histori dan pengaturan dibangun ulang</td><td>Data ya, logika tidak</td><td>Ya, database standar milik perusahaan</td></tr>
+  </tbody>
+</table>
+<p><strong>Rekomendasi dev:</strong> build ringan untuk alur order sampai barang dimuat, karena aturan khas CV adalah inti masalahnya dan dua pilihan yang lebih murah gagal justru di situ. Untuk invoice dan piutang Bu Sari nanti, <strong>beli</strong> software akuntansi SaaS: akuntansi tidak khas CV Maju Bersama, dan vendor akuntansi mengikuti perubahan aturan pajak. Spreadsheet dari uji 0010 tetap disimpan sebagai rencana cadangan.</p>
+<p>Lalu dev membicarakannya dengan Pak Hendra:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi kita bikin aplikasi sendiri? Saya kira kemarin spreadsheet sudah jalan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Spreadsheet-nya jalan untuk Dodi, Pak, dan itu yang pertama saya coba karena paling murah. Masalahnya di harga nego: di spreadsheet, semua sales bisa melihat harga nego temannya. Bulan lalu ada pelanggan yang protes soal itu.</p>
+  <p class="transcript-note">Dev mulai dari pilihan paling murah dan menyebut kriteria yang gagal dengan kejadian nyata (K11), bukan selera teknis.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kompetitor pakai aplikasi jadi. Kenapa kita tidak beli saja?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya sudah mencoba dua aplikasi jadi dengan contoh dari Bu Rina. Truk yang hanya muat 35 dari 50 sak tidak bisa dicatat; ordernya harus dikirim penuh atau dibatalkan. Dan agar harga nego tidak terlihat sales lain, harus ambil paket paling mahal. Untuk akuntansi Bu Sari nanti, saya justru menyarankan beli, karena di situ aplikasi jadi lebih baik daripada buatan saya.</p>
+  <p class="transcript-note">Dev tidak membela build untuk semua hal. Ia memisahkan bagian yang khas (order, stok, muat) dari bagian yang umum (akuntansi).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau bikin sendiri, kalau kamu keluar bagaimana?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Itu risiko terbesarnya, Pak, dan saya tulis di matriks. Karena itu saya pakai teknologi yang umum dan mudah dicari penggantinya, setiap keputusan saya catat, dan akun server atas nama perusahaan. Keputusannya di Bapak: build ringan untuk order dan stok, atau aplikasi jadi dengan Bu Rina mencatat muat sebagian secara manual.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Build untuk order dan stok. Akuntansi nanti kita beli.</p>
+  <p class="transcript-note">Risiko pilihan yang direkomendasikan disebut terang-terangan beserta mitigasinya. Pak Hendra yang memutuskan; dev menyajikan pilihan dan trade-off.</p>
+</div>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: build sebagai refleks</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Bisa dibuatkan aplikasinya?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bisa, Pak. Lebih baik bikin sendiri, lebih fleksibel, nanti fiturnya bisa kita tambah sesuka hati.</p>
+  <p class="transcript-note">Tidak ada pilihan lain yang diperiksa, "fleksibel" tidak ada hubungannya dengan masalah, dan risiko merawat sendiri tidak disebut. Interviewer membaca ini sebagai developer yang ingin menulis kode, bukan menyelesaikan masalah.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: dari yang termurah, uji dengan kriteria</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Bisa dibuatkan aplikasinya?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sebelum membuat, saya cek dulu tiga cara yang lebih murah: spreadsheet yang dirapikan, aplikasi jadi, dan alat tanpa kode. Saya uji masing-masing dengan contoh order Dodi dan kasus truk penuh Bu Rina. Minggu depan saya bawa perbandingannya, termasuk biaya tiga tahun dan risikonya, lalu Bapak yang memilih.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Titik awal</td><td>Build, karena Anda developer</td><td>Pilihan termurah, turun hanya kalau gagal</td></tr>
+    <tr><td>Kriteria</td><td>Fitur yang dipamerkan demo</td><td>K1–K12 dan acceptance criteria, ditulis sebelum melihat produk</td></tr>
+    <tr><td>Bukti</td><td>Brosur dan kesan</td><td>Masa coba dengan kasus asli (muat sebagian, harga nego)</td></tr>
+    <tr><td>Cakupan keputusan</td><td>Satu jawaban untuk semua bagian</td><td>Build untuk yang khas, beli untuk yang umum</td></tr>
+    <tr><td>Risiko</td><td>Disembunyikan</td><td>Ditulis, dengan mitigasi; owner memutuskan</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Kriteria tertulis melindungi dari demo dan dari selera Anda sendiri.</strong> Kalau kriteria ditulis setelah melihat produk, produk yang demonya paling bagus yang menang.</li>
+  <li><strong>Acceptance criteria adalah alat uji yang sudah jadi.</strong> Kasus truk penuh dan harga nego mengakhiri perdebatan dalam setengah hari.</li>
+  <li><strong>Memisahkan yang khas dari yang umum membuat build tetap kecil.</strong> Semakin kecil yang dibangun, semakin sedikit yang harus dirawat seorang diri.</li>
+  <li><strong>Di interview, ini yang dinilai.</strong> Pertanyaan "kenapa tidak pakai aplikasi jadi saja?" hampir selalu muncul. Jawaban yang kuat menyebut pilihan yang sudah dicoba, kriteria yang gagal, dan siapa yang memutuskan.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Build vs buy</h2>
+  <div class="quiz" data-bank-lesson="0020" data-bank-topic="putus-build-vs-buy" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Kriteria memilih</h2>
+  <div class="quiz" data-bank-lesson="0020" data-bank-topic="putus-kriteria-memilih" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0032.</p>
+  <blockquote>"Pak Hendra: Kompetitor saya pakai aplikasi jadi, bayar bulanan. Kenapa kamu malah mau bikin sendiri?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya juga mulai dari yang lebih murah, Pak. Spreadsheet sudah dicoba Dodi seminggu dan jalan, tetapi semua sales bisa melihat harga nego
+      temannya. Dua aplikasi jadi sudah saya coba dengan kasus asli dari Bu Rina: truk yang hanya muat 35 dari 50 sak tidak bisa dicatat, dan
+      menyembunyikan harga nego butuh paket paling mahal. Jadi saya sarankan bikin aplikasi kecil hanya untuk order dan stok, karena di situ cara
+      kerja kita berbeda. Untuk akuntansi Bu Sari, saya sarankan beli. Risikonya, kalau saya keluar, harus ada yang meneruskan; karena itu saya
+      pakai teknologi umum, mencatat setiap keputusan, dan akunnya atas nama perusahaan. Perbandingan biaya tiga tahun ada di tabel ini. Keputusannya
+      di Bapak."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menyebut pilihan yang lebih murah sudah diperiksa lebih dulu?</li>
+      <li>menyebut kriteria yang gagal dengan kejadian nyata (harga nego, muat sebagian)?</li>
+      <li>membatasi build pada bagian yang khas, bukan semuanya?</li>
+      <li>menyarankan beli untuk bagian yang umum (akuntansi)?</li>
+      <li>menyebut risiko merawat sendiri beserta mitigasinya?</li>
+      <li>menyerahkan keputusan ke owner dengan biaya yang bisa dibandingkan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0021: Pak Hendra memilih build untuk order dan stok. Dengan teknologi apa, supaya satu orang sanggup merawatnya bertahun-tahun?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Keputusan teknis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0019-review-peran-gali.html">← 0019 · Review 1</a>
+  <a href="0021-stack-membosankan.html">0021 · Stack membosankan →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0020.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

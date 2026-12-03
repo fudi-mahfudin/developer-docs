@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0022 · Biaya total kepemilikan dan cara menyajikannya ke owner</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0022 · Sole Dev · Modul Keputusan teknis · ±20 menit</div>
+  <h1>Biaya total kepemilikan dan cara menyajikannya ke owner</h1>
+  <p class="subtitle">"Cuma dua ratus lima puluh ribu sebulan" dan "gratis, saya yang bikin" sama-sama menyesatkan. Bandingkan biaya tiga tahun, termasuk waktu dev dan biaya untuk keluar.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyusun tabel biaya total tiga tahun untuk pilihan solusi CV Maju Bersama (langganan,
+  hosting, waktu dev, biaya keluar), menjelaskan vendor lock-in dan cara menguranginya, lalu menyajikan semuanya ke Pak Hendra
+  berdampingan dengan biaya masalahnya.
+</div>
+
+<h2>1. Biaya total, bukan harga</h2>
+<p>
+  <strong>Biaya total kepemilikan</strong> (total cost of ownership, TCO) adalah semua biaya sebuah solusi selama dipakai, bukan hanya harga
+  di depan. Untuk solusi perangkat lunak di perusahaan kecil, komponennya:
+</p>
+<table>
+  <thead><tr><th>Komponen</th><th>Yang sering terlupa</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Langganan</strong></td><td>Harga dikali jumlah user dikali bulan. Paket yang memenuhi kebutuhan sering bukan paket termurah.</td></tr>
+    <tr><td><strong>Hosting</strong></td><td>Server aplikasi, database, penyimpanan backup, domain. Kecil per bulan, tetapi tiga puluh enam kali.</td></tr>
+    <tr><td><strong>Waktu dev</strong> menyiapkan</td><td>Membangun, mengatur, memindahkan data, melatih staf.</td></tr>
+    <tr><td><strong>Waktu dev</strong> merawat</td><td>Memperbaiki, memperbarui, menjawab pertanyaan. Berlangsung selama solusi dipakai.</td></tr>
+    <tr><td><strong>Biaya keluar</strong></td><td>Biaya pindah ke solusi lain kalau harga naik atau vendor tutup (vendor lock-in, bagian 3).</td></tr>
+  </tbody>
+</table>
+<p>
+  Waktu dev tetap dihitung walaupun dev sudah digaji. Setiap hari yang dipakai merawat solusi A adalah hari yang tidak dipakai untuk
+  pekerjaan berikutnya, misalnya rekap piutang (piutang lewat jatuh tempo ±Rp180 juta). Itu biaya yang nyata bagi Pak Hendra.
+</p>
+<p>
+  Horizon tiga tahun dipakai karena kira-kira selama itu sebuah solusi bertahan sebelum ditinjau ulang. Satu tahun membuat build tampak
+  mahal (biaya membangun belum terbagi); sepuluh tahun terlalu jauh untuk ditebak.
+</p>
+
+<h2>2. Contoh lengkap: tabel biaya total CV Maju Bersama</h2>
+<p class="note">
+  Semua angka rupiah di bagian ini adalah <strong>contoh ilustratif</strong> untuk menunjukkan cara menghitung, bukan harga vendor atau
+  tarif pasar. Di pekerjaan nyata, isi dengan harga dari halaman resmi vendor pada hari Anda menghitung, dan tulis tanggalnya.
+</p>
+<p>
+  Asumsi contoh: 10 user; biaya dev Rp12 juta/bulan untuk 22 hari kerja, jadi ±Rp550 ribu/hari; langganan SaaS Rp250 ribu/user/bulan
+  (paket yang menyembunyikan harga nego, K11); no-code Rp100 ribu/user/bulan; hosting build Rp500 ribu/bulan (aplikasi, database managed,
+  penyimpanan backup).
+</p>
+<table>
+  <thead><tr><th>Biaya 3 tahun (contoh ilustratif, Rp juta)</th><th>Spreadsheet saja</th><th>SaaS inventori</th><th>No-code</th><th>Build ringan</th></tr></thead>
+  <tbody>
+    <tr><td>Langganan</td><td>0 (akun kantor yang sudah ada)</td><td>90</td><td>36</td><td>0</td></tr>
+    <tr><td>Hosting</td><td>0</td><td>termasuk</td><td>termasuk</td><td>18</td></tr>
+    <tr><td>Waktu dev menyiapkan</td><td>2,75 (5 hari)</td><td>4,4 (8 hari)</td><td>6,6–9,9 (12–18 hari)</td><td>8,8–15,4 (16–28 hari)</td></tr>
+    <tr><td>Waktu dev merawat</td><td>39,6 (2 hari/bulan menambal rumus)</td><td>9,9 (0,5 hari/bulan)</td><td>29,7 (1,5 hari/bulan)</td><td>39,6 (2 hari/bulan)</td></tr>
+    <tr><td>Biaya keluar</td><td>Rendah</td><td>Sedang: data bisa diekspor, histori dan pengaturan dibangun ulang</td><td>Tinggi: aturan yang disusun di alat harus dibangun ulang</td><td>Rendah–sedang: database standar, tetapi penerus perlu waktu memahami kode</td></tr>
+    <tr><td><strong>Total 3 tahun</strong></td><td><strong>±42</strong>, tetapi gagal K11</td><td><strong>±104</strong>, muat sebagian tetap manual</td><td><strong>±72–76</strong></td><td><strong>±66–73</strong></td></tr>
+    <tr><td><strong>Per tahun</strong></td><td>±14</td><td>±35</td><td>±24–25</td><td>±22–24</td></tr>
+  </tbody>
+</table>
+<p>
+  Bandingkan dengan <strong>biaya masalahnya</strong> (lesson 0009): laba hilang karena janji barang kosong ±Rp1,5 juta/bulan dan waktu
+  Bu Sari ±Rp2,5 juta/bulan, sekitar ±Rp48 juta per tahun. Kalau hanya separuh waktu Bu Sari yang kembali, manfaatnya tetap ±Rp33 juta per
+  tahun. Angka biaya masalah ini berasal dari wawancara, jadi lebih bisa dipegang daripada angka contoh di tabel.
+</p>
+<p>Dev menyajikannya ke Pak Hendra, dengan Bu Sari ikut membaca:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Aplikasi jadi itu cuma dua ratus lima puluh ribu sebulan. Kok di tabelmu jadi seratus juta?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dua ratus lima puluh ribu itu per orang, Pak, dan untuk paket yang menyembunyikan harga nego. Sepuluh orang, tiga puluh enam bulan, jadi sembilan puluh juta. Ditambah waktu saya mengatur dan merawatnya.</p>
+  <p class="transcript-note">Harga per user per bulan diterjemahkan ke angka yang dibandingkan owner: total tiga tahun untuk jumlah orang yang sebenarnya.</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Waktu kamu kan sudah digaji. Kenapa dihitung lagi?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Betul, Bu, tidak ada uang keluar tambahan. Tetapi hari yang saya pakai merawat ini tidak bisa dipakai untuk rekap piutang yang Ibu tunggu. Jadi saya hitung supaya pilihannya adil.</p>
+  <p class="transcript-note">Waktu dev dijelaskan sebagai biaya kesempatan, dengan contoh yang langsung terasa bagi penanya.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi bikin sendiri lebih murah?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sekitar dua puluh dua sampai dua puluh empat juta setahun, dibanding tiga puluh lima untuk aplikasi jadi. Tetapi selisihnya tidak besar, dan angkanya perkiraan. Alasan utamanya tetap yang kemarin: aplikasi jadi tidak bisa mencatat muat sebagian. Risikonya juga saya tulis: kalau saya keluar, penerus perlu waktu memahami kodenya. Dan sebagai pembanding, masalahnya sendiri sekarang memakan sekitar empat juta sebulan.</p>
+  <p class="transcript-note">Dev tidak membesar-besarkan selisih. Biaya bukan satu-satunya kriteria (0020), risiko pilihan yang direkomendasikan disebut, dan semuanya diletakkan di samping biaya masalah.</p>
+</div>
+
+<h2>3. Vendor lock-in</h2>
+<p>
+  <strong>Vendor lock-in</strong> adalah keadaan ketika pindah dari sebuah produk menjadi sangat mahal, sehingga Anda terpaksa menerima
+  kenaikan harga atau perubahan produknya. Bentuknya bermacam-macam:
+</p>
+<ul>
+  <li><strong>Data</strong>: data hanya bisa diekspor sebagian, atau dalam format yang sulit dibaca alat lain.</li>
+  <li><strong>Logika</strong>: aturan bisnis yang disusun di dalam alat (terutama no-code) tidak ikut terbawa saat pindah.</li>
+  <li><strong>Kebiasaan</strong>: staf sudah terlatih, laporan sudah bergantung pada format vendor.</li>
+  <li><strong>Orang</strong>: untuk build, "vendor"-nya adalah dev. Kalau hanya dev yang paham, perusahaan terkunci pada satu orang.</li>
+</ul>
+<p>Cara mengurangi, bukan menghindari sepenuhnya:</p>
+<ol>
+  <li>Sebelum memilih SaaS, periksa fitur ekspor di dokumentasi resmi vendor, lalu coba ekspor sungguhan di masa coba.</li>
+  <li>Semua akun (SaaS, hosting, domain, repositori kode) atas nama perusahaan, dengan akses pemilik dipegang Pak Hendra.</li>
+  <li>Ekspor data berkala dalam format umum, disimpan di luar produk itu.</li>
+  <li>Untuk build: database standar, stack umum (0021), dan keputusan yang dicatat (0024) supaya penerus tidak mulai dari nol.</li>
+</ol>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: harga per bulan, tanpa biaya dev dan biaya keluar</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Berapa biayanya kalau kamu bikin sendiri?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Hampir gratis, Pak. Hosting-nya cuma lima ratus ribu sebulan.</p>
+  <p class="transcript-note">Waktu membangun dan merawat hilang dari hitungan, begitu juga risiko kalau dev keluar. Setahun kemudian, saat dev menghabiskan dua hari tiap bulan untuk perbaikan dan piutang belum tersentuh, Pak Hendra merasa dibohongi.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: total tiga tahun, per tahun, di samping biaya masalah</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Berapa biayanya kalau kamu bikin sendiri?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kalau dihitung tiga tahun termasuk waktu saya membangun dan merawat, sekitar dua puluh dua sampai dua puluh empat juta per tahun. Aplikasi jadi sekitar tiga puluh lima. Masalahnya sendiri sekarang sekitar empat puluh delapan juta per tahun. Ini perkiraan; rinciannya di tabel, berikut risikonya.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Satuan</td><td>Harga per user per bulan</td><td>Total 3 tahun dan per tahun, untuk jumlah user sebenarnya</td></tr>
+    <tr><td>Waktu dev</td><td>"Gratis, sudah digaji"</td><td>Dihitung sebagai biaya kesempatan</td></tr>
+    <tr><td>Pindah nanti</td><td>Tidak dibahas</td><td>Biaya keluar dan cara menguranginya</td></tr>
+    <tr><td>Pembanding</td><td>Hanya antarpilihan</td><td>Juga biaya masalahnya (laba hilang, jam staf)</td></tr>
+    <tr><td>Kepastian</td><td>Angka tunggal yang terdengar pasti</td><td>Rentang, ditandai perkiraan, asumsi tertulis</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Satuan yang sama membuat perbandingan jujur.</strong> Langganan bulanan dan biaya membangun sekali baru bisa dibandingkan setelah dijadikan total tiga tahun.</li>
+  <li><strong>Biaya masalah menjawab "layak atau tidak".</strong> Owner tidak hanya bertanya "mana yang termurah", tetapi "apakah ini sepadan".</li>
+  <li><strong>Menyebut lock-in dan risiko dev keluar membangun kepercayaan.</strong> Owner yang tahu risikonya sejak awal tidak merasa dijebak saat risiko itu muncul.</li>
+  <li><strong>Di interview, jangan mengarang harga vendor.</strong> Sebut cara menghitungnya dan bahwa angka diambil dari halaman resmi pada hari itu. Interviewer menilai cara berpikir, bukan hafalan harga.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Biaya total kepemilikan</h2>
+  <div class="quiz" data-bank-lesson="0022" data-bank-topic="putus-biaya-total" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Vendor lock-in</h2>
+  <div class="quiz" data-bank-lesson="0022" data-bank-topic="putus-vendor-lock-in" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0032.</p>
+  <blockquote>"Pak Hendra: Aplikasi jadi cuma dua ratus lima puluh ribu sebulan. Kamu bilang bikin sendiri lebih masuk akal. Coba jelaskan biayanya ke saya." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Dua ratus lima puluh ribu itu per orang per bulan, Pak, untuk paket yang bisa menyembunyikan harga nego. Untuk sepuluh orang selama tiga
+      tahun, kira-kira sembilan puluh juta, ditambah waktu saya mengaturnya. Kalau bikin sendiri, ada hosting sekitar lima ratus ribu sebulan dan
+      waktu saya membangun serta merawat; walaupun saya sudah digaji, hari itu tidak bisa dipakai untuk rekap piutang. Totalnya sekitar dua puluh dua
+      sampai dua puluh empat juta per tahun, dibanding tiga puluh lima. Ini perkiraan, dan selisihnya tidak besar; alasan utamanya tetap karena aplikasi
+      jadi tidak bisa mencatat muat sebagian. Risikonya, kalau saya keluar, penerus perlu waktu, jadi akun atas nama perusahaan dan keputusan saya catat.
+      Sebagai pembanding, masalahnya sekarang memakan sekitar empat juta sebulan."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>mengubah harga per user per bulan menjadi total untuk jumlah user dan periode yang sama?</li>
+      <li>menghitung waktu dev membangun dan merawat sebagai biaya?</li>
+      <li>menyebut angka sebagai perkiraan atau rentang, bukan pasti?</li>
+      <li>tidak menjadikan biaya satu-satunya alasan (kembali ke kriteria yang gagal)?</li>
+      <li>menyebut lock-in atau risiko dev keluar beserta mitigasinya?</li>
+      <li>membandingkan dengan biaya masalahnya sekarang?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0023: keputusan sudah ada. Bagaimana memindahkan data Excel Bu Rina yang kotor, dan bagaimana aplikasi baru bicara dengan WhatsApp dan software akuntansi Bu Sari?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Keputusan teknis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0021-stack-membosankan.html">← 0021 · Stack membosankan</a>
+  <a href="0023-data-lama-dan-integrasi.html">0023 · Data lama dan integrasi →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0022.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

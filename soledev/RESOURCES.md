@@ -11,6 +11,13 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
 - [IEEE/ISO/IEC 29148-2018 (IEEE Standards Association)](https://standards.ieee.org/ieee/29148/6937/)
   Use for: halaman resmi IEEE untuk standar yang sama; status Active, menggantikan edisi 2011, abstraknya menyebut atribut dan karakteristik requirement (lesson 0011, cite [2]). Diverifikasi 2026-12-03.
 
+### Keputusan teknis
+
+- [WhatsApp Help Center — Cara Menggunakan Klik yang Mengarahkan ke Chat](https://faq.whatsapp.com/5913398998672934)
+  Use for: format tautan click-to-chat `https://wa.me/<nomor>?text=<pesan>` (nomor format internasional tanpa nol, tanda kurung, atau tanda hubung; pesan terisi otomatis di kolom chat) (lesson 0023, cite [1]). Diverifikasi 2026-12-03.
+- [Meta for Developers — Pricing on the WhatsApp Business Platform](https://developers.facebook.com/docs/whatsapp/pricing)
+  Use for: biaya per pesan terkirim; di luar jendela layanan pelanggan 24 jam bisnis hanya bisa memulai percakapan dengan template message (kategori marketing, utility, authentication) (lesson 0023, cite [2]). Lesson tidak menyebut tarif. Diverifikasi 2026-12-03.
+
 ### Delivery & operasional
 
 - [CISA](https://www.cisa.gov/)
@@ -42,3 +49,7 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
   Use for: user story dan acceptance test (lesson 0012).
 - *User Story Mapping* (Jeff Patton)
   Use for: memotong rilis menjadi irisan alur end-to-end, bukan per modul (lesson 0014).
+- *Choose Boring Technology* (Dan McKinley, esai)
+  Use for: membatasi teknologi baru per proyek dan memilih yang sudah dikuasai (lesson 0021).
+- *Documenting Architecture Decisions* (Michael Nygard, esai)
+  Use for: asal format architecture decision record; lesson 0024 memakai versi ringannya.

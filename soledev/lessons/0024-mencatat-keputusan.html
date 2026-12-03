@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0024 · Mencatat keputusan untuk diri sendiri, penerus, dan owner</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0024 · Sole Dev · Modul Keputusan teknis · ±20 menit</div>
+  <h1>Mencatat keputusan untuk diri sendiri, penerus, dan owner</h1>
+  <p class="subtitle">Delapan bulan lagi, seseorang akan bertanya "kenapa dulu begini?". Sole developer tidak punya rekan yang ikut rapat; catatan keputusan adalah ingatan tim yang tidak ada.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis catatan keputusan ringan (konteks, pilihan, keputusan, alasan, konsekuensi, syarat
+  tinjau ulang, siapa yang memutuskan) untuk keputusan teknis CV Maju Bersama, menyimpannya di tempat yang ditemukan penerus, dan
+  menjelaskan keputusan yang sama ke Pak Hendra dalam empat kalimat.
+</div>
+
+<h2>1. Kenapa sole developer perlu mencatat</h2>
+<p>
+  Di tim, alasan sebuah keputusan tersimpan di kepala beberapa orang. Di CV Maju Bersama, alasannya hanya ada di kepala dev, dan kepala itu
+  lupa, sakit, atau pindah kerja. <strong>Catatan keputusan</strong> adalah dokumen pendek, satu per keputusan, yang menjawab "apa yang
+  diputuskan, kenapa, dan apa yang dikorbankan". Di dunia software dikenal sebagai <em>architecture decision record</em> (ADR); untuk sole
+  developer cukup versi ringannya.
+</p>
+<p>Catatan ini punya tiga pembaca:</p>
+<table>
+  <thead><tr><th>Pembaca</th><th>Pertanyaannya</th><th>Yang ia butuhkan dari catatan</th></tr></thead>
+  <tbody>
+    <tr><td>Anda sendiri, setahun lagi</td><td>"Kenapa saya tidak pakai aplikasi jadi?"</td><td>Pilihan yang sudah dicoba dan kriteria yang gagal</td></tr>
+    <tr><td><strong>Penerus</strong> (developer berikutnya)</td><td>"Boleh saya ganti ini?"</td><td>Konteks dan syarat tinjau ulang, supaya tidak mengulang kesalahan atau takut mengubah</td></tr>
+    <tr><td>Pak Hendra</td><td>"Kenapa dulu kita pilih ini?"</td><td>Siapa yang memutuskan, alasan dalam uang dan waktu</td></tr>
+  </tbody>
+</table>
+<p>
+  Yang dicatat bukan setiap pilihan kecil, tetapi keputusan yang <strong>mahal untuk dibalik</strong> atau yang <strong>pasti akan
+  ditanyakan</strong>: build vs buy, stack, tempat data disimpan, cara integrasi, dan pengecualian keamanan. Untuk CV Maju Bersama,
+  modul ini menghasilkan empat catatan.
+</p>
+
+<h2>2. Contoh lengkap: catatan keputusan KT-001</h2>
+<table>
+  <thead><tr><th colspan="2">Catatan keputusan KT-001 · Aplikasi order dan stok: build ringan, akuntansi: beli</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Tanggal · status</strong></td><td>Minggu sebelum irisan pertama dimulai · Diterima</td></tr>
+    <tr><td><strong>Diputuskan oleh</strong></td><td>Pak Hendra (balasan WA), atas rekomendasi dev</td></tr>
+    <tr><td><strong>Konteks</strong></td><td>Sales menjanjikan stok yang tidak ada (2× bulan ini, 1 pelanggan pindah). Kebutuhan K1–K12; aturan khas: titipan, muat sebagian, harga nego hanya terlihat oleh yang berhak (K11).</td></tr>
+    <tr><td><strong>Pilihan yang dipertimbangkan</strong></td><td>Spreadsheet saja (diuji seminggu, gagal K11); dua SaaS inventori (masa coba: muat sebagian tidak bisa, K11 hanya di paket tertinggi); no-code (aturan tersebar, sulit diuji); build ringan.</td></tr>
+    <tr><td><strong>Keputusan</strong></td><td>Build ringan untuk order sampai barang dimuat. Invoice dan piutang memakai software akuntansi SaaS. Spreadsheet uji disimpan sebagai cadangan.</td></tr>
+    <tr><td><strong>Alasan</strong></td><td>Hanya build yang memenuhi aturan khas. Biaya 3 tahun build ±Rp66–73 juta vs SaaS ±Rp104 juta (contoh ilustratif, rincian di catatan biaya); akuntansi tidak khas, vendor mengikuti aturan pajak.</td></tr>
+    <tr><td><strong>Konsekuensi</strong></td><td>Dev merawat aplikasi ±2 hari/bulan. Risiko bergantung pada satu orang: dikurangi dengan stack umum (KT-002), akun atas nama perusahaan, dan catatan ini.</td></tr>
+    <tr><td><strong>Tinjau ulang kalau</strong></td><td>SaaS kandidat menambah muat sebagian dan hak lihat per sales di paket biasa; merawat butuh lebih dari 4 hari/bulan selama 3 bulan; dev keluar tanpa penerus yang sanggup; ada cabang kedua.</td></tr>
+    <tr><td><strong>Terkait</strong></td><td>KT-002 stack · KT-003 stok awal dari hitung fisik · KT-004 akuntansi lewat impor file</td></tr>
+  </tbody>
+</table>
+<p>
+  <strong>Tempat menyimpan:</strong> folder <code>keputusan/</code> di repositori kode (satu file per catatan, KT-001, KT-002, …), dan salinan di folder
+  dokumen bersama milik akun perusahaan, supaya Pak Hendra dan penerus bisa membukanya tanpa akses ke kode. Catatan lama tidak diedit saat
+  keputusan berubah; tulis catatan baru dan ubah status yang lama menjadi "Diganti oleh KT-00x". Riwayat alasannya tetap terbaca.
+</p>
+<p><strong>Versi untuk owner</strong> (dikirim lewat WA saat keputusan diambil, empat kalimat):</p>
+<blockquote>
+  Pak, mencatat keputusan Bapak kemarin: aplikasi order dan stok kita buat sendiri, akuntansi Bu Sari nanti pakai aplikasi jadi.
+  Alasannya, aplikasi jadi tidak bisa mencatat truk yang muat sebagian dan menyembunyikan harga nego hanya di paket termahal; perkiraan
+  biaya tiga tahun juga lebih rendah. Yang kita korbankan: saya perlu sekitar dua hari sebulan untuk merawatnya, dan perusahaan bergantung
+  pada catatan yang saya buat kalau saya tidak ada. Kita bahas lagi kalau ada aplikasi jadi yang bisa muat sebagian, atau kalau ada cabang kedua.
+</blockquote>
+<p>Delapan bulan kemudian:</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Teman saya di toko besi pakai aplikasi jadi, katanya murah. Kenapa dulu kita bikin sendiri?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sebentar, Pak, saya buka catatannya. … Dulu kita coba dua aplikasi jadi. Truk yang muat 35 dari 50 sak tidak bisa dicatat, dan harga nego hanya bisa disembunyikan di paket termahal. Bapak yang memutuskan, lewat WA tanggal itu.</p>
+  <p class="transcript-note">Jawaban datang dari catatan, bukan ingatan. Fakta yang dulu dipakai (kasus muat sebagian, K11) dan siapa yang memutuskan langsung tersedia.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Mungkin sekarang aplikasinya sudah bisa?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Mungkin, Pak, dan itu memang salah satu syarat untuk meninjau ulang yang kita tulis. Minggu ini saya cek aplikasi teman Bapak dengan dua kasus yang sama. Kalau lulus, saya hitung ulang biayanya dan kita putuskan lagi. Bu Rina dan Dodi juga sudah terbiasa dengan yang sekarang, jadi itu ikut saya hitung.</p>
+  <p class="transcript-note">Dev tidak defensif. Syarat tinjau ulang membuat pertanyaan owner menjadi langkah yang jelas, bukan perdebatan dari nol.</p>
+</div>
+
+<h2>3. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: alasan hanya di kepala</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kenapa dulu kita bikin sendiri?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Waktu itu… sepertinya karena lebih fleksibel, Pak. Saya lupa detailnya.</p>
+  <p class="transcript-note">Keputusan yang dulu masuk akal terdengar seperti selera dev. Owner mulai meragukan keputusan lain, dan penerus nanti tidak punya pegangan sama sekali.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: buka catatan, sebut alasan, tawarkan tinjau ulang</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kenapa dulu kita bikin sendiri?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Ada di catatan keputusan, Pak: dua aplikasi jadi gagal di truk muat sebagian dan harga nego, dan Bapak yang memutuskan. Kalau sekarang ada yang sudah bisa, itu syarat tinjau ulang kita; saya cek minggu ini.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Tempat alasan</td><td>Kepala dev, chat WA yang tenggelam</td><td>Satu catatan per keputusan, di repositori dan folder perusahaan</td></tr>
+    <tr><td>Isi</td><td>Hanya keputusan</td><td>Konteks, pilihan, alasan, konsekuensi, tinjau ulang, siapa yang memutuskan</td></tr>
+    <tr><td>Saat berubah</td><td>Catatan lama diedit</td><td>Catatan baru, yang lama berstatus "Diganti oleh"</td></tr>
+    <tr><td>Untuk owner</td><td>Dokumen teknis dikirim apa adanya</td><td>Empat kalimat: keputusan, alasan, yang dikorbankan, kapan dibahas lagi</td></tr>
+    <tr><td>Saat ditanya ulang</td><td>Defensif atau lupa</td><td>Buka catatan, cek syarat tinjau ulang</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Konsekuensi yang ditulis membuat keputusan jujur.</strong> Setiap pilihan mengorbankan sesuatu. Yang tertulis sejak awal tidak terasa seperti kejutan.</li>
+  <li><strong>Syarat tinjau ulang mengubah keputusan menjadi hipotesis.</strong> Penerus tahu kapan boleh mengganti, owner tahu kapan pertanyaannya layak dibuka lagi.</li>
+  <li><strong>"Diputuskan oleh" menjaga peran.</strong> Dev menyajikan, owner memutuskan; catatannya menunjukkan itu delapan bulan kemudian.</li>
+  <li><strong>Di interview, catatan keputusan adalah jawaban untuk "bagaimana kalau Anda keluar?".</strong> Bersama stack yang umum dan akun atas nama perusahaan, ini menunjukkan Anda memikirkan perusahaan setelah Anda pergi (dibahas lagi di lesson 0036).</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Catatan keputusan</h2>
+  <div class="quiz" data-bank-lesson="0024" data-bank-topic="putus-catatan-keputusan" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Menjelaskan keputusan ke owner</h2>
+  <div class="quiz" data-bank-lesson="0024" data-bank-topic="putus-menjelaskan-keputusan" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0032.</p>
+  <blockquote>"Pak Hendra: Teman saya pakai aplikasi jadi dan katanya murah. Kenapa dulu kamu bikin sendiri? Jangan-jangan cuma karena kamu senang ngoding." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Pertanyaan wajar, Pak. Saya buka catatan keputusannya. Waktu itu kita mencoba spreadsheet dan dua aplikasi jadi. Spreadsheet membuat harga
+      nego terlihat semua sales; aplikasi jadi tidak bisa mencatat truk yang muat sebagian, dan menyembunyikan harga nego hanya di paket termahal.
+      Biaya tiga tahunnya juga lebih rendah kalau dibuat sendiri, walaupun selisihnya tidak besar. Bapak yang memutuskan waktu itu, dan saya tulis
+      juga yang kita korbankan: saya perlu sekitar dua hari sebulan merawatnya. Salah satu syarat untuk meninjau ulang memang kalau ada aplikasi jadi
+      yang sudah bisa muat sebagian. Minggu ini saya cek aplikasi teman Bapak dengan kasus yang sama, lalu saya laporkan, termasuk biaya pindahnya."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak defensif dan menerima pertanyaan sebagai wajar?</li>
+      <li>menjawab dari catatan, bukan ingatan atau kesan?</li>
+      <li>menyebut pilihan yang dulu dicoba dan kriteria yang gagal?</li>
+      <li>menyebut siapa yang memutuskan dan apa yang dikorbankan?</li>
+      <li>menghubungkan pertanyaan owner dengan syarat tinjau ulang?</li>
+      <li>menawarkan langkah konkret (cek dengan kasus yang sama, hitung biaya pindah)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: esai <em>Documenting Architecture Decisions</em> (Michael Nygard), asal format
+  architecture decision record. Lesson ini memakai versi ringannya sebagai praktik.
+</div>
+
+<p>Berikutnya, lesson 0025: Review 2. Modul Keputusan teknis selesai; sekarang uji ulang modul Scope &amp; estimasi yang tertunda satu modul.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Keputusan teknis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0023-data-lama-dan-integrasi.html">← 0023 · Data lama dan integrasi</a>
+  <a href="0025-review-scope.html">0025 · Review 2 →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0024.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
