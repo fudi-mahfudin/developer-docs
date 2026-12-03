@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0016 · "Belum sekarang": menahan scope creep tanpa merusak hubungan</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0016 · Sole Dev · Modul Scope &amp; estimasi · ±20 menit</div>
+  <h1>"Belum sekarang": menahan scope creep tanpa merusak hubungan</h1>
+  <p class="subtitle">"Sekalian dong" adalah dua kata termahal dalam proyek sole developer. Jawabannya bukan "ya" dan bukan "tidak", tetapi "boleh, dan ini yang berubah".</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mengenali scope creep, menanggapi permintaan tambahan dengan "belum sekarang" yang menghormati
+  peminta, menunjukkan dampaknya ke jadwal dalam bahasa owner, menawarkan pilihan (tunda, tukar, atau cara sementara), dan mencatatnya sebagai
+  change request ringan yang diputuskan owner.
+</div>
+
+<h2>1. Scope creep dan kenapa sole developer paling rentan</h2>
+<p>
+  <strong>Scope creep</strong> adalah bertambahnya pekerjaan sedikit demi sedikit di tengah jalan, tanpa ada yang menyesuaikan jadwal. Setiap
+  tambahan terlihat kecil ("kan cuma satu tombol"), tetapi jumlahnya yang membuat irisan pertama mundur dari lima minggu ke tiga bulan.
+</p>
+<p>Sole developer paling rentan karena tiga hal:</p>
+<ul>
+  <li><strong>Jaraknya dekat.</strong> Pak Hendra, Dodi, dan Bu Sari bisa langsung WA atau mampir ke meja Anda. Tidak ada manajer proyek di tengah.</li>
+  <li><strong>Peminta biasanya atasan.</strong> Menolak owner terasa berisiko, jadi godaannya adalah "iya" lalu lembur.</li>
+  <li><strong>Tidak ada yang melihat totalnya.</strong> Tiap tambahan disetujui sendiri-sendiri; hanya Anda yang tahu jadwalnya sudah tidak mungkin.</li>
+</ul>
+<p>
+  Bedakan scope creep dari dua hal yang bukan scope creep: <strong>bug</strong> (sistem tidak memenuhi acceptance criteria yang sudah disepakati) dan
+  <strong>salah paham</strong> yang ketahuan saat pilot. Dua-duanya diperbaiki dalam scope. Scope creep adalah hal <em>baru</em> di luar kesepakatan.
+</p>
+
+<h2>2. Empat langkah "belum sekarang"</h2>
+<ol>
+  <li><strong>Terima dan pahami.</strong> Ucapkan terima kasih, lalu tanyakan kejadian di baliknya: "Ada kejadian apa, Pak?" Permintaan baru juga punya masalah di baliknya (lesson 0004), dan kadang masalahnya bisa diselesaikan lebih murah.</li>
+  <li><strong>Tunjukkan dampaknya ke kesepakatan.</strong> Dalam minggu dan dalam hal yang dipedulikan owner: "Kalau masuk sekarang, Dodi dan sales lain mulai memakai aplikasi sekitar dua minggu lebih lambat."</li>
+  <li><strong>Tawarkan pilihan.</strong> (a) Masukkan sekarang, jadwal mundur. (b) <em>Tukar</em>: masuk sekarang, sesuatu yang lain keluar. (c) Catat untuk sesudah irisan pertama. (d) Cara sementara yang murah tanpa kode.</li>
+  <li><strong>Owner memutuskan, Anda mencatat.</strong> Tulis sebagai change request ringan dan kirim ke owner, seperti keputusan prioritas di lesson 0015.</li>
+</ol>
+<p>
+  Kalimat kuncinya: <strong>"Bukan tidak, Pak, tapi belum sekarang."</strong> "Tidak" menutup percakapan dan menyinggung; "belum sekarang" mengakui
+  bahwa permintaan itu masuk akal dan memberinya tempat di daftar.
+</p>
+
+<h2>3. Change request ringan</h2>
+<p>
+  <strong>Change request</strong> di perusahaan besar adalah formulir dan rapat. Untuk sole developer cukup satu catatan pendek per permintaan, disimpan di satu
+  tempat (misalnya satu dokumen bersama atau satu spreadsheet), dan dikirim ke owner lewat WA. Isinya: siapa meminta dan kapan, apa yang diminta,
+  kejadian di baliknya, dampaknya ke jadwal, pilihan, dan keputusan. Sepuluh menit menulis menghemat perdebatan berminggu-minggu kemudian.
+</p>
+
+<h2>4. Contoh lengkap: notifikasi WA di minggu ketiga</h2>
+<p>
+  Minggu ketiga pembangunan irisan pertama. Notifikasi WA ke pelanggan sudah disepakati sebagai "Could" di lesson 0015. Pak Hendra mampir ke meja dev.
+</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Eh, sekalian dong. Pelanggan dapat WA otomatis kalau barangnya sudah dimuat. Gampang kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Terima kasih, Pak, itu ide yang bagus. Ada kejadian apa sampai Bapak terpikir itu?</p>
+  <p class="transcript-note">Langkah 1: terima dan tanya kejadian. Dev tidak langsung menjawab "gampang" atau "tidak bisa".</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kemarin kontraktor perumahan menelepon saya tiga kali, tanya semennya sudah jalan atau belum. Saya malu.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya paham, Pak. Kalau saya kerjakan sekarang, butuh sekitar satu sampai dua minggu, termasuk mendaftar layanan WA untuk bisnis yang ada biayanya. Artinya Dodi dan sales lain mulai memakai aplikasi sekitar dua minggu lebih lambat, dan janji barang kosong berjalan dua minggu lebih lama.</p>
+  <p class="transcript-note">Langkah 2: dampak dalam hal yang dipedulikan owner, yaitu masalah utama yang tertunda, bukan "kode saya jadi rumit".</p>
+  <p class="line dev"><span class="speaker">Dev</span> Ada beberapa pilihan, Pak. Pertama, dikerjakan sekarang dan irisan pertama mundur. Kedua, dicatat untuk sesudah irisan pertama, sesuai urutan yang kita sepakati. Ketiga, sambil menunggu: begitu Bu Rina mencatat muat untuk pelanggan proyek besar, admin order mengirim pesan WA dari template yang saya siapkan. Lima menit saja per hari.</p>
+  <p class="transcript-note">Langkah 3: pilihan, termasuk cara sementara tanpa kode yang menyelesaikan kejadian nyatanya (kontraktor yang menelepon) hari ini juga.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Yang ketiga dulu. Otomatisnya nanti saja sesudah aplikasinya jalan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Baik, Pak. Saya catat sebagai change request nomor 3, belum sekarang, dengan cara sementara lewat admin order. Saya kirim ke WA Bapak sore ini.</p>
+  <p class="transcript-note">Langkah 4: owner memutuskan, dev mencatat. Hubungan tetap baik karena masalah Pak Hendra diselesaikan, hanya bukan dengan fitur.</p>
+</div>
+<p>Artefak jadi: change request yang dikirim dev ke Pak Hendra.</p>
+<table>
+  <thead><tr><th colspan="2">Change request #3 · CV Maju Bersama</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Dari / tanggal</strong></td><td>Pak Hendra, minggu ke-3 pembangunan irisan pertama</td></tr>
+    <tr><td><strong>Permintaan</strong></td><td>Pelanggan menerima WA otomatis saat barangnya dimuat</td></tr>
+    <tr><td><strong>Kejadian di baliknya</strong></td><td>Kontraktor perumahan menelepon Pak Hendra tiga kali menanyakan status pengiriman semen</td></tr>
+    <tr><td><strong>Dampak</strong></td><td>±1–2 minggu kerja dev + biaya layanan WA untuk bisnis; irisan pertama mundur ±2 minggu kalau dikerjakan sekarang</td></tr>
+    <tr><td><strong>Pilihan</strong></td><td>(a) Sekarang, irisan pertama mundur. (b) Sesudah irisan pertama, sesuai urutan "Could". (c) Sementara: admin order mengirim WA dari template saat muat dicatat</td></tr>
+    <tr><td><strong>Keputusan</strong></td><td>Pak Hendra: (c) mulai besok; (b) dibahas lagi sesudah irisan pertama berjalan. Status: belum sekarang</td></tr>
+  </tbody>
+</table>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: "iya" diam-diam, atau "tidak" yang kaku</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sekalian dong, WA otomatis ke pelanggan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Oke, Pak, gampang.</p>
+  <p class="transcript-note">Dua minggu kemudian irisan pertama terlambat, dan Pak Hendra tidak tahu kenapa: ia tidak pernah diberi tahu harganya. Versi kaku, "Tidak bisa, Pak, itu di luar scope", sama buruknya: masalah kontraktor tetap ada dan owner merasa dihalangi.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: belum sekarang, dengan dampak, pilihan, dan catatan</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sekalian dong, WA otomatis ke pelanggan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bukan tidak, Pak, tapi belum sekarang: kalau masuk sekarang, sales mulai memakai aplikasi dua minggu lebih lambat. Sementara itu, admin order bisa mengirim WA dari template mulai besok. Bapak pilih yang mana?</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Jawaban pertama</td><td>"Gampang" atau "di luar scope"</td><td>Terima kasih + "ada kejadian apa?"</td></tr>
+    <tr><td>Dampak</td><td>Ditanggung diam-diam dengan lembur</td><td>Disebut dalam minggu dan masalah yang tertunda</td></tr>
+    <tr><td>Pilihan</td><td>Ya atau tidak</td><td>Sekarang dan mundur, tukar, nanti, atau cara sementara</td></tr>
+    <tr><td>Catatan</td><td>Tidak ada</td><td>Change request ringan dikirim ke owner</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Owner jarang keberatan membayar harga yang ia lihat.</strong> Yang merusak hubungan adalah keterlambatan yang tidak dijelaskan, bukan "belum sekarang" yang dijelaskan.</li>
+  <li><strong>Masalah di balik permintaan sering bisa diselesaikan tanpa kode.</strong> Template WA menyelesaikan keluhan kontraktor hari ini, sesuai prinsip inti: solusi termurah yang menyelesaikan masalah.</li>
+  <li><strong>Catatan membuat totalnya terlihat.</strong> Setelah lima change request, Pak Hendra bisa melihat sendiri kenapa jadwal berubah, atau kenapa tidak.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — "Belum sekarang" dan scope creep</h2>
+  <div class="quiz" data-bank-lesson="0016" data-bank-topic="scope-belum-sekarang" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Change request ringan</h2>
+  <div class="quiz" data-bank-lesson="0016" data-bank-topic="scope-change-request" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Pak Hendra: Oh iya, sekalian tambahkan rekap piutang ya di versi pertama. Tidak lama kan?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Terima kasih, Pak, piutang memang penting. Ada kejadian apa minggu ini yang membuat Bapak ingin mempercepatnya? … Saya paham. Kalau saya masukkan
+      ke versi pertama, butuh sekitar dua sampai tiga minggu lagi, jadi Dodi dan sales lain mulai memakai aplikasi selambat itu, dan janji barang kosong
+      berjalan lebih lama. Pilihannya: dimasukkan sekarang dan versi pertama mundur; atau tetap sesudah versi pertama seperti urutan yang kita sepakati,
+      saat data order sudah rapi dan pekerjaannya lebih cepat. Sambil menunggu, saya bisa bantu Bu Sari membuat daftar piutang lewat jatuh tempo dari Excel
+      yang sekarang, sekali seminggu. Jadi bukan tidak, Pak, tapi belum sekarang, kecuali Bapak memilih lain. Keputusannya saya catat dan kirim ke Bapak."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menerima permintaan dengan hormat, tidak langsung menolak atau mengiyakan?</li>
+      <li>menanyakan kejadian atau alasan di balik permintaan?</li>
+      <li>menyebut dampak ke jadwal dalam minggu dan masalah yang tertunda?</li>
+      <li>menawarkan pilihan (sekarang dan mundur, nanti, atau tukar)?</li>
+      <li>menawarkan cara sementara yang murah?</li>
+      <li>menyerahkan keputusan ke owner dan mencatatnya?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Shape Up</em> (Ryan Singer), tentang appetite: menetapkan waktu dulu, lalu
+  menyesuaikan scope agar muat. Teknik "belum sekarang" diajarkan sebagai praktik, tanpa sumber primer.
+</div>
+
+<p>Berikutnya, lesson 0017: setiap langkah di lesson ini menyebut "sekitar dua minggu". Dari mana angka itu, dan bagaimana menyampaikannya tanpa menjadi janji yang pasti meleset?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Scope &amp; estimasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0015-prioritisasi.html">← 0015 · Prioritisasi</a>
+  <a href="0017-estimasi-rentang.html">0017 · Estimasi rentang →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0016.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

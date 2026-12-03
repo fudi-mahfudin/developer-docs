@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0018 · Kesepakatan tertulis: one-pager scope, jadwal, definisi selesai</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0018 · Sole Dev · Modul Scope &amp; estimasi · ±20 menit</div>
+  <h1>Kesepakatan tertulis: one-pager scope, jadwal, definisi selesai</h1>
+  <p class="subtitle">Semua yang disepakati di modul ini, dalam satu halaman yang dibaca dan disetujui owner. Ini juga bentuk paling umum tugas take-home untuk posisi sole developer.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis one-pager scope yang lengkap (masalah, scope, tidak termasuk, jadwal, estimasi, asumsi, risiko,
+  definisi selesai, persetujuan) untuk CV Maju Bersama, membedakan definisi selesai dari acceptance criteria, mendapatkan persetujuan owner, dan memakai
+  format yang sama untuk tugas take-home di interview.
+</div>
+
+<h2>1. Dari catatan kebutuhan ke one-pager</h2>
+<p>
+  Catatan kebutuhan (lesson 0011) menyepakati <em>masalah</em>. <strong>One-pager</strong> scope menyepakati <em>pekerjaan</em>: apa yang dibangun di
+  periode ini, apa yang tidak, kapan, dengan syarat apa, dan bagaimana semua orang tahu bahwa ia sudah selesai. Isinya bukan hal baru; semuanya sudah
+  Anda hasilkan di lesson 0012–0017. One-pager hanya menyatukannya di satu tempat yang bisa ditunjuk.
+</p>
+<table>
+  <thead><tr><th>Bagian</th><th>Asalnya</th><th>Pertanyaan owner yang dijawab</th></tr></thead>
+  <tbody>
+    <tr><td>Masalah dan tujuan</td><td>Catatan kebutuhan (0011)</td><td>"Kenapa kita mengerjakan ini?"</td></tr>
+    <tr><td>Scope</td><td>Irisan pertama (0014), user story (0012), non-fungsional (0013)</td><td>"Apa yang saya dapat?"</td></tr>
+    <tr><td>Tidak termasuk</td><td>MoSCoW (0015), change request (0016)</td><td>"Apa yang tidak saya dapat sekarang?"</td></tr>
+    <tr><td>Jadwal dan estimasi</td><td>Estimasi rentang (0017)</td><td>"Kapan?"</td></tr>
+    <tr><td>Asumsi dan risiko</td><td>Estimasi rentang (0017)</td><td>"Apa yang bisa membuatnya mundur?"</td></tr>
+    <tr><td>Definisi selesai</td><td>Acceptance criteria (0012) + pilot</td><td>"Bagaimana saya tahu sudah jadi?"</td></tr>
+    <tr><td>Persetujuan dan cara mengubah</td><td>Keputusan owner (0015, 0016)</td><td>"Kalau saya berubah pikiran?"</td></tr>
+  </tbody>
+</table>
+<p>
+  Bagian <strong>tidak termasuk</strong> sama pentingnya dengan scope. Owner jarang kecewa karena hal yang tertulis "tidak termasuk"; ia kecewa karena
+  hal yang ia kira termasuk.
+</p>
+
+<h2>2. Definisi selesai</h2>
+<p>
+  <strong>Definisi selesai</strong> berlaku untuk seluruh irisan, bukan per story. Acceptance criteria menjawab "apakah story ini benar?"; definisi selesai
+  menjawab "apakah irisan ini sudah memberi hasil bisnis dan aman ditinggal?". Untuk sole developer, "kode sudah jadi" hampir tidak pernah cukup. Definisi
+  selesai yang baik biasanya memuat:
+</p>
+<ul>
+  <li>Semua acceptance criteria dicoba dan dicentang oleh user, bukan oleh dev.</li>
+  <li>Dipakai sungguhan selama periode pilot, dengan ukuran selesai dari wawancara terpenuhi ("tidak ada janji barang kosong").</li>
+  <li>Hal operasional yang hanya Anda pikirkan: backup berjalan dan pernah diuji dipulihkan, akun per orang sudah dibuat.</li>
+  <li>Orang bisa memakainya tanpa Anda: panduan singkat dan pelatihan untuk pemakainya.</li>
+</ul>
+
+<h2>3. Contoh lengkap: one-pager CV Maju Bersama</h2>
+<p>Artefak jadi: one-pager yang dikirim dev ke Pak Hendra, dalam bentuk yang juga cocok dikirim sebagai jawaban take-home.</p>
+<table>
+  <thead><tr><th colspan="2">One-pager scope · Order sampai barang dimuat (irisan pertama) · CV Maju Bersama · versi 1</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Masalah</strong></td><td>Sales menjanjikan stok yang ternyata tidak ada (bulan ini 2 kali ketahuan, 1 pelanggan pindah ke Toko Sumber Jaya; laba hilang ±Rp1,5 juta/bulan). Bu Sari ±3 jam/hari mencocokkan order dan menelepon sales soal harga.</td></tr>
+    <tr><td><strong>Tujuan</strong></td><td>Tidak ada janji barang kosong dari sales yang memakai sistem; Bu Sari tidak perlu menelepon soal harga dan satuan.</td></tr>
+    <tr><td><strong>Scope</strong></td><td>Sales mengirim order dari HP (pelanggan, barang, satuan dari daftar, tanggal kirim, harga nego wajib) dan melihat stok bebas; titipan terpisah; Bu Rina mencatat muat, termasuk muat sebagian; Bu Sari melihat order dan harga nego; akun per orang dengan hak lihat sesuai peran; isian tidak hilang saat sinyal putus; backup harian. Lebar: Dodi + 1 sales, 30 barang paling laku, satu gudang. (K1–K12; K7 versi sederhana.)</td></tr>
+    <tr><td><strong>Tidak termasuk</strong></td><td>Rekap piutang (urutan berikutnya, keputusan Pak Hendra); sinkronisasi penuh tanpa sinyal; invoice otomatis; notifikasi WA ke pelanggan (sementara: template WA oleh admin order, CR #3); laporan penjualan; aplikasi untuk pelanggan; barang di luar 30 teratas (tetap lewat WA sampai perluasan).</td></tr>
+    <tr><td><strong>Jadwal</strong></td><td>Minggu 1–2: data barang dan pelanggan bersih, form order dicoba Dodi; <em>titik pembaruan estimasi di akhir minggu 2</em>. Minggu 3–5: stok bebas, titipan, pencatatan muat. Minggu terakhir: uji dengan acceptance criteria bersama Bu Rina dan Dodi. Lalu pilot 2 minggu. Lalu keputusan perluasan ke semua sales.</td></tr>
+    <tr><td><strong>Estimasi</strong></td><td>4–7 minggu sampai pilot dimulai (16–28 hari kerja, 4 hari proyek per minggu). Untuk rencana: pakai 7 minggu.</td></tr>
+    <tr><td><strong>Asumsi</strong></td><td>Dev 4 hari/minggu di proyek, 1 hari dukungan harian; Bu Rina ±2 jam/minggu; dev memakai alat yang sudah dikuasainya; tidak ada change request yang masuk irisan ini tanpa mengubah jadwal secara tertulis.</td></tr>
+    <tr><td><strong>Risiko</strong></td><td>Data Excel lebih kotor dari contoh; dev sakit atau gangguan besar di sistem lama. Mitigasi: kabar paling lambat di titik pembaruan, bukan di akhir.</td></tr>
+    <tr><td><strong>Definisi selesai</strong></td><td>(1) Semua acceptance criteria dicoba dan dicentang Bu Rina, Dodi, atau Bu Sari. (2) Pilot 2 minggu: 0 janji barang kosong dari dua sales pilot, Bu Sari tidak menelepon soal harga untuk order mereka. (3) Backup harian berjalan dan sudah sekali diuji dipulihkan. (4) Panduan satu halaman untuk sales dan gudang; Bu Rina dan dua sales pilot sudah dilatih.</td></tr>
+    <tr><td><strong>Pertanyaan terbuka</strong></td><td>Siapa sales kedua untuk pilot (usul: yang paling sering ke lokasi proyek)?</td></tr>
+    <tr><td><strong>Persetujuan</strong></td><td>Disetujui Pak Hendra (balasan WA). Perubahan scope lewat change request; perubahan estimasi diberitahukan tertulis.</td></tr>
+  </tbody>
+</table>
+<p>Dev tidak hanya mengirim dokumen. Ia membacanya bersama Pak Hendra selama sepuluh menit, dimulai dari bagian yang paling mungkin disalahpahami.</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Pak, satu halaman ini merangkum yang sudah kita sepakati. Saya mulai dari bagian "Tidak termasuk", karena bagian ini yang paling sering membuat kecewa belakangan.</p>
+  <p class="transcript-note">Dev sengaja memulai dari batas scope, bukan dari daftar fitur yang menyenangkan.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Piutang tidak termasuk? Oh iya, itu urutan berikutnya. Notifikasi WA juga sudah jalan pakai template, ya. Oke.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Lalu "Definisi selesai". Selesai bukan saat saya bilang selesai, Pak, tapi saat dua sales pilot dua minggu tidak menjanjikan barang kosong, Bu Rina dan Dodi sudah mencentang semua kriteria, dan backup-nya sudah saya uji.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Bagus. Jadi saya tidak perlu percaya kata kamu saja.</p>
+  <p class="transcript-note">Definisi selesai yang bisa diperiksa owner mengubah "percaya pada dev" menjadi "melihat sendiri". Ini juga melindungi dev dari "kok katanya sudah jadi?"</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sales kedua, ambil yang paling sering ke proyek perumahan. Saya setuju semuanya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Terima kasih, Pak. Boleh Bapak balas "setuju" di WA setelah saya kirim? Supaya kita berdua punya pegangan yang sama kalau nanti ada perubahan.</p>
+  <p class="transcript-note">Pertanyaan terbuka terjawab dan langsung dicatat. Persetujuan lewat WA sudah cukup untuk perusahaan sekecil ini; yang penting tertulis dan bisa ditemukan lagi.</p>
+</div>
+
+<h2>4. Format take-home di interview</h2>
+<p>
+  Untuk posisi sole developer, tugas take-home yang umum adalah: interviewer memberi brief singkat atau transkrip wawancara dengan "owner", lalu meminta
+  scope dan estimasi dalam satu atau dua halaman. Yang dinilai sama dengan rubrik ronde role-play (lesson 0003): menggali masalah, bahasa bisnis,
+  scope dan trade-off, solusi yang bisa dirawat, kejujuran dan kendali. Pakai struktur one-pager di atas, dan perhatikan:
+</p>
+<ul>
+  <li><strong>Mulai dari masalah dengan angka</strong> yang ada di brief, bukan dari stack teknologi.</li>
+  <li><strong>Tulis asumsi untuk setiap informasi yang tidak ada di brief</strong>, misalnya "Asumsi: ±10 user, karena brief tidak menyebut jumlah sales". Ini menunjukkan Anda tahu apa yang belum diketahui.</li>
+  <li><strong>Selalu ada bagian "Tidak termasuk" dan estimasi rentang.</strong> Dua hal ini paling membedakan kandidat yang pernah memegang proyek sendiri.</li>
+  <li><strong>Tutup dengan pertanyaan yang akan Anda ajukan ke owner</strong>, sebagai ganti wawancara yang tidak bisa dilakukan.</li>
+  <li><strong>Tetap satu halaman.</strong> Kalau owner tidak akan membacanya, interviewer juga tahu itu.</li>
+</ul>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: kesepakatan lisan, selesai menurut dev</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, aplikasinya sudah selesai. Bisa dipakai mulai besok.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Lho, piutangnya mana? Kan dulu saya minta. Dan Bu Rina bilang belum pernah dicoba.</p>
+  <p class="transcript-note">Tanpa "tidak termasuk" tertulis, owner mengingat permintaannya, bukan keputusannya. Tanpa definisi selesai, "selesai" berarti "kode saya jadi".</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: satu halaman, dibaca bersama, disetujui tertulis</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, sesuai one-pager: semua kriteria sudah dicentang Bu Rina dan Dodi, pilot dua minggu tanpa janji barang kosong, backup sudah diuji. Piutang mulai minggu depan, sesuai urutan yang Bapak putuskan.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Mantap. Lanjut piutang.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Bentuk kesepakatan</td><td>Lisan, tersebar di WA</td><td>Satu halaman dengan nomor versi</td></tr>
+    <tr><td>Batas</td><td>Hanya daftar fitur</td><td>Scope + tidak termasuk</td></tr>
+    <tr><td>Waktu</td><td>Satu tanggal</td><td>Jadwal + estimasi rentang + asumsi + titik pembaruan</td></tr>
+    <tr><td>Selesai</td><td>Kode jadi menurut dev</td><td>Definisi selesai yang bisa diperiksa owner</td></tr>
+    <tr><td>Persetujuan</td><td>Dianggap setuju</td><td>Dibaca bersama, disetujui tertulis, cara mengubah jelas</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Satu halaman bisa ditunjuk.</strong> Setiap perdebatan scope di masa depan dijawab dengan "mari kita lihat one-pager", bukan dengan ingatan siapa yang lebih kuat.</li>
+  <li><strong>Definisi selesai mengikat hasil bisnis, bukan kode.</strong> Proyek dinilai dari janji barang kosong yang hilang, sesuai prinsip inti: masalah bisnis dulu.</li>
+  <li><strong>Membaca bersama menangkap salah paham terakhir.</strong> Dokumen yang hanya dikirim jarang dibaca; sepuluh menit membacanya bersama owner menghasilkan persetujuan yang sungguhan.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — One-pager scope</h2>
+  <div class="quiz" data-bank-lesson="0018" data-bank-topic="scope-one-pager" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Definisi selesai</h2>
+  <div class="quiz" data-bank-lesson="0018" data-bank-topic="scope-definisi-selesai" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra di akhir babak scope dan estimasi, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Pak Hendra: Oke, saya setuju dengan rencanamu. Langsung mulai saja besok, ya?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Terima kasih, Pak. Sebelum mulai, saya tulis dulu kesepakatan kita dalam satu halaman, malam ini saya kirim. Isinya: masalah yang mau diselesaikan,
+      apa yang dibangun di versi pertama, dan yang tidak termasuk, misalnya piutang dan notifikasi WA, supaya tidak ada yang kecewa belakangan. Lalu jadwal
+      dengan estimasi empat sampai tujuh minggu beserta syaratnya, dan kapan saya memperbarui estimasinya. Yang paling penting, definisi selesai: bukan saat
+      saya bilang jadi, tapi saat Bu Rina dan Dodi sudah mencentang semua kriteria dan pilot dua minggu tidak ada janji barang kosong. Besok sepuluh menit
+      kita baca bersama, lalu Bapak balas setuju di WA. Setelah itu saya mulai, dan kalau ada perubahan, kita catat sebagai change request."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>meminta kesepakatan tertulis satu halaman sebelum mulai?</li>
+      <li>menyebut scope dan bagian yang tidak termasuk?</li>
+      <li>menyebut jadwal dengan estimasi rentang dan asumsi?</li>
+      <li>menjelaskan definisi selesai yang bisa diperiksa owner atau user?</li>
+      <li>mengajak owner membaca bersama dan menyetujui secara tertulis?</li>
+      <li>menyebut cara mengubah kesepakatan (change request)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Shape Up</em> (Ryan Singer), bab tentang menulis pitch: masalah, appetite,
+  solusi kasar, jebakan, dan yang tidak termasuk. Format one-pager di sini diajarkan sebagai praktik.
+</div>
+
+<p>Berikutnya, lesson 0019: Review 1, menguji modul Peran sole dev dan Menggali kebutuhan. Modul Scope &amp; estimasi akan diuji di Review 2 (0025), setelah modul Keputusan teknis.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Scope &amp; estimasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0017-estimasi-rentang.html">← 0017 · Estimasi rentang</a>
+  <a href="0019-review-peran-gali.html">0019 · Review Peran + Gali →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0018.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0015 · Prioritisasi: MoSCoW, dampak vs usaha, owner yang memutuskan</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0015 · Sole Dev · Modul Scope &amp; estimasi · ±20 menit</div>
+  <h1>Prioritisasi: MoSCoW, dampak vs usaha, owner yang memutuskan</h1>
+  <p class="subtitle">"Semuanya penting" adalah jawaban jujur owner yang belum melihat pilihannya. Tugas dev bukan memilih untuknya, tetapi membuat pilihannya terlihat.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mengelompokkan kebutuhan CV Maju Bersama dengan MoSCoW, menimbang dampak vs usaha dalam jam,
+  rupiah, dan minggu, lalu menyajikan dua atau tiga urutan beserta trade-off-nya sehingga Pak Hendra yang memutuskan, dan keputusannya tercatat.
+</div>
+
+<h2>1. Peran dev dan peran owner</h2>
+<p>
+  Di perusahaan non-tech, dev sering tergoda memprioritaskan sendiri: ia yang paling paham teknisnya, dan owner sibuk. Masalahnya, urutan pekerjaan
+  adalah keputusan <em>bisnis</em>: uang mana yang lebih dulu diselamatkan, staf mana yang lebih dulu dibantu. Yang memegang konsekuensinya adalah owner.
+</p>
+<table>
+  <thead><tr><th>Dev</th><th>Owner</th></tr></thead>
+  <tbody>
+    <tr><td>Mengumpulkan semua permintaan di satu daftar</td><td>Memberi tahu apa yang paling mengganggu bisnis sekarang</td></tr>
+    <tr><td>Memperkirakan usaha dan menunjukkan ketergantungan antarpekerjaan</td><td>Menimbang dampak yang tidak terlihat dev (arus kas, pelanggan besar)</td></tr>
+    <tr><td>Menyajikan 2–3 urutan beserta trade-off dan rekomendasi</td><td>Memutuskan urutan</td></tr>
+    <tr><td>Mencatat keputusan dan alasannya</td><td>Mengubah keputusan kalau keadaan berubah, secara terbuka</td></tr>
+  </tbody>
+</table>
+<p>
+  Dev tetap boleh, dan sebaiknya, memberi rekomendasi. Yang tidak boleh adalah memutuskan diam-diam, atau menyajikan pilihan tanpa konsekuensinya sehingga
+  owner memutuskan dalam gelap. Ringkasnya: <strong>Pak Hendra yang memutuskan, dev yang menyajikan trade-off.</strong>
+</p>
+
+<h2>2. MoSCoW</h2>
+<p><strong>MoSCoW</strong> membagi kebutuhan ke empat kelompok untuk satu periode tertentu (misalnya irisan pertama, atau tiga bulan ini):</p>
+<ul>
+  <li><strong>Must</strong>: tanpa ini, periode ini gagal. Kalau tidak jadi, lebih baik ditunda semua.</li>
+  <li><strong>Should</strong>: penting dan sakit kalau tidak ada, tetapi ada cara sementara.</li>
+  <li><strong>Could</strong>: bagus kalau ada waktu; dikerjakan terakhir dan dipotong pertama.</li>
+  <li><strong>Won't</strong> (kali ini): disepakati <em>tidak</em> dikerjakan di periode ini. Bukan "tidak pernah"; ditulis supaya tidak muncul diam-diam.</li>
+</ul>
+<p>
+  Ujian untuk "Must": <em>"Kalau ini tidak ada, apakah kita tetap mau memakai yang lain?"</em> Kalau jawabannya ya, itu bukan Must. Owner cenderung
+  menaruh semua di Must; pertanyaan ini membantu memisahkannya tanpa berdebat.
+</p>
+
+<h2>3. Dampak vs usaha</h2>
+<p>
+  MoSCoW mengelompokkan; dampak vs usaha membantu mengurutkan di dalam kelompok. Dampak ditulis dalam jam dan rupiah (lesson 0009), usaha dalam
+  minggu kerja dev. Hasilnya empat kuadran:
+</p>
+<table>
+  <thead><tr><th></th><th>Usaha kecil</th><th>Usaha besar</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Dampak besar</strong></td><td>Kerjakan dulu</td><td>Rencanakan, mungkin dipecah jadi irisan</td></tr>
+    <tr><td><strong>Dampak kecil</strong></td><td>Isi waktu luang, kalau ada</td><td>Jangan, kecuali ada alasan baru</td></tr>
+  </tbody>
+</table>
+<p>
+  Perhatikan <strong>ketergantungan</strong>: sebagian pekerjaan menjadi jauh lebih murah setelah pekerjaan lain selesai. Di CV Maju Bersama,
+  rekap piutang butuh data order yang rapi; setelah irisan pertama berjalan, usahanya turun drastis.
+</p>
+
+<h2>4. Contoh lengkap: daftar prioritas dan keputusan Pak Hendra</h2>
+<p>Artefak jadi: daftar yang dibawa dev ke pertemuan prioritas, setelah irisan pertama disepakati (lesson 0014). Angka usaha adalah perkiraan kasar dev.</p>
+<table>
+  <thead><tr><th>Kebutuhan</th><th>Dampak</th><th>Usaha</th><th>MoSCoW (periode: tiga bulan ini)</th></tr></thead>
+  <tbody>
+    <tr><td>Irisan pertama: order → stok bebas → muat (K1–K6, K8–K12)</td><td>Janji barang kosong, ±Rp1,5 juta laba/bulan; telepon harga Bu Sari</td><td>Lihat lesson 0017</td><td><strong>Must</strong></td></tr>
+    <tr><td>Semua sales dan semua barang (setelah pilot)</td><td>Empat sales lain masih menjanjikan dari Excel</td><td>±1 minggu (data barang, pelatihan)</td><td><strong>Must</strong></td></tr>
+    <tr><td>Rekap piutang untuk Pak Hendra dan Bu Sari</td><td>Piutang lewat jatuh tempo ±Rp180 juta; Bu Sari 2–3 malam lembur/bulan</td><td>±2–3 minggu setelah order rapi</td><td><strong>Should</strong></td></tr>
+    <tr><td>K7 penuh: sinkronisasi tanpa sinyal</td><td>±10% order gagal terkirim di lokasi proyek (4 dari 41)</td><td>±2–3 minggu</td><td><strong>Should</strong></td></tr>
+    <tr><td>Invoice otomatis dari order</td><td>Sisa pekerjaan invoice Bu Sari setelah order rapi</td><td>±2 minggu</td><td><strong>Could</strong></td></tr>
+    <tr><td>Notifikasi WA ke pelanggan saat barang dimuat</td><td>Belum ada keluhan pelanggan soal ini</td><td>±1–2 minggu + biaya layanan WA</td><td><strong>Could</strong></td></tr>
+    <tr><td>Aplikasi untuk pelanggan memesan sendiri ("seperti Toko Sumber Jaya")</td><td>Belum jelas; pelanggan sekarang memesan lewat sales</td><td>Beberapa bulan</td><td><strong>Won't</strong> (kali ini)</td></tr>
+  </tbody>
+</table>
+<p>Dev menyajikan pilihan untuk urutan sesudah Must:</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Pak, irisan pertama dan perluasan ke semua sales sudah kita sepakati sebagai yang pertama. Sesudahnya ada dua pilihan. Pilihan A: piutang dulu. Bapak bisa melihat siapa yang telat bayar dari sekitar Rp180 juta itu kira-kira tiga minggu lebih cepat. Pilihan B: perbaikan sinyal dulu. Sekitar satu dari sepuluh order di lokasi proyek tidak gagal lagi, tapi piutang mundur tiga minggu.</p>
+  <p class="transcript-note">Dua pilihan, masing-masing dengan apa yang didapat dan apa yang dikorbankan, dalam rupiah dan minggu. Bukan "mana yang lebih penting, Pak?"</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau order gagal karena sinyal, sekarang Dodi bagaimana?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Isiannya tidak hilang, Pak, tinggal dikirim ulang saat ada sinyal. Repot, tapi tidak ada order yang hilang. Saya sendiri merekomendasikan piutang dulu, karena itu uang yang sudah jadi hak Bapak dan Bu Sari yang paling terbebani. Tapi Bapak yang lebih tahu arus kasnya.</p>
+  <p class="transcript-note">Dev menjelaskan cara sementara (Should, bukan Must), memberi rekomendasi dengan alasan bisnis, lalu mengembalikan keputusan ke owner.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Piutang dulu. Uangnya lebih penting. Dodi bisa kirim ulang.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Baik. Invoice otomatis dan notifikasi WA saya taruh di "Could", dan aplikasi untuk pelanggan di "Won't" untuk tiga bulan ini. Bapak setuju dengan dua yang terakhir?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Aplikasi pelanggan memang nanti saja. Setuju.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya tulis keputusan ini dan alasannya, lalu saya kirim ke WA Bapak siang ini.</p>
+  <p class="transcript-note">"Won't" disepakati terang-terangan, termasuk keinginan awal "seperti punya kompetitor". Keputusan tertulis menjadi dasar one-pager di lesson 0018.</p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: dev memutuskan sendiri, atau bertanya tanpa pilihan</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, dari semua ini mana yang paling penting?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Semuanya penting. Kerjakan semua.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Baik, Pak. (Dalam hati: piutang paling akhir saja, teknisnya paling repot.)</p>
+  <p class="transcript-note">Owner tidak melihat konsekuensi, jadi jawabannya "semua". Dev lalu memutuskan diam-diam dengan alasan teknis. Tiga bulan lagi Pak Hendra bertanya kenapa piutang belum ada.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: dua pilihan dengan trade-off, rekomendasi, owner memutuskan</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pilihan A, piutang tiga minggu lebih cepat. Pilihan B, order gagal karena sinyal hilang lebih cepat. Saya merekomendasikan A karena uangnya sudah hak Bapak. Bapak pilih yang mana?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> A. Dodi bisa kirim ulang.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Pertanyaan</td><td>"Mana yang paling penting?"</td><td>"Pilihan A memberi…, mengorbankan…; pilihan B…"</td></tr>
+    <tr><td>Satuan</td><td>Kesulitan teknis</td><td>Rupiah, jam staf, minggu kerja</td></tr>
+    <tr><td>Yang memutuskan</td><td>Dev, diam-diam</td><td>Owner, dengan rekomendasi dev</td></tr>
+    <tr><td>Won't</td><td>Tidak ditulis, muncul lagi kapan saja</td><td>Disepakati untuk periode ini</td></tr>
+    <tr><td>Catatan</td><td>Tidak ada</td><td>Keputusan + alasan, dikirim ke owner</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Pilihan dengan konsekuensi menggantikan "semua penting".</strong> Owner yang melihat apa yang dikorbankan bisa memilih; owner yang hanya ditanya "mana yang penting" akan menjawab semua.</li>
+  <li><strong>Owner tahu hal yang tidak dilihat dev.</strong> Arus kas, pelanggan besar yang akan datang, atau rencana buka cabang bisa membalik urutan. Itu sebabnya keputusan ada di tangannya.</li>
+  <li><strong>Keputusan tertulis melindungi kedua pihak.</strong> Saat Pak Hendra nanti bertanya "kok notifikasi WA belum ada?", jawabannya sudah ia setujui sendiri, lengkap dengan alasannya.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — MoSCoW</h2>
+  <div class="quiz" data-bank-lesson="0015" data-bank-topic="scope-moscow" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Dampak vs usaha dan menyajikan trade-off</h2>
+  <div class="quiz" data-bank-lesson="0015" data-bank-topic="scope-dampak-vs-usaha" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Pak Hendra: Piutang, invoice otomatis, notifikasi WA ke pelanggan, semuanya penting. Kerjakan saja semuanya." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Semuanya memang berguna, Pak, dan saya catat semuanya. Karena saya mengerjakan sendiri, saya perlu tahu urutannya, dan itu keputusan Bapak.
+      Supaya mudah, saya sajikan dampak dan usahanya. Piutang: ada sekitar Rp180 juta yang lewat jatuh tempo dan Bu Sari lembur tiap akhir bulan;
+      usahanya sekitar dua sampai tiga minggu setelah order rapi. Invoice otomatis: sekitar dua minggu, menghemat sisa pekerjaan Bu Sari. Notifikasi WA:
+      satu sampai dua minggu plus biaya layanan, tapi belum ada keluhan pelanggan soal itu. Saya merekomendasikan piutang dulu, invoice sesudahnya,
+      notifikasi kalau ada waktu. Kalau Bapak memilih urutan lain, saya ikuti. Keputusannya saya tulis dan kirim ke Bapak."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak menolak, tetapi menjelaskan perlunya urutan karena dev bekerja sendiri?</li>
+      <li>menyebut dampak tiap pilihan dalam rupiah atau jam staf?</li>
+      <li>menyebut usaha tiap pilihan dalam minggu?</li>
+      <li>memberi rekomendasi beserta alasan bisnisnya?</li>
+      <li>menegaskan bahwa owner yang memutuskan?</li>
+      <li>berjanji mencatat keputusan dan mengirimkannya ke owner?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Just Enough Requirements Management</em> (Alan M. Davis), tentang triage
+  requirement. MoSCoW dan dampak vs usaha diajarkan di sini sebagai praktik, tanpa sumber primer.
+</div>
+
+<p>Berikutnya, lesson 0016: urutan sudah disepakati, lalu di minggu ketiga Pak Hendra berkata "sekalian dong…". Bagaimana bilang "belum sekarang" tanpa merusak hubungan?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Scope &amp; estimasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0014-mvp-irisan-pertama.html">← 0014 · MVP irisan pertama</a>
+  <a href="0016-belum-sekarang.html">0016 · Belum sekarang →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0015.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

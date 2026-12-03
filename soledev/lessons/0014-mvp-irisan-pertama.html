@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0014 · MVP sebagai irisan pertama satu alur end-to-end</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0014 · Sole Dev · Modul Scope &amp; estimasi · ±20 menit</div>
+  <h1>MVP sebagai irisan pertama satu alur end-to-end</h1>
+  <p class="subtitle">Tiga modul yang masing-masing 60% jadi tidak menyelesaikan masalah apa pun. Satu alur tipis yang dipakai sungguhan oleh dua sales sudah menyelesaikan sebagian.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menjelaskan MVP sebagai irisan tipis satu alur end-to-end yang dipakai orang sungguhan, memilih
+  irisan pertama dari K1–K12 untuk CV Maju Bersama, memotong scope dengan menipiskan irisan (lebih sedikit user, barang, atau variasi) tanpa
+  memutus alurnya, dan menjelaskan pilihan itu ke owner.
+</div>
+
+<h2>1. MVP bukan versi jelek dari semuanya</h2>
+<p>
+  <strong>MVP</strong> (minimum viable product) di track ini berarti: <em>versi terkecil yang menyelesaikan masalah utama untuk orang sungguhan,
+  dari awal sampai akhir alurnya, sehingga Anda belajar dari pemakaian nyata</em>. Kata kuncinya ada tiga: masalah utama, orang sungguhan, dan
+  <strong>end-to-end</strong>.
+</p>
+<p>Ada dua cara membagi pekerjaan, dan bedanya baru terasa di minggu keenam:</p>
+<table>
+  <thead><tr><th></th><th>Per modul (horizontal)</th><th>Per irisan alur (vertikal)</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Cara kerja</strong></td><td>Bangun modul stok, lalu modul order, lalu modul invoice, masing-masing sampai "lengkap"</td><td>Bangun satu alur tipis yang melewati semua bagian: order → stok bebas → muat → Bu Sari</td></tr>
+    <tr><td><strong>Minggu ke-6</strong></td><td>Stok 60%, order 50%, invoice 40%. Tidak ada yang bisa dipakai.</td><td>Dua sales mengirim order sungguhan; janji barang kosong sudah berkurang</td></tr>
+    <tr><td><strong>Yang dipelajari</strong></td><td>Hampir nol, karena belum ada yang memakai</td><td>Kesalahan paham muncul di minggu pertama pemakaian</td></tr>
+    <tr><td><strong>Kalau dana atau waktu habis</strong></td><td>Semua modul setengah jadi</td><td>Satu alur yang sudah jalan dan berguna</td></tr>
+  </tbody>
+</table>
+<p>
+  Untuk sole developer, alasan terakhir paling penting. Prioritas bisa berubah, Anda bisa sakit, dan owner bisa memindahkan Anda ke urusan lain.
+  Semua modul <strong>setengah jadi</strong> adalah utang; satu irisan yang jalan adalah aset.
+</p>
+
+<h2>2. Memilih irisan pertama</h2>
+<p>Tiga pertanyaan untuk memilih irisan pertama:</p>
+<ol>
+  <li><strong>Masalah mana yang paling mahal?</strong> Dari catatan kebutuhan: janji barang kosong (pelanggan pindah, ±Rp1,5 juta laba/bulan) dan ±3 jam/hari Bu Sari.</li>
+  <li><strong>Alur mana yang melewati masalah itu?</strong> Order dari sales → stok bebas → barang dimuat → order rapi sampai di Bu Sari.</li>
+  <li><strong>Apa yang paling tipis tetapi masih utuh?</strong> Setiap langkah alur harus ada, walaupun sederhana. Yang ditipiskan adalah lebarnya.</li>
+</ol>
+
+<h2>3. Memotong scope tanpa memutus alur</h2>
+<p>
+  Saat irisan masih terlalu besar, jangan buang satu langkah alur (misalnya "pencatatan muat nanti saja"), karena alurnya jadi tidak bisa dipakai.
+  Tipiskan dengan salah satu cara ini:
+</p>
+<table>
+  <thead><tr><th>Cara menipiskan</th><th>Contoh di CV Maju Bersama</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Lebih sedikit user</strong></td><td>Pilot dengan Dodi dan satu sales lain dulu, bukan enam sales</td></tr>
+    <tr><td><strong>Lebih sedikit data</strong></td><td>30 barang paling laku (dari data WA, ±80% order), bukan ±400 jenis barang</td></tr>
+    <tr><td><strong>Versi sederhana dari kebutuhan</strong></td><td>K7: isian tidak hilang saat sinyal putus dan bisa dikirim ulang, bukan sinkronisasi offline penuh</td></tr>
+    <tr><td><strong>Langkah manual di belakang</strong></td><td>Daftar pelanggan dimasukkan dev sekali dari Excel; invoice tetap dibuat Bu Sari, tetapi dari order yang sudah rapi</td></tr>
+  </tbody>
+</table>
+
+<h2>4. Contoh lengkap: irisan pertama CV Maju Bersama</h2>
+<p>Artefak jadi: irisan pertama yang diusulkan dev, dengan alur yang dilewatinya dan apa yang sengaja ditinggal.</p>
+<div class="flow"><span class="box">Dodi isi order<br>(K4–K6)</span><span class="arrow">→</span><span class="box">Stok bebas turun<br>(K2, K3)</span><span class="arrow">→</span><span class="box">Bu Rina catat muat<br>(K1)</span><span class="arrow">→</span><span class="box">Bu Sari lihat order rapi<br>(harga nego)</span></div>
+<table>
+  <thead><tr><th colspan="2">Irisan pertama · "Order sampai barang dimuat"</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Masalah yang diselesaikan</strong></td><td>Janji barang kosong; Bu Sari tidak lagi menelepon untuk harga dan satuan</td></tr>
+    <tr><td><strong>Kebutuhan masuk</strong></td><td>K1–K6, K8, K9–K11 (akun per orang), K12 (backup harian); K7 versi sederhana</td></tr>
+    <tr><td><strong>Lebar irisan</strong></td><td>Dodi + 1 sales, Bu Rina, Bu Sari, Pak Hendra; 30 barang paling laku; satu gudang</td></tr>
+    <tr><td><strong>Ditinggal dulu</strong></td><td>Invoice otomatis, rekap piutang, laporan untuk Pak Hendra, notifikasi WA ke pelanggan, barang di luar 30 teratas (tetap lewat WA)</td></tr>
+    <tr><td><strong>Tanda berhasil</strong></td><td>Selama pilot, tidak ada janji barang kosong dari dua sales pilot; Bu Sari tidak menelepon soal harga untuk order mereka</td></tr>
+  </tbody>
+</table>
+<p>Dev menyampaikannya ke Pak Hendra, yang awalnya ingin semuanya sekaligus.</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kenapa cuma dua sales dan 30 barang? Saya maunya langsung lengkap, seperti punya Toko Sumber Jaya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya paham, Pak. Saya bandingkan dua cara. Cara pertama: saya bangun modul stok, order, dan invoice sekaligus. Bulan depan semuanya setengah jadi, dan belum ada satu order pun yang lewat sistem. Cara kedua: dalam beberapa minggu, Dodi dan satu sales sudah mengirim order sungguhan, stok bebasnya benar, Bu Rina mencatat saat muat.</p>
+  <p class="transcript-note">Dev menyajikan trade-off dalam bentuk yang bisa dibayangkan owner: apa yang terlihat bulan depan, bukan istilah "vertikal" atau "horizontal".</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Tapi sales lain masih pakai WA, dong.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Betul, dua sampai tiga minggu saja. Kalau ada yang salah dari cara saya memahami order, ketahuannya di dua sales, bukan enam. Setelah lancar, sales lain menyusul, dan ke-30 barang itu sudah mencakup sekitar 80% order.</p>
+  <p class="transcript-note">Alasan memotong selalu dikaitkan ke risiko dan ke angka dari data asli (lesson 0007), bukan ke kenyamanan dev.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Piutang bagaimana?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Piutang tidak masuk irisan pertama, tapi tidak dilupakan. Setelah order rapi, data untuk piutang jadi jauh lebih mudah. Urutannya kita putuskan bersama minggu ini, di daftar prioritas.</p>
+  <p class="transcript-note">Yang ditinggal disebut terang-terangan dan dijadwalkan untuk diputuskan. Owner tidak merasa permintaannya hilang (lanjut di lesson 0015).</p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: semua modul setengah jadi</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sudah enam minggu. Sudah bisa dipakai?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Modul stok 60%, order 50%, invoice 40%, Pak. Dua bulan lagi semuanya bisa dipakai.</p>
+  <p class="transcript-note">Owner tidak bisa memeriksa "60%". Belum ada yang memakai, jadi kesalahan paham belum ketahuan. Kepercayaan turun setiap minggu.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: satu irisan end-to-end yang dipakai sungguhan</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sudah enam minggu. Sudah bisa dipakai?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dodi dan satu sales pilot sudah dua minggu mengirim order lewat aplikasi, Pak. Belum ada janji barang kosong dari mereka. Minggu depan sales lain menyusul.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Arti MVP</td><td>Versi jelek dari semua modul</td><td>Irisan tipis satu alur end-to-end yang dipakai orang sungguhan</td></tr>
+    <tr><td>Cara memotong</td><td>Membuang satu langkah alur</td><td>Menipiskan: lebih sedikit user, barang, variasi; langkah manual di belakang</td></tr>
+    <tr><td>Laporan ke owner</td><td>Persentase per modul</td><td>Siapa sudah memakai dan masalah apa yang sudah berkurang</td></tr>
+    <tr><td>Yang ditinggal</td><td>Tidak disebut</td><td>Ditulis jelas dan dibawa ke prioritisasi</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Pemakaian nyata adalah validasi terbaik.</strong> Sketsa dan spreadsheet (lesson 0010) menguji pemahaman; irisan pertama mengujinya dengan uang dan pelanggan sungguhan.</li>
+  <li><strong>Irisan membatasi kerugian.</strong> Kesalahan ketahuan di dua sales dan 30 barang, bukan di seluruh perusahaan, dan setiap irisan yang selesai tetap berguna walaupun proyek berhenti.</li>
+  <li><strong>Hasil yang terlihat menjaga kepercayaan owner.</strong> Pak Hendra bisa melihat sendiri order yang lewat sistem, dan itu jauh lebih meyakinkan daripada angka persen.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — MVP sebagai irisan</h2>
+  <div class="quiz" data-bank-lesson="0014" data-bank-topic="scope-mvp-irisan" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Memotong scope tanpa memutus alur</h2>
+  <div class="quiz" data-bank-lesson="0014" data-bank-topic="scope-memotong-scope" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Pak Hendra: Saya mau aplikasinya langsung lengkap: stok, order, invoice, piutang. Kenapa harus sedikit-sedikit?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Bapak tetap akan mendapat semuanya, Pak; yang saya usulkan adalah urutannya. Kalau saya bangun semua modul sekaligus, bulan depan semuanya
+      setengah jadi dan belum ada satu order pun yang lewat sistem. Saya usulkan yang pertama satu alur utuh: Dodi dan satu sales mengirim order,
+      stok bebas langsung terlihat, Bu Rina mencatat saat muat, dan Bu Sari menerima order yang rapi. Itu langsung menyerang masalah terbesar,
+      janji barang kosong. Mulai dengan 30 barang paling laku yang mencakup sekitar 80% order. Kalau ada yang salah dari pemahaman saya, ketahuannya
+      di dua orang, bukan seluruh kantor. Invoice dan piutang tidak hilang; urutannya kita putuskan bersama minggu ini."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak menolak keinginan owner, tetapi membahas urutan?</li>
+      <li>membandingkan semua modul setengah jadi dengan satu alur yang dipakai?</li>
+      <li>menyebut irisan yang end-to-end melewati beberapa persona?</li>
+      <li>mengaitkan irisan ke masalah terbesar (janji barang kosong)?</li>
+      <li>menjelaskan cara menipiskan (sedikit sales, 30 barang) dan alasannya (risiko)?</li>
+      <li>menyebut bahwa yang ditinggal akan diputuskan urutannya bersama owner?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>User Story Mapping</em> (Jeff Patton), tentang memotong rilis menjadi irisan
+  alur; <em>Shape Up</em> (Ryan Singer), tentang memotong scope supaya muat dalam waktu yang tersedia.
+</div>
+
+<p>Berikutnya, lesson 0015: irisan pertama sudah jelas, tetapi piutang, laporan, dan notifikasi pelanggan menunggu. Siapa yang menentukan urutannya, dan bagaimana dev menyajikan pilihannya?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Scope &amp; estimasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0013-kebutuhan-non-fungsional.html">← 0013 · Kebutuhan non-fungsional</a>
+  <a href="0015-prioritisasi.html">0015 · Prioritisasi →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0014.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

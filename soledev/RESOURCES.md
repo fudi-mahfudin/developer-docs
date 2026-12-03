@@ -27,7 +27,7 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
 - *The Mom Test* (Rob Fitzpatrick)
   Use for: bertanya tentang kejadian nyata, bukan opini atau janji di masa depan (modul Menggali kebutuhan). Disarankan sebagai bacaan lanjutan di lesson 0001 (bab 1: pendapat dan permintaan fitur bukan bukti masalah) dan 0003 (pertanyaan untuk babak gali kebutuhan).
 - *Just Enough Requirements Management* (Alan M. Davis)
-  Use for: requirement secukupnya dan triage scope (modul Menggali kebutuhan, Scope & estimasi).
+  Use for: requirement secukupnya dan triage scope (modul Menggali kebutuhan; lesson 0013, 0015).
 - *Contextual Design* (Hugh Beyer, Karen Holtzblatt)
   Use for: mengamati orang di tempat kerjanya dengan sikap murid, bukan auditor (lesson 0007).
 - *Domain-Driven Design* (Eric Evans)
@@ -35,6 +35,10 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
 - *Paper Prototyping* (Carolyn Snyder)
   Use for: menguji layar dari kertas dengan pemakai sebenarnya (lesson 0010).
 - *Shape Up* (Ryan Singer)
-  Use for: appetite, membentuk scope sebelum dikerjakan, memotong scope (modul Scope & estimasi).
+  Use for: appetite, membentuk scope sebelum dikerjakan, memotong scope (lesson 0014, 0016), dan pitch berisi masalah, solusi kasar, dan yang tidak termasuk sebagai model one-pager (lesson 0018).
 - *Software Estimation: Demystifying the Black Art* (Steve McConnell)
-  Use for: estimasi rentang dan cone of uncertainty (lesson 0017).
+  Use for: estimasi rentang dan cone of uncertainty (lesson 0017). Lesson tidak mengutip angka kelipatan dari buku ini.
+- *User Stories Applied* (Mike Cohn)
+  Use for: user story dan acceptance test (lesson 0012).
+- *User Story Mapping* (Jeff Patton)
+  Use for: memotong rilis menjadi irisan alur end-to-end, bukan per modul (lesson 0014).

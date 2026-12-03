@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0013 · Kebutuhan non-fungsional untuk orang non-teknis</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0013 · Sole Dev · Modul Scope &amp; estimasi · ±20 menit</div>
+  <h1>Kebutuhan non-fungsional untuk orang non-teknis</h1>
+  <p class="subtitle">Tidak ada owner yang akan bilang "saya butuh availability 99%". Tetapi semua owner tahu apa yang terjadi kalau aplikasinya mati jam sepuluh pagi.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membedakan kebutuhan functional dan non-functional, menggali yang non-functional (jumlah user,
+  jam operasional, sinyal, perangkat, siapa boleh lihat apa, kalau sistem mati) dengan pertanyaan dalam bahasa bisnis, dan menunjukkan
+  bagaimana jawabannya mengubah scope dan pilihan solusi.
+</div>
+
+<h2>1. Functional vs non-functional</h2>
+<p>
+  <strong>Functional</strong> requirement menjawab <em>apa yang dilakukan sistem</em>: mencatat barang keluar, menampilkan stok bebas, mengirim order.
+  <strong>Non-functional</strong> requirement menjawab <em>dalam kondisi apa dan seberapa baik</em> sistem itu harus bekerja: untuk berapa orang,
+  di jam berapa, dengan sinyal seperti apa, siapa boleh melihat apa, dan seberapa lama boleh mati.
+</p>
+<p>
+  Di catatan kebutuhan 0011, K1–K6 sebagian besar functional. K7 ("bisa diisi tanpa sinyal") dan K8 ("terkirim dalam ±1 menit dari HP") adalah
+  non-functional, dan keduanya muncul hanya karena dev menggali kejadian nyata Dodi di lokasi proyek. Itulah polanya: persona jarang menyebut
+  kebutuhan non-fungsional, karena bagi mereka itu "sudah jelas". Kalau tidak Anda tanyakan, Anda baru tahu setelah aplikasinya dipakai.
+</p>
+<p>
+  Bagi sole developer, kebutuhan non-fungsional sering lebih menentukan daripada fitur. "Bisa diisi tanpa sinyal" mengubah jenis aplikasi yang dibangun.
+  "Harga beli tidak boleh dilihat sales" mengubah cara login. "Boleh mati setengah hari" berarti Anda tidak perlu membayar server cadangan.
+</p>
+
+<h2>2. Enam pertanyaan dalam bahasa bisnis</h2>
+<p>
+  Jangan bertanya dengan istilah teknisnya. Tanyakan kejadian dan akibatnya, lalu Anda sendiri yang menerjemahkannya. Tabel ini adalah daftar
+  periksa yang bisa Anda bawa ke setiap wawancara; kolom kanan berisi jawaban yang dikumpulkan dev di CV Maju Bersama.
+</p>
+<table>
+  <thead><tr><th>Yang digali</th><th>Istilah teknis</th><th>Pertanyaan ke persona</th><th>Jawaban di CV Maju Bersama</th></tr></thead>
+  <tbody>
+    <tr><td><strong>jumlah user</strong></td><td>Concurrent users, beban</td><td>"Siapa saja yang akan membuka ini, dan berapa orang yang biasanya membukanya bersamaan?"</td><td>±10 orang: 6 sales (Dodi + 5), Bu Rina, admin order, Bu Sari, Pak Hendra. Paling ramai pukul 8–10 pagi.</td></tr>
+    <tr><td><strong>jam operasional</strong></td><td>Jam layanan, jendela maintenance</td><td>"Jam berapa paling awal dan paling malam orang mengirim order? Kapan sepi?"</td><td>Gudang Senin–Sabtu pagi sampai sore. Sales kadang mengirim order malam setelah bertemu kontraktor. Minggu sepi.</td></tr>
+    <tr><td><strong>sinyal</strong></td><td>Konektivitas, offline-first</td><td>"Ceritakan terakhir kali Anda mau mengirim order tapi tidak bisa."</td><td>Lokasi proyek sering tanpa sinyal (4 dari 41 order gagal saat uji spreadsheet). Pojok belakang gudang, tempat palet semen, sinyalnya lemah.</td></tr>
+    <tr><td><strong>Perangkat</strong></td><td>Platform, spesifikasi minimum</td><td>"Boleh saya lihat HP yang dipakai sehari-hari?"</td><td>Sales memakai HP Android pribadi, sebagian murah dan memorinya hampir penuh. Bu Sari memakai PC kantor.</td></tr>
+    <tr><td><strong>siapa boleh lihat</strong> apa</td><td>Hak akses, otorisasi</td><td>"Ada angka yang tidak boleh dilihat semua orang?"</td><td>Harga beli dan margin hanya Pak Hendra dan Bu Sari. Harga nego hanya dilihat sales pembuat order, Bu Sari, dan Pak Hendra.</td></tr>
+    <tr><td><strong>Kalau sistem mati</strong></td><td>Availability, uptime, RTO</td><td>"Kalau jam 10 pagi aplikasinya tidak bisa dibuka setengah jam, apa yang terjadi? Kalau seharian?"</td><td>Setengah jam: sales kembali ke WA, masih bisa. Setengah hari: mulai kacau. Order yang sudah masuk tidak boleh hilang sama sekali.</td></tr>
+  </tbody>
+</table>
+<p>
+  Dua istilah di kolom tengah yang mungkin ditanyakan interviewer: <strong>uptime</strong> adalah persentase waktu sistem bisa dipakai;
+  <strong>RTO</strong> (recovery time objective) adalah berapa lama sistem boleh mati sebelum pulih. Anda boleh menyebutnya ke interviewer teknis,
+  tetapi ke Pak Hendra yang Anda tanyakan tetap "kalau mati setengah jam, apa yang terjadi?"
+</p>
+
+<h2>3. Dari jawaban ke keputusan scope</h2>
+<p>Setiap jawaban harus berakhir sebagai kebutuhan bernomor yang bisa diperiksa, dan sering langsung memangkas atau menambah pekerjaan:</p>
+<ul>
+  <li><strong>±10 user</strong>: tidak perlu arsitektur untuk ribuan pengguna. Spreadsheet online atau aplikasi sederhana di satu server kecil cukup.</li>
+  <li><strong>Order malam</strong>: tidak ada "jam tutup" untuk maintenance di malam hari kerja; lakukan di hari Minggu.</li>
+  <li><strong>Tanpa sinyal di lokasi proyek dan pojok gudang</strong>: K7 berlaku juga untuk Bu Rina, bukan hanya sales. Ini menaikkan usaha cukup besar (lesson 0015 dan 0017).</li>
+  <li><strong>HP murah</strong>: hindari aplikasi yang harus diunduh besar; halaman web ringan lebih aman.</li>
+  <li><strong>Harga nego dan margin</strong>: setiap orang perlu akun sendiri, bukan satu akun bersama. Tanpa itu, "siapa boleh lihat apa" tidak bisa dijalankan.</li>
+  <li><strong>Boleh mati setengah jam, data tidak boleh hilang</strong>: tidak perlu server cadangan yang mahal, tetapi backup harian wajib (modul Delivery &amp; operasional).</li>
+</ul>
+
+<h2>4. Contoh lengkap: menggali hak akses dan "kalau mati" dengan Pak Hendra</h2>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Pak, nanti di aplikasi ada harga daftar, harga nego, dan harga beli. Ada angka yang Bapak tidak mau dilihat semua orang?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Harga beli jelas jangan. Kalau sales tahu margin, mereka nego terlalu rendah.</p>
+  <p class="transcript-note">Pertanyaan tentang angka konkret, bukan "role apa saja yang dibutuhkan?". Pak Hendra langsung memberi alasan bisnisnya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bagaimana dengan harga nego? Misalnya Dodi memberi harga khusus ke satu kontraktor. Boleh sales lain melihatnya?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Wah, jangan. Bulan lalu ada pelanggan protes karena tahu temannya dapat harga lebih murah dari sales lain. Cukup sales yang bersangkutan, Bu Sari, dan saya.</p>
+  <p class="transcript-note">Kejadian nyata muncul sendiri. Hasilnya satu kebutuhan baru yang tidak ada di K1–K8, dan konsekuensinya besar: setiap orang perlu akun sendiri.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Berarti setiap orang login dengan akunnya sendiri, tidak satu akun bersama. Satu lagi, Pak: kalau suatu pagi jam 10 aplikasinya tidak bisa dibuka setengah jam, apa yang terjadi?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sales kirim lewat WA dulu seperti sekarang. Asal jangan seharian.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dan kalau order yang sudah masuk hilang?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Itu tidak boleh. Itu uang.</p>
+  <p class="transcript-note">Dev memisahkan dua hal yang sering tercampur: berapa lama boleh mati (setengah jam masih bisa) dan berapa banyak data boleh hilang (nol). Keduanya menentukan biaya, dan jawabannya berbeda.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya catat ya, Pak: sistem boleh tidak bisa dibuka sebentar, sales kembali ke WA, tapi order yang sudah masuk tidak boleh hilang. Itu artinya saya wajib membuat backup harian dan mengujinya, tetapi Bapak tidak perlu membayar server cadangan.</p>
+  <p class="transcript-note">Kebutuhan non-fungsional diterjemahkan kembali menjadi biaya dan pekerjaan dalam bahasa owner.</p>
+</div>
+<p>Hasilnya, dev menambahkan ke catatan kebutuhan:</p>
+<ul>
+  <li><strong>K9.</strong> Setiap orang masuk dengan akunnya sendiri.</li>
+  <li><strong>K10.</strong> Harga beli dan margin hanya terlihat oleh Pak Hendra dan Bu Sari.</li>
+  <li><strong>K11.</strong> Harga nego hanya terlihat oleh sales pembuat order, Bu Sari, dan Pak Hendra.</li>
+  <li><strong>K12.</strong> Order yang sudah terkirim tidak hilang walaupun server rusak (dipulihkan dari backup harian).</li>
+  <li><strong>Batasan:</strong> ±10 user, order bisa datang malam, HP Android pribadi.</li>
+</ul>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: menanyakan istilah teknis ke owner</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, berapa concurrent users-nya, dan target uptime-nya berapa persen? Perlu role-based access control?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ya… seratus persen lah. Dan semua orang bisa akses semuanya saja, biar gampang.</p>
+  <p class="transcript-note">Owner menjawab asal karena tidak paham pertanyaannya. "Seratus persen" mustahil dan mahal; "semua orang akses semua" bertentangan dengan kejadian harga nego yang bocor.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: tanya kejadian dan akibatnya, terjemahkan sendiri</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kalau jam 10 pagi aplikasinya tidak bisa dibuka setengah jam, apa yang terjadi? Dan ada angka yang tidak boleh dilihat semua orang?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Setengah jam masih bisa lewat WA. Harga beli jangan sampai dilihat sales.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Bahasa</td><td>Concurrent users, uptime, RBAC</td><td>"Berapa orang membuka bersamaan?", "Kalau mati setengah jam?", "Angka mana yang rahasia?"</td></tr>
+    <tr><td>Sumber jawaban</td><td>Tebakan owner</td><td>Kejadian nyata: order gagal karena sinyal, harga nego bocor</td></tr>
+    <tr><td>Hasil</td><td>"Seratus persen", "semua boleh"</td><td>K9–K12 yang bisa diperiksa, plus batasan</td></tr>
+    <tr><td>Hubungan ke biaya</td><td>Tidak dibahas</td><td>"Wajib backup harian, tapi tidak perlu server cadangan"</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Persona tahu akibat, bukan istilah.</strong> Pertanyaan tentang kejadian dan akibat menghasilkan jawaban yang bisa dipercaya; pertanyaan istilah menghasilkan tebakan.</li>
+  <li><strong>Kebutuhan non-fungsional yang ditemukan terlambat paling mahal.</strong> Menambah fitur bisa belakangan; mengubah aplikasi online-saja menjadi bisa tanpa sinyal, atau satu akun bersama menjadi akun per orang, berarti membongkar.</li>
+  <li><strong>Jawaban "secukupnya" menghemat uang owner.</strong> Mengetahui bahwa mati setengah jam masih bisa diterima mencegah Anda membangun sesuatu yang lebih mahal dari yang dibutuhkan, sesuai prinsip inti: solusi termurah yang menyelesaikan masalah.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Functional vs non-functional</h2>
+  <div class="quiz" data-bank-lesson="0013" data-bank-topic="scope-non-fungsional" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Siapa boleh lihat apa</h2>
+  <div class="quiz" data-bank-lesson="0013" data-bank-topic="scope-hak-akses" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Pak Hendra: Fiturnya sudah jelas kan? Order, stok, harga nego. Apa lagi yang perlu kamu tanyakan sebelum mulai?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Fiturnya sudah jelas, Pak. Yang belum saya tahu adalah kondisi pemakaiannya, karena itu yang menentukan jenis aplikasinya dan biayanya.
+      Pertama, siapa saja yang akan membukanya dan berapa orang bersamaan di jam ramai. Kedua, jam berapa paling awal dan paling malam order dikirim.
+      Ketiga, saya sudah tahu sinyal di lokasi proyek buruk; saya mau cek juga di gudang. Keempat, ada angka yang tidak boleh dilihat semua orang,
+      misalnya harga beli atau harga nego? Kelima, kalau suatu pagi aplikasinya tidak bisa dibuka setengah jam, apa yang terjadi, dan apakah ada data
+      yang sama sekali tidak boleh hilang? Jawaban Bapak akan saya tulis sebagai kebutuhan tambahan, lalu saya sampaikan dampaknya ke biaya."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menjelaskan bahwa kondisi pemakaian menentukan solusi dan biaya?</li>
+      <li>menanyakan jumlah user atau jam ramai?</li>
+      <li>menanyakan jam operasional atau sinyal?</li>
+      <li>menanyakan siapa boleh lihat apa (harga beli, harga nego)?</li>
+      <li>menanyakan akibat kalau sistem mati dan data mana yang tidak boleh hilang?</li>
+      <li>memakai bahasa bisnis tanpa istilah seperti uptime atau concurrent users?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Just Enough Requirements Management</em> (Alan M. Davis), tentang menggali
+  requirement secukupnya. Teknik bertanya di lesson ini diajarkan sebagai praktik, tanpa sumber primer.
+</div>
+
+<p>Berikutnya, lesson 0014: sekarang ada dua belas kebutuhan. Apa yang dibangun pertama supaya Pak Hendra melihat hasil dalam beberapa minggu, bukan beberapa bulan?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Scope &amp; estimasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0012-user-story-dan-kriteria.html">← 0012 · User story dan kriteria</a>
+  <a href="0014-mvp-irisan-pertama.html">0014 · MVP irisan pertama →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0013.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

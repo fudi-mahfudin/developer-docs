@@ -147,6 +147,72 @@ Pembuka → pemicu dan kejadian terakhir → akar masalah → dampak dalam jam d
 
 ## Scope & estimasi
 
+Slug topik bank soal modul ini: `scope-user-story` (0012), `scope-acceptance-criteria` (0012), `scope-non-fungsional` (0013), `scope-hak-akses` (0013), `scope-mvp-irisan` (0014), `scope-memotong-scope` (0014), `scope-moscow` (0015), `scope-dampak-vs-usaha` (0015), `scope-belum-sekarang` (0016), `scope-change-request` (0016), `scope-estimasi-rentang` (0017), `scope-cone-of-uncertainty` (0017), `scope-one-pager` (0018), `scope-definisi-selesai` (0018).
+
+**User story**:
+Satu kalimat "Sebagai *siapa*, saya ingin *apa*, supaya *manfaat bisnis*", dengan orang nyata dan istilah glosarium bersama. Janji untuk bercakap, bukan spesifikasi; kalau bagian "supaya" tidak bisa diisi, kebutuhannya mungkin tidak perlu (lesson 0012).
+_Avoid_: "sebagai user", story teknis ("CRUD stok")
+
+**Acceptance criteria**:
+Kondisi "Kalau … maka …" dengan angka dan barang asli, termasuk kasus tidak mulus (stok habis, truk penuh), yang bisa diperiksa dan dicentang owner atau user tanpa membaca kode (lesson 0012).
+_Avoid_: "berfungsi dengan baik", kriteria teknis (endpoint, unit test)
+
+**Functional / non-functional requirement**:
+Functional: apa yang dilakukan sistem. Non-functional: dalam kondisi apa dan seberapa baik ia bekerja (jumlah user, jam operasional, sinyal, perangkat, siapa boleh lihat apa, kalau sistem mati). Digali dengan pertanyaan tentang kejadian dan akibat, bukan istilah teknis (lesson 0013).
+_Avoid_: menanyakan "concurrent users" atau "uptime" ke owner
+
+**Uptime**:
+Persentase waktu sistem bisa dipakai. Ke owner ditanyakan sebagai "kalau mati setengah jam, apa yang terjadi?" (lesson 0013).
+
+**Hak akses (siapa boleh lihat apa)**:
+Aturan angka mana yang boleh dilihat siapa: harga beli dan margin hanya Pak Hendra dan Bu Sari; harga nego hanya sales pembuat, Bu Sari, Pak Hendra. Mensyaratkan akun per orang (lesson 0013).
+_Avoid_: satu akun bersama
+
+**MVP (irisan pertama)**:
+Versi terkecil yang menyelesaikan masalah utama untuk orang sungguhan, sebagai irisan tipis satu alur end-to-end (order → stok bebas → muat → Bu Sari), bukan semua modul setengah jadi (lesson 0014).
+_Avoid_: "versi jelek dari semuanya", progres dalam persen per modul
+
+**Menipiskan irisan**:
+Memotong scope dengan mengurangi lebar (lebih sedikit user, barang, variasi; versi sederhana kebutuhan; langkah manual di belakang) tanpa membuang satu langkah alur (lesson 0014).
+
+**MoSCoW**:
+Pengelompokan kebutuhan untuk satu periode: Must (tanpanya periode gagal), Should (penting, ada cara sementara), Could (kalau ada waktu), Won't (disepakati tidak kali ini, bukan tidak pernah) (lesson 0015).
+
+**Dampak vs usaha**:
+Menimbang dampak dalam rupiah dan jam staf terhadap usaha dalam minggu kerja dev, termasuk ketergantungan antarpekerjaan. Dev menyajikan pilihan dan rekomendasi; owner yang memutuskan (lesson 0015).
+_Avoid_: "mana yang paling penting, Pak?"
+
+**Scope creep**:
+Bertambahnya pekerjaan sedikit demi sedikit di tengah jalan tanpa penyesuaian jadwal. Bukan bug terhadap acceptance criteria yang sudah disepakati (lesson 0016).
+
+**"Belum sekarang"**:
+Menanggapi permintaan tambahan dengan empat langkah: terima dan tanya kejadiannya, tunjukkan dampak ke jadwal, tawarkan pilihan (sekarang dan mundur, tukar, nanti, cara sementara), owner memutuskan dan dev mencatat (lesson 0016).
+_Avoid_: "gampang, Pak" diam-diam; "di luar scope" yang kaku
+
+**Change request**:
+Catatan pendek per permintaan baru: dari siapa, apa, kejadian di baliknya, dampak, pilihan, keputusan. Dikirim ke owner dan disimpan di satu tempat (lesson 0016).
+
+**Estimasi rentang**:
+Estimasi berbentuk batas bawah–atas ("4–7 minggu") dari potongan pekerjaan kecil, memakai waktu dev yang sebenarnya, disertai asumsi dan risiko tertulis serta titik pembaruan. Untuk rencana owner dipakai batas atas (lesson 0017).
+_Avoid_: satu angka yang dikarang di tempat
+
+**Asumsi**:
+Hal yang dianggap benar supaya estimasi berlaku (waktu dev, bantuan user, tanpa change request). Kalau asumsi berubah, estimasi diperbarui secara tertulis (lesson 0017, 0018).
+
+**Cone of uncertainty**:
+Ketidakpastian estimasi paling besar di awal dan menyempit seiring keputusan dibuat dan pekerjaan berjalan; konsekuensinya, janjikan titik pembaruan, bukan hanya angka (lesson 0017).
+
+**One-pager scope**:
+Satu halaman kesepakatan pekerjaan: masalah, tujuan, scope, tidak termasuk, jadwal, estimasi, asumsi, risiko, definisi selesai, pertanyaan terbuka, persetujuan. Dibaca bersama owner dan disetujui tertulis; juga format jawaban take-home (lesson 0018).
+_Avoid_: kesepakatan lisan, dokumen spesifikasi tebal
+
+**Definisi selesai**:
+Syarat selesai untuk seluruh irisan: acceptance criteria dicentang user, pilot memenuhi ukuran selesai, backup diuji dipulihkan, panduan dan pelatihan siap. Berbeda dari acceptance criteria yang per story (lesson 0018).
+_Avoid_: "kode sudah jadi"
+
+**Take-home**:
+Tugas interview berupa brief atau transkrip owner yang dijawab dengan one-pager scope dan estimasi; informasi yang hilang ditulis sebagai asumsi, ditutup dengan pertanyaan untuk owner (lesson 0018).
+
 ## Keputusan teknis
 
 ## Delivery & operasional

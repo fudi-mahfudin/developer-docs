@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0017 · Estimasi dalam rentang, asumsi, dan cone of uncertainty</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0017 · Sole Dev · Modul Scope &amp; estimasi · ±20 menit</div>
+  <h1>Estimasi dalam rentang, asumsi, dan cone of uncertainty</h1>
+  <p class="subtitle">Satu angka adalah janji yang pasti meleset. Rentang dengan asumsi tertulis adalah informasi yang bisa dipakai owner untuk merencanakan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membuat estimasi irisan pertama CV Maju Bersama dalam rentang minggu dari potongan-potongan kecil,
+  menuliskan asumsi yang membuat rentang itu berlaku, menjelaskan cone of uncertainty dalam bahasa owner, dan menyampaikan ketidakpastian tanpa
+  terdengar tidak kompeten.
+</div>
+
+<h2>1. Kenapa rentang, bukan satu angka</h2>
+<p>
+  Saat Pak Hendra bertanya "berapa lama?", ia sebenarnya bertanya "kapan saya bisa merencanakan sesuatu?". Satu angka ("lima minggu") terdengar
+  meyakinkan, tetapi menyembunyikan dua hal: seberapa yakin Anda, dan apa yang harus benar supaya angka itu tercapai. Begitu satu hal meleset,
+  angka itu menjadi janji yang dilanggar.
+</p>
+<p>
+  <strong>Estimasi rentang</strong> ("4–7 minggu") jujur tentang ketidakpastian. Batas bawah adalah kalau hampir semua berjalan lancar; batas atas
+  adalah kalau beberapa hal yang wajar terjadi (data lebih kotor, satu salah paham ketahuan saat uji). Rentang itu baru bermakna kalau disertai
+  <strong>asumsi</strong> tertulis: daftar hal yang Anda anggap benar. Kalau asumsi berubah, estimasi boleh dan harus diperbarui.
+</p>
+
+<h2>2. Cara membuat estimasi rentang</h2>
+<ol>
+  <li><strong>Pecah</strong> irisan menjadi potongan yang masing-masing bisa Anda bayangkan dikerjakan dalam beberapa hari. Potongan besar ("aplikasi order") tidak bisa diestimasi dengan jujur.</li>
+  <li><strong>Beri rentang tiap potongan</strong> dalam hari kerja: paling cepat yang masuk akal, dan paling lambat yang masih wajar.</li>
+  <li><strong>Hitung waktu Anda yang sebenarnya.</strong> Sole developer juga mengurus printer, WA, dan Excel kantor. Kalau hanya 4 hari per minggu untuk proyek, tulis begitu.</li>
+  <li><strong>Tulis asumsi dan risiko.</strong> Asumsi adalah yang Anda anggap benar; risiko adalah yang bisa membuatnya salah.</li>
+  <li><strong>Jangan menjawab di tempat.</strong> "Beri saya waktu sampai besok untuk menghitungnya" lebih profesional daripada angka yang dikarang dalam lima detik.</li>
+</ol>
+
+<h2>3. Cone of uncertainty</h2>
+<p>
+  <strong>Cone of uncertainty</strong> (kerucut ketidakpastian) adalah gagasan bahwa ketidakpastian estimasi paling besar di awal proyek dan menyempit
+  seiring keputusan dibuat dan pekerjaan berjalan. Rentang lebar di awal bukan tanda Anda tidak kompeten; itu tanda Anda jujur tentang apa yang belum diketahui.
+</p>
+<table>
+  <thead><tr><th>Titik di CV Maju Bersama</th><th>Yang sudah diketahui</th><th>Estimasi</th></tr></thead>
+  <tbody>
+    <tr><td>Hari pertama: "bikin aplikasi stok seperti kompetitor"</td><td>Hampir tidak ada; masalahnya pun belum jelas</td><td>Satu sampai enam bulan, dan sebaiknya tidak disebut</td></tr>
+    <tr><td>Setelah catatan kebutuhan (0011) dan irisan pertama (0014)</td><td>Masalah, K1–K12, lebar irisan, 30 barang</td><td>4–7 minggu</td></tr>
+    <tr><td>Akhir minggu ke-2 pembangunan</td><td>Data sudah dibersihkan, form order sudah dicoba Dodi</td><td>Diperbarui, misalnya 5–6 minggu</td></tr>
+  </tbody>
+</table>
+<p>
+  Konsekuensi praktisnya: <strong>janjikan titik pembaruan</strong>, bukan hanya angka. "Akhir minggu kedua saya kabari rentang yang lebih sempit"
+  membuat owner tahu kapan ketidakpastiannya akan berkurang.
+</p>
+
+<h2>4. Contoh lengkap: estimasi irisan pertama</h2>
+<p>Artefak jadi: estimasi yang dikirim dev ke Pak Hendra sehari setelah irisan pertama disepakati.</p>
+<table>
+  <thead><tr><th>Potongan pekerjaan</th><th>Hari kerja</th></tr></thead>
+  <tbody>
+    <tr><td>Membersihkan daftar 30 barang dan ±60 pelanggan dari Excel bersama Bu Rina</td><td>2–4</td></tr>
+    <tr><td>Form order dari HP: pelanggan, barang, satuan dari daftar, tanggal kirim, harga nego (K4–K6, K8) dan akun per orang (K9–K11)</td><td>4–7</td></tr>
+    <tr><td>Stok bebas dan titipan terlihat dari HP (K2, K3)</td><td>3–5</td></tr>
+    <tr><td>Pencatatan muat di gudang, termasuk muat sebagian (K1)</td><td>2–4</td></tr>
+    <tr><td>Isian tidak hilang saat sinyal putus (K7 sederhana) dan backup harian (K12)</td><td>2–3</td></tr>
+    <tr><td>Uji bersama Bu Rina dan Dodi memakai acceptance criteria, lalu perbaikan</td><td>3–5</td></tr>
+    <tr><td><strong>Total</strong></td><td><strong>16–28 hari kerja ≈ 4–7 minggu</strong> (4 hari proyek per minggu)</td></tr>
+  </tbody>
+</table>
+<h3>Asumsi</h3>
+<ol>
+  <li>Dev bekerja 4 hari per minggu di proyek ini; 1 hari untuk dukungan harian (printer, Excel, WA, akun).</li>
+  <li>Bu Rina tersedia ±2 jam per minggu untuk membersihkan data dan menguji.</li>
+  <li>Dev memakai alat yang sudah dikuasainya, tanpa belajar teknologi baru di tengah proyek.</li>
+  <li>Tidak ada change request yang masuk irisan pertama; yang masuk akan mengubah estimasi ini secara tertulis.</li>
+  <li>Invoice, piutang, dan notifikasi WA tidak termasuk.</li>
+</ol>
+<h3>Risiko</h3>
+<ul>
+  <li>Data barang di Excel lebih kotor dari contoh yang sudah dilihat (lesson 0007 menemukan 5 cara menulis "sak").</li>
+  <li>Dev sakit atau ada gangguan besar di sistem lama yang harus ditangani lebih dulu.</li>
+</ul>
+<p><strong>Titik pembaruan:</strong> akhir minggu ke-2, setelah data bersih dan form order dicoba Dodi.</p>
+<p>Lalu dev menyampaikannya ke Pak Hendra:</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Pak, perkiraan saya untuk versi pertama: empat sampai tujuh minggu. Empat kalau hampir semuanya lancar, tujuh kalau ada hal wajar yang meleset, misalnya data barangnya lebih berantakan dari dugaan.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi empat minggu, ya.</p>
+  <p class="transcript-note">Owner hampir selalu mendengar angka terkecil. Dev tidak membiarkannya lewat.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Untuk rencana Bapak, misalnya kapan memberi tahu sales lain, saya sarankan pakai tujuh minggu. Kalau lebih cepat, itu bonus. Angka ini berlaku dengan beberapa syarat: saya empat hari seminggu di proyek ini, Bu Rina bisa membantu sekitar dua jam seminggu, dan tidak ada tambahan fitur di tengah jalan.</p>
+  <p class="transcript-note">Dev memberi angka untuk perencanaan (batas atas) dan menyebut asumsi utama dalam bahasa owner.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kenapa tidak bisa pasti? Tukang yang renovasi gudang saya bisa kasih tanggal pasti.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Tukang sudah ratusan kali membangun gudang yang mirip, Pak. Sistem ini baru pertama kali dibuat untuk cara kerja CV Maju Bersama, jadi ada hal yang baru ketahuan setelah mulai, seperti truk penuh yang kemarin diceritakan Bu Rina. Yang bisa saya janjikan: akhir minggu kedua saya kabari rentang yang lebih sempit, dan kalau ada yang bergeser, Bapak tahu saat itu juga, bukan di minggu ketujuh.</p>
+  <p class="transcript-note">Ketidakpastian dijelaskan dengan analogi dari dunia owner, lalu diganti dengan janji yang bisa ditepati: titik pembaruan dan kabar lebih awal (cone of uncertainty dalam bahasa owner).</p>
+</div>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: satu angka di tempat, tanpa asumsi</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Berapa lama?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sebulan, Pak.</p>
+  <p class="transcript-note">Angka dikarang dalam lima detik, tanpa memecah pekerjaan dan tanpa menghitung hari dukungan harian. Di minggu keempat irisannya belum jadi, dan tidak ada asumsi yang bisa ditunjuk untuk menjelaskan kenapa.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: rentang, asumsi, angka untuk rencana, titik pembaruan</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Berapa lama?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Beri saya waktu sampai besok untuk menghitung per bagian, Pak. … Hasilnya empat sampai tujuh minggu, dengan syarat yang saya tulis. Untuk rencana Bapak, pakai tujuh. Akhir minggu kedua saya perbarui.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Bentuk</td><td>Satu angka</td><td>Rentang dengan batas bawah dan atas</td></tr>
+    <tr><td>Cara membuat</td><td>Ditebak utuh, di tempat</td><td>Dipecah per potongan, dihitung dengan waktu dev yang sebenarnya</td></tr>
+    <tr><td>Syarat</td><td>Tidak disebut</td><td>Asumsi dan risiko tertulis</td></tr>
+    <tr><td>Untuk rencana owner</td><td>Angka terkecil yang terdengar enak</td><td>Batas atas, terang-terangan</td></tr>
+    <tr><td>Saat ada yang bergeser</td><td>Ketahuan di tenggat</td><td>Dikabari saat itu juga, di titik pembaruan</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Asumsi tertulis mengubah "dev terlambat" menjadi "asumsi berubah".</strong> Saat change request masuk atau Bu Rina tidak tersedia, Anda menunjuk asumsi nomor 2 atau 4, bukan meminta maaf.</li>
+  <li><strong>Memecah pekerjaan memperkecil tebakan.</strong> Potongan beberapa hari bisa dibayangkan; "aplikasi order" tidak bisa.</li>
+  <li><strong>Titik pembaruan membuat ketidakpastian bisa diterima.</strong> Owner tidak butuh kepastian mutlak; ia butuh tidak dikejutkan. Itulah inti cone of uncertainty bagi sole developer.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Estimasi dalam rentang dan asumsi</h2>
+  <div class="quiz" data-bank-lesson="0017" data-bank-topic="scope-estimasi-rentang" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Cone of uncertainty dan menyampaikan ketidakpastian</h2>
+  <div class="quiz" data-bank-lesson="0017" data-bank-topic="scope-cone-of-uncertainty" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Pak Hendra: Oke, saya paham masalahnya. Jadi kapan aplikasinya jadi? Saya perlu tanggal." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya mau memberi angka yang bisa Bapak pakai, Pak, jadi saya tidak mau menebak sekarang. Beri saya waktu sampai besok untuk menghitung per bagian.
+      Dari yang sudah kita sepakati, perkiraan kasar saya untuk versi pertama sekitar empat sampai tujuh minggu. Empat kalau semuanya lancar, tujuh kalau
+      ada hal wajar yang meleset, misalnya data barang lebih berantakan. Syaratnya: saya empat hari seminggu di proyek ini, Bu Rina bisa membantu sekitar
+      dua jam seminggu, dan tidak ada tambahan fitur di tengah jalan. Untuk rencana Bapak, pakai tujuh minggu. Akhir minggu kedua saya kabari rentang yang
+      lebih sempit, dan kalau ada yang bergeser, Bapak tahu saat itu juga."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak memberi satu angka atau tanggal yang dikarang di tempat?</li>
+      <li>memberi estimasi dalam rentang?</li>
+      <li>menyebut minimal dua asumsi (waktu dev, bantuan user, tanpa tambahan fitur)?</li>
+      <li>menyarankan batas atas untuk rencana owner?</li>
+      <li>menjanjikan titik pembaruan estimasi?</li>
+      <li>berjanji memberi kabar lebih awal kalau ada yang bergeser?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Software Estimation: Demystifying the Black Art</em> (Steve McConnell), tentang
+  estimasi rentang dan cone of uncertainty. Lesson ini memakai gagasannya sebagai praktik, tanpa mengutip angka dari buku.
+</div>
+
+<p>Berikutnya, lesson 0018: masalah, scope, prioritas, change request, dan estimasi sudah ada. Bagaimana menyatukannya menjadi satu halaman yang disetujui Pak Hendra?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Scope &amp; estimasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0016-belum-sekarang.html">← 0016 · Belum sekarang</a>
+  <a href="0018-kesepakatan-tertulis.html">0018 · Kesepakatan tertulis →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0017.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

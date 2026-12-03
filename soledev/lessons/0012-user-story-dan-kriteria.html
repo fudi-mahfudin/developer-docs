@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0012 · User story ringan dan acceptance criteria dalam bahasa owner</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0012 · Sole Dev · Modul Scope &amp; estimasi · ±20 menit</div>
+  <h1>User story ringan dan acceptance criteria dalam bahasa owner</h1>
+  <p class="subtitle">K1–K8 di catatan kebutuhan menjawab "apa yang dibutuhkan". User story menambahkan "untuk siapa dan supaya apa", dan acceptance criteria menjawab pertanyaan owner yang paling penting: "kapan ini disebut jadi?"</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mengubah satu kebutuhan dari catatan kebutuhan menjadi user story satu kalimat
+  ("Sebagai…, saya ingin…, supaya…"), menulis acceptance criteria dalam bahasa owner yang bisa diperiksa Pak Hendra atau Bu Rina tanpa membaca kode,
+  dan memakai criteria itu untuk menemukan kasus yang terlewat sebelum membangun.
+</div>
+
+<h2>1. User story: satu kalimat, tiga bagian</h2>
+<p>
+  Di akhir modul Menggali kebutuhan, Anda punya catatan kebutuhan satu halaman dengan delapan kebutuhan bernomor, K1–K8. Itu sudah bagus untuk
+  menyepakati <em>masalah</em>. Untuk menyepakati <em>pekerjaan</em>, setiap kebutuhan perlu diubah menjadi potongan yang bisa dibangun, diperiksa,
+  dan diurutkan. Alat paling ringan untuk itu adalah <strong>user story</strong>:
+</p>
+<blockquote>Sebagai <em>siapa</em>, saya ingin <em>apa</em>, supaya <em>manfaat bisnis apa</em>.</blockquote>
+<table>
+  <thead><tr><th>Bagian</th><th>Fungsinya</th><th>Yang sering salah</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Sebagai…</strong></td><td>Menyebut orang nyata yang memakai: sales, admin gudang, akuntan</td><td>"Sebagai user": tidak jelas siapa yang Anda ajak bicara saat ragu</td></tr>
+    <tr><td><strong>saya ingin…</strong></td><td>Apa yang bisa dia lakukan, dengan istilah glosarium bersama</td><td>Menulis cara teknis ("tabel stok tersinkron")</td></tr>
+    <tr><td><strong>supaya…</strong></td><td>Menghubungkan pekerjaan dengan masalah di catatan kebutuhan</td><td>Dihapus karena "sudah jelas"; padahal bagian inilah yang dipakai saat memprioritaskan</td></tr>
+  </tbody>
+</table>
+<p>
+  Contoh dari K3: <strong>"Sebagai sales, saya ingin melihat stok bebas dari HP sebelum menjanjikan barang, supaya saya tidak menjanjikan barang yang
+  sudah habis."</strong> Kalimat ini bisa dibaca Pak Hendra, Dodi, dan Bu Rina dengan arti yang sama.
+</p>
+<p>
+  "Ringan" berarti: satu kalimat, bukan dokumen. Story adalah <em>janji untuk bercakap</em> dengan orangnya saat mulai dikerjakan, bukan spesifikasi lengkap.
+  Kalau Anda tidak bisa mengisi bagian "supaya", itu tanda kebutuhannya mungkin tidak <em>necessary</em> (lesson 0011): tanyakan lagi, jangan dibangun dulu.
+</p>
+
+<h2>2. Acceptance criteria dalam bahasa owner</h2>
+<p>
+  <strong>Acceptance criteria</strong> (kriteria terima) adalah daftar kondisi yang harus benar supaya satu story disebut selesai. Untuk sole developer
+  di perusahaan non-tech, aturannya satu: <strong>ditulis dalam bahasa owner</strong>, sehingga Pak Hendra atau Bu Rina bisa memeriksanya sendiri
+  sambil memegang HP, tanpa Anda dan tanpa membaca kode.
+</p>
+<p>Pola yang mudah dipakai, dengan contoh konkret dari data CV Maju Bersama:</p>
+<blockquote>Kalau <em>keadaan awal</em>, dan <em>seseorang melakukan sesuatu</em>, maka <em>hasil yang terlihat</em>.</blockquote>
+<ul>
+  <li><strong>Pakai angka dan nama barang asli</strong> (semen 145 sak, titipan 60), bukan "data X".</li>
+  <li><strong>Satu kondisi per baris</strong>, seperti karakteristik <em>singular</em> di lesson 0011.</li>
+  <li><strong>Sertakan kasus yang tidak mulus:</strong> stok tidak cukup, sinyal hilang, truk penuh. Di situlah sistem biasanya gagal.</li>
+  <li><strong>Hasil yang terlihat oleh orang</strong>, bukan isi database: "Dodi melihat 65 sak", bukan "kolom qty_free bernilai 65".</li>
+</ul>
+<p>
+  Biasanya 3–5 criteria per story sudah cukup. Lebih dari itu, story-nya mungkin terlalu besar dan perlu dipecah.
+</p>
+
+<h2>3. Contoh lengkap: tiga story dari K1–K8, lalu diuji bersama Bu Rina</h2>
+<p>Artefak jadi: tiga story pertama yang ditulis dev dari catatan kebutuhan 0011, dengan acceptance criteria-nya.</p>
+<table>
+  <thead><tr><th>Story</th><th>Kriteria terima (dibaca dan dicentang owner)</th></tr></thead>
+  <tbody>
+    <tr><td><strong>S1 (dari K3)</strong> Sebagai sales, saya ingin melihat stok bebas dari HP sebelum menjanjikan barang, supaya saya tidak menjanjikan barang yang sudah habis.</td><td>
+      1. Kalau stok fisik semen 145 sak, titipan 60, dan dijanjikan 20, maka Dodi melihat <strong>stok bebas 65 sak</strong>.<br>
+      2. Kalau Dodi mengirim order 30 sak, maka sales lain melihat stok bebas turun menjadi 35 dalam ±1 menit.<br>
+      3. Kalau stok bebas 0, maka barang itu tampil "habis", bukan angka negatif.<br>
+      4. Sales tidak melihat harga beli maupun margin.
+    </td></tr>
+    <tr><td><strong>S2 (dari K1)</strong> Sebagai admin gudang, saya ingin mencatat barang keluar saat dimuat ke truk, supaya stok bebas yang dilihat sales selalu benar.</td><td>
+      1. Kalau Bu Rina mencatat 35 sak semen keluar untuk satu order, maka stok fisik langsung turun 35.<br>
+      2. Bu Rina bisa mencatat walaupun admin order sedang membuka daftar stok.<br>
+      3. Setiap catatan keluar menyimpan siapa yang mencatat dan jamnya.
+    </td></tr>
+    <tr><td><strong>S3 (dari K6)</strong> Sebagai sales, saya ingin mengisi harga nego di order, supaya Bu Sari tidak perlu menelepon saya untuk menanyakan harga.</td><td>
+      1. Kalau harga nego kosong, maka order tidak bisa dikirim dan Dodi melihat pesan "isi harga nego".<br>
+      2. Kalau harga nego lebih rendah dari daftar harga (Rp62.000/sak), maka order tetap terkirim dan Bu Sari melihat tanda "nego".<br>
+      3. Bu Sari melihat harga nego di order yang sama, tanpa membuka WA.
+    </td></tr>
+  </tbody>
+</table>
+<p>Dev membawa S2 ke gudang dan membacakan criteria-nya ke Bu Rina, dengan pertanyaan "kapan ini <em>tidak</em> berlaku?"</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Bu, ini yang akan saya buat untuk pencatatan barang keluar. Kalau Ibu mencatat 35 sak keluar untuk satu order, stok langsung turun 35. Ada kejadian di gudang yang tidak cocok dengan kalimat ini?</p>
+  <p class="transcript-note">Dev tidak bertanya "sudah betul, Bu?". Ia meminta kasus yang membuat criteria gagal, seperti playback di lesson 0011.</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Ada. Kadang truk penuh. Ordernya 50 sak, yang naik baru 35, sisanya 15 dikirim besok pagi.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Terakhir kapan itu terjadi, Bu?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Kamis kemarin. Dua kali seminggu kira-kira. Di buku catatan keluar saya tulis "35, sisa 15 besok".</p>
+  <p class="transcript-note">Teknik kejadian terakhir (lesson 0005) tetap dipakai di modul Scope. Satu pertanyaan menemukan kasus "muat sebagian" yang tidak ada di K1–K8.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya tambahkan satu kriteria: kalau yang dimuat 35 dari order 50, maka stok fisik turun 35, dan sisa 15 tetap tercatat sebagai dijanjikan sampai dimuat besok. Begitu, Bu?</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Iya, begitu. Jadi Dodi tidak menjual 15 sak itu ke orang lain.</p>
+  <p class="transcript-note">Criteria baru ditulis dalam bahasa Bu Rina ("dimuat", "sisa", "dijanjikan"). Ia bisa memeriksanya sendiri saat uji coba.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Nanti saat versi pertamanya siap, Ibu yang mencoba keempat kalimat ini di gudang, dan Ibu yang mencentang. Kalau ada yang tidak sesuai, belum selesai.</p>
+  <p class="transcript-note">Criteria menjadi alat uji milik user, bukan milik dev. Ini menyiapkan definisi selesai di lesson 0018.</p>
+</div>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: story teknis dan criteria yang hanya dipahami dev</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, story-nya: sebagai user, saya ingin CRUD stok dengan sinkronisasi real-time. Kriterianya: endpoint stok mengembalikan data dalam 200 ms.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Hmm… ya, terserah kamu saja. Yang penting jadi.</p>
+  <p class="transcript-note">Owner tidak bisa memeriksa apa pun, jadi "jadi" akan didefinisikan belakangan, biasanya saat ada yang kecewa. Kasus truk penuh tidak pernah muncul.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: story dengan orang dan manfaat, criteria dengan angka asli</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, yang pertama: sales bisa melihat stok bebas dari HP supaya tidak menjanjikan barang yang habis. Jadi kalau stok semen 145, titipan 60, dijanjikan 20, Dodi melihat 65 sak. Bapak bisa coba sendiri dari HP Bapak.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oh, itu yang saya mau. Nanti saya coba.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Siapa</td><td>"Sebagai user"</td><td>"Sebagai sales", "sebagai admin gudang"</td></tr>
+    <tr><td>Apa</td><td>CRUD, sinkronisasi, endpoint</td><td>Istilah glosarium bersama: stok bebas, titipan, harga nego</td></tr>
+    <tr><td>Supaya</td><td>Dihapus</td><td>Terhubung ke masalah di catatan kebutuhan</td></tr>
+    <tr><td>Kriteria</td><td>"Berfungsi dengan baik", angka teknis</td><td>"Kalau … maka …" dengan angka asli, termasuk kasus tidak mulus</td></tr>
+    <tr><td>Yang memeriksa</td><td>Dev sendiri</td><td>Bu Rina, Dodi, atau Pak Hendra</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Bagian "supaya" menjaga pekerjaan tetap terikat ke masalah.</strong> Saat nanti harus memotong scope (lesson 0014–0016), story tanpa manfaat yang jelas adalah yang pertama dipotong.</li>
+  <li><strong>Criteria dalam bahasa owner memindahkan definisi "jadi" ke depan.</strong> Perdebatan "katanya sudah selesai, kok begini?" terjadi sekarang, di atas kertas, bukan setelah tiga minggu membangun.</li>
+  <li><strong>Menulis criteria adalah teknik menggali kebutuhan juga.</strong> Kasus muat sebagian ditemukan karena dev meminta Bu Rina mencari kalimat yang tidak cocok dengan kejadian nyata.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — User story</h2>
+  <div class="quiz" data-bank-lesson="0012" data-bank-topic="scope-user-story" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Acceptance criteria dalam bahasa owner</h2>
+  <div class="quiz" data-bank-lesson="0012" data-bank-topic="scope-acceptance-criteria" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Pak Hendra: Kamu bilang sales nanti bisa lihat stok dari HP. Bagaimana saya tahu fitur itu sudah benar-benar jadi?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Sebelum saya membangun, Pak, saya tulis dulu beberapa kalimat yang bisa Bapak cek sendiri dari HP. Misalnya: kalau stok semen 145 sak, titipan 60,
+      dan sudah dijanjikan 20, Dodi harus melihat 65 sak. Kalau Dodi mengirim order 30 sak, sales lain melihat angkanya turun dalam sekitar satu menit.
+      Kalau stoknya habis, tampil 'habis', bukan angka minus. Kalimat-kalimat ini saya cocokkan dulu dengan Bu Rina dan Dodi, karena mereka tahu kasus
+      yang tidak mulus, seperti truk yang penuh. Saat versinya siap, Bapak atau Bu Rina yang mencoba dan mencentang. Kalau ada satu yang tidak sesuai,
+      berarti belum jadi. Boleh saya kirim daftarnya ke Bapak besok untuk dibaca?"
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menjawab dengan kriteria yang bisa diperiksa, bukan "nanti saya tes"?</li>
+      <li>memakai contoh dengan angka atau barang asli CV Maju Bersama?</li>
+      <li>memakai istilah bisnis (stok bebas, titipan), bukan jargon teknis?</li>
+      <li>menyertakan minimal satu kasus yang tidak mulus?</li>
+      <li>melibatkan user (Bu Rina, Dodi) untuk mencocokkan kriteria?</li>
+      <li>menyebut bahwa owner atau user yang memeriksa dan mencentang?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>User Stories Applied</em> (Mike Cohn), bab tentang menulis story dan acceptance test.
+  Tidak ada sumber primer untuk teknik ini; ia diajarkan sebagai praktik.
+</div>
+
+<p>Berikutnya, lesson 0013: K7 bilang "bisa diisi tanpa sinyal". Kebutuhan seperti itu bukan fitur. Bagaimana menggali kebutuhan non-fungsional dari orang yang tidak pernah mendengar istilahnya?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Scope &amp; estimasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0011-catatan-kebutuhan.html">← 0011 · Catatan kebutuhan</a>
+  <a href="0013-kebutuhan-non-fungsional.html">0013 · Kebutuhan non-fungsional →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0012.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
