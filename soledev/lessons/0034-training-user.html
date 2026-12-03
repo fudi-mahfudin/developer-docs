@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0034 · Training user: panduan singkat bergambar dan champion user</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0034 · Sole Dev · Modul Komunikasi berkelanjutan · ±20 menit</div>
+  <h1>Training user: panduan singkat bergambar dan champion user</h1>
+  <p class="subtitle">Aplikasi yang tidak dipakai sama dengan aplikasi yang tidak ada. Latih per bagian dan per tugas, di HP mereka sendiri, tinggalkan panduan satu halaman, dan tunjuk satu orang per bagian sebagai tempat bertanya pertama.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa merancang training untuk staf CV Maju Bersama (sesi pendek per bagian di HP sendiri, panduan singkat
+  bergambar satu halaman per tugas) dan menunjuk champion user per bagian, sehingga pertanyaan harian tidak semuanya jatuh ke Anda.
+</div>
+
+<h2>1. Kenapa demo satu jam tidak berhasil</h2>
+<p>
+  Cara paling umum "melatih user" adalah mengumpulkan semua orang di ruang rapat, menyalakan proyektor, dan menunjukkan semua fitur selama satu jam.
+  Sore itu semua mengangguk. Besok paginya, pukul delapan, Dodi berdiri di pojok gudang dengan HP-nya, pelanggan menunggu, dan ia tidak ingat
+  tombol mana untuk tanggal kirim besok. Ia kirim lewat WA seperti dulu.
+</p>
+<p>Tiga sebabnya:</p>
+<ul>
+  <li><strong>Orang belajar dengan mengerjakan</strong>, bukan dengan menonton. Yang belum pernah mereka tekan sendiri, belum mereka pelajari.</li>
+  <li><strong>Setiap bagian hanya butuh sebagian kecil aplikasi.</strong> Sales mengirim order; Bu Rina mencatat muat dan titipan; admin order memeriksa order masuk. Demo semua fitur membuat tugas masing-masing tenggelam.</li>
+  <li><strong>Lupa itu pasti.</strong> Pertanyaan muncul berhari-hari kemudian, di lapangan, saat Anda tidak ada. Training harus meninggalkan sesuatu yang bisa dibuka saat itu.</li>
+</ul>
+
+<h2>2. Training per bagian, per tugas, di HP sendiri</h2>
+<p>Bentuk yang bekerja untuk tim kecil seperti CV Maju Bersama:</p>
+<table>
+  <thead><tr><th>Unsur</th><th>Di CV Maju Bersama</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Kapan</strong></td><td>Sebelum pilot untuk Dodi dan sales pilot; sebelum cutover untuk sales lain, Bu Rina, admin order. Pukul 15.30, setelah jam ramai, bukan pagi.</td></tr>
+    <tr><td><strong>Siapa</strong></td><td>Per bagian, paling banyak tiga orang per sesi. Enam sales dibagi dua sesi.</td></tr>
+    <tr><td><strong>Berapa lama</strong></td><td>30 menit, satu atau dua tugas saja (sales: kirim order, cek stok bebas).</td></tr>
+    <tr><td><strong>Di mana</strong></td><td>Di HP masing-masing, dengan <strong>mode latihan</strong>: data contoh yang boleh dirusak, tanpa mengubah stok sungguhan.</td></tr>
+    <tr><td><strong>Cara</strong></td><td>Tunjukkan sekali, minta mereka mengerjakan sendiri dengan kasus nyata ("order Toko Abadi, 50 sak semen, kirim besok"), amati tanpa merebut HP.</td></tr>
+    <tr><td><strong>Ditinggalkan</strong></td><td>Panduan singkat satu halaman per tugas: dicetak dan dilaminasi di gudang, PDF-nya di grup WA staf.</td></tr>
+  </tbody>
+</table>
+<p>
+  Aturan "jangan merebut HP" paling sulit dijalankan dev. Saat user ragu, menekan tombolnya untuk mereka terasa membantu, tetapi yang belajar
+  justru Anda. Tunjuk saja ke layar: "Yang di bawah tanggal itu, Pak." Tempat user ragu adalah temuan: catat, karena itu yang masuk panduan,
+  dan kadang itu tanda tampilannya yang perlu diperbaiki.
+</p>
+
+<h2>3. Panduan singkat bergambar</h2>
+<p>
+  <strong>Panduan singkat</strong> adalah satu halaman untuk satu tugas: gambar layar asli dengan nomor, paling banyak enam langkah, dan satu baris
+  "kalau ragu". Bukan manual tiga puluh halaman yang tidak dibuka siapa pun. Judulnya kata kerja dari tugas user ("Kirim order dari HP"), bukan
+  nama menu.
+</p>
+<figure class="diagram-fig">
+  <svg class="diagram" viewBox="0 0 540 330" role="img" aria-label="Gambar layar form order di HP dengan nomor langkah 1 sampai 5">
+    <defs><marker id="panah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    <g class="node client"><rect x="20" y="8" width="230" height="314" rx="14"/></g>
+    <text class="label" x="135" y="32">Order baru</text>
+    <g class="node store"><rect x="38" y="48" width="194" height="36" rx="4"/><text x="135" y="66">Pelanggan: ketik 3 huruf</text></g>
+    <g class="node store"><rect x="38" y="98" width="194" height="36" rx="4"/><text x="135" y="116">Semen 40 kg · 50 · sak</text></g>
+    <g class="node store"><rect x="38" y="148" width="194" height="36" rx="4"/><text x="135" y="166">Tanggal kirim: besok</text></g>
+    <g class="node store"><rect x="38" y="198" width="194" height="36" rx="4"/><text x="135" y="216">Harga nego (wajib diisi)</text></g>
+    <g class="node service"><rect x="70" y="256" width="130" height="38" rx="4"/><text x="135" y="275">KIRIM</text></g>
+    <path class="edge" d="M330,66 L240,66"/><text class="label" x="420" y="70">1 · Pilih pelanggan</text>
+    <path class="edge" d="M330,116 L240,116"/><text class="label" x="420" y="120">2 · Barang, jumlah, satuan</text>
+    <path class="edge" d="M330,166 L240,166"/><text class="label" x="420" y="170">3 · Tanggal kirim</text>
+    <path class="edge" d="M330,216 L240,216"/><text class="label" x="420" y="220">4 · Harga nego</text>
+    <path class="edge" d="M330,275 L208,275"/><text class="label" x="420" y="279">5 · Kirim, tunggu centang</text>
+  </svg>
+  <figcaption>Gambar di panduan "Kirim order dari HP" (versi 2). Di panduan cetak, gambarnya tangkapan layar asli dari HP Android sales.</figcaption>
+</figure>
+
+<h2>4. Champion user per bagian</h2>
+<p>
+  Seorang diri, Anda tidak bisa menjawab setiap "Mas, ini gimana?" dari sepuluh orang. <strong>Champion user</strong> adalah satu orang per bagian
+  yang paling cepat paham, dilatih sedikit lebih dalam, dan menjadi tempat bertanya pertama di bagiannya. Ia bukan pengganti dev: ia menjawab
+  pertanyaan cara pakai, dan meneruskan yang bukan cara pakai (error, permintaan baru) ke Anda.
+</p>
+<table>
+  <thead><tr><th>Bagian</th><th>Champion</th><th>Menjawab</th><th>Diteruskan ke dev</th></tr></thead>
+  <tbody>
+    <tr><td>Sales (6 orang)</td><td>Dodi</td><td>Kirim order, cari pelanggan, cek stok bebas, isian tanpa sinyal</td><td>Order gagal terkirim, stok bebas terlihat salah</td></tr>
+    <tr><td>Gudang</td><td>Bu Rina</td><td>Catat muat, muat sebagian, titipan</td><td>Selisih stok yang tidak bisa dijelaskan</td></tr>
+    <tr><td>Order masuk</td><td>Admin order</td><td>Memeriksa order masuk, kirim WA ke pelanggan dari template</td><td>Order dobel atau hilang</td></tr>
+  </tbody>
+</table>
+<p>
+  Champion butuh tiga hal supaya peran ini tidak menjadi beban gratis: <strong>waktu yang diakui</strong> (Pak Hendra menyetujui ±1 jam per minggu
+  dari jam kerja), <strong>15 menit per minggu dengan dev</strong> untuk membahas pertanyaan yang masuk, dan <strong>akses lebih dulu</strong> ke
+  perubahan, supaya mereka tidak dipermalukan oleh tombol yang pindah tanpa kabar.
+</p>
+
+<h2>5. Contoh lengkap: sesi sales kedua, sebelum cutover</h2>
+<p>
+  Pilot sudah lulus (lesson 0026). Kamis pukul 15.30, tiga sales yang belum pernah memakai aplikasi duduk di gudang bersama dev dan Dodi.
+  Semua sudah membuka mode latihan di HP masing-masing.
+</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Hari ini cuma satu hal: kirim order. Saya tunjukkan sekali, habis itu Bapak-bapak yang kirim, saya tidak pegang HP. Dodi sudah dua minggu pakai, jadi nanti tanya Dodi juga boleh.</p>
+  <p class="transcript-note">Lingkup diumumkan di awal: satu tugas. Champion diperkenalkan sejak menit pertama.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sekarang coba: Toko Abadi, lima puluh sak semen, kirim besok, harga nego enam puluh satu ribu.</p>
+  <p class="line persona"><span class="speaker">Sales</span> Tanggal kirimnya di mana, Mas? Saya cuma lihat tanggal hari ini.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Tekan tanggalnya, Pak. Yang di bawah jumlah itu.</p>
+  <p class="transcript-note">Dev menunjuk, tidak merebut HP. Pertanyaan ini dicatat: kalau satu dari tiga orang ragu di sini, langkah ini harus ada di panduan.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Saya dulu juga bingung di situ, Pak. Kalau buat besok, ganti dulu tanggalnya, baru isi harga.</p>
+  <p class="line persona"><span class="speaker">Sales</span> Oh. Sudah. Ada centangnya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Itu tandanya order sampai. Kalau tidak ada centang, isiannya tidak hilang; kirim ulang saat ada sinyal. Panduannya saya taruh di grup, dan yang dilaminasi ada di tiang dekat palet semen. Kalau ragu, tanya Dodi dulu.</p>
+</div>
+<p>
+  Minggu pertama setelah cutover, champion mencatat 23 pertanyaan: 17 dijawab sendiri oleh champion, 6 diteruskan ke dev (dua di antaranya
+  ternyata permintaan baru, dicatat untuk lesson 0035). Pertanyaan terbanyak, lima kali, tetap soal tanggal kirim untuk besok. Dev menambahkannya
+  sebagai langkah terpisah di panduan versi 2, dan memindahkan pilihan tanggal ke atas isian harga.
+</p>
+<table>
+  <thead><tr><th colspan="3">Panduan singkat: Kirim order dari HP (versi 2)</th></tr><tr><th>Langkah</th><th>Yang dilakukan</th><th>Tandanya berhasil</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Ketik 3 huruf nama toko atau nama pemiliknya, pilih pelanggan</td><td>Nama toko muncul di atas</td></tr>
+    <tr><td>2</td><td>Pilih barang, isi jumlah, pilih satuan dari daftar</td><td>Stok bebas tampil di samping jumlah</td></tr>
+    <tr><td>3</td><td>Kirim bukan hari ini? Tekan tanggal, pilih besok atau lusa</td><td>Tanggal berubah</td></tr>
+    <tr><td>4</td><td>Isi harga nego (wajib). Pakai harga daftar? Tekan "harga daftar"</td><td>Tombol Kirim menyala</td></tr>
+    <tr><td>5</td><td>Tekan Kirim</td><td>Muncul centang hijau</td></tr>
+    <tr><td colspan="3"><strong>Kalau ragu:</strong> tanya Dodi. Tidak ada sinyal? Isian tetap tersimpan, kirim ulang nanti. Aplikasi tidak bisa dibuka? Kirim order lewat WA ke admin order.</td></tr>
+  </tbody>
+</table>
+
+<h2>6. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: demo semua fitur, lalu "tanya saya kalau bingung"</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi ini menu stok, ini menu titipan, ini laporan, ini pengaturan akun... Ada pertanyaan? Kalau nanti bingung, WA saya saja.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> (keesokan pagi, ke admin order) Aku kirim WA aja ya, aplikasinya nanti dulu.</p>
+  <p class="transcript-note">User hanya menonton, tugas masing-masing tenggelam di antara fitur bagian lain, dan satu-satunya tempat bertanya adalah dev, yang sedang mengerjakan hal lain.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: satu tugas, dikerjakan sendiri, panduan dan champion tersedia</p>
+  <p class="line dev"><span class="speaker">Dev</span> Hari ini cuma kirim order, di HP Bapak sendiri, pakai mode latihan. Panduannya satu halaman, dan Dodi tempat tanya pertama.</p>
+  <p class="line persona"><span class="speaker">Dodi</span> Nanti yang bingung tanya saya dulu, Pak. Saya juga sudah pakai dua minggu.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Bentuk</td><td>Demo satu jam untuk semua bagian</td><td>30 menit per bagian, satu atau dua tugas</td></tr>
+    <tr><td>Siapa yang menekan</td><td>Dev, di proyektor</td><td>User, di HP sendiri, dengan mode latihan</td></tr>
+    <tr><td>Yang ditinggalkan</td><td>Manual tebal atau tidak ada</td><td>Panduan singkat bergambar per tugas, dicetak dan di grup WA</td></tr>
+    <tr><td>Tempat bertanya</td><td>Selalu dev</td><td>Champion user per bagian, dev untuk error dan permintaan baru</td></tr>
+    <tr><td>Setelah training</td><td>Selesai</td><td>Pertanyaan dicatat, panduan dan tampilan diperbaiki</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Mengerjakan sendiri dengan kasus nyata</strong> membuat ingatan di tangan, bukan di slide. Mode latihan menghapus takut "nanti stoknya rusak".</li>
+  <li><strong>Panduan per tugas menjawab pertanyaan di saat lupa</strong>, di gudang, saat dev tidak ada.</li>
+  <li><strong>Champion menurunkan beban dev dan menaikkan kepercayaan user</strong>: rekan sendiri yang sudah berhasil lebih meyakinkan daripada dev yang bilang "gampang kok".</li>
+  <li><strong>Pertanyaan berulang adalah data</strong>: lima pertanyaan soal tanggal kirim mengubah panduan dan tampilan. Di interview, cerita seperti ini menunjukkan Anda mengukur adopsi, bukan hanya menyerahkan aplikasi.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Melatih user</h2>
+  <div class="quiz" data-bank-lesson="0034" data-bank-topic="kom-pelatihan-user" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Champion user</h2>
+  <div class="quiz" data-bank-lesson="0034" data-bank-topic="kom-champion-user" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Sales saya itu banyak yang sudah umur, HP saja baru bisa WA. Aplikasimu nanti gimana caranya supaya benar-benar dipakai, bukan cuma bagus pas demo?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya tidak akan demo di ruang rapat, Pak. Saya latih per bagian, paling banyak tiga orang, tiga puluh menit setelah jam ramai, dan hanya
+      tugas mereka: sales cuma kirim order dan cek stok. Mereka yang menekan sendiri, di HP masing-masing, pakai data latihan supaya tidak takut
+      salah; saya cuma menunjuk. Setelah itu saya tinggalkan panduan satu halaman bergambar per tugas, dilaminasi di gudang dan ada di grup WA.
+      Di tiap bagian ada satu orang tempat bertanya pertama, misalnya Dodi untuk sales karena dia sudah pakai waktu pilot; saya minta Bapak
+      mengizinkan sekitar satu jam seminggu untuk itu. Minggu pertama saya catat semua pertanyaan; yang berulang saya perbaiki di panduan atau
+      di tampilannya."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menolak demo besar dan memilih sesi kecil per bagian?</li>
+      <li>membatasi materi ke tugas bagian itu saja?</li>
+      <li>membuat user mengerjakan sendiri di HP mereka, dengan data latihan?</li>
+      <li>meninggalkan panduan singkat bergambar per tugas?</li>
+      <li>menunjuk champion user per bagian dengan waktu yang diakui owner?</li>
+      <li>mencatat pertanyaan setelah training untuk memperbaiki panduan atau tampilan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0035: setelah semua memakai aplikasi, permintaan mulai datang dari mana-mana, lewat WA pribadi, telepon, dan di lorong. Bagaimana mengalirkannya ke satu pintu?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Komunikasi berkelanjutan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0033-update-progres.html">← 0033 · Update progres</a>
+  <a href="0035-satu-pintu-permintaan.html">0035 · Satu pintu permintaan →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0034.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

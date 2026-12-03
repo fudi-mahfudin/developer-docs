@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0037 · Mengukur dampak: jam hemat, error berkurang, uang</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0037 · Sole Dev · Modul Komunikasi berkelanjutan · ±20 menit</div>
+  <h1>Mengukur dampak: jam hemat, error berkurang, uang</h1>
+  <p class="subtitle">"Jadi aplikasinya berguna atau tidak?" Jawaban yang dipercaya owner adalah angka sebelum dan sesudah, dengan ukuran yang sama dengan saat masalahnya digali, termasuk yang belum berhasil.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyusun laporan dampak satu halaman untuk Pak Hendra: before/after dari baseline yang dicatat
+  sejak menggali kebutuhan, diterjemahkan ke jam hemat, error berkurang, dan rupiah, dengan asumsi dan atribusi yang jujur, lalu ditutup dengan
+  keputusan berikutnya.
+</div>
+
+<h2>1. Dampak diukur terhadap masalah, bukan terhadap aplikasi</h2>
+<p>
+  Tiga bulan setelah cutover, mudah sekali melaporkan angka tentang aplikasi: berapa order masuk, berapa user aktif, berapa fitur selesai. Angka
+  itu besar dan enak dilihat, tetapi tidak menjawab pertanyaan Pak Hendra. Ia tidak membeli aplikasi; ia membeli <strong>berkurangnya masalah</strong>
+  yang Anda gali di modul Menggali kebutuhan: janji barang kosong, jam Bu Sari, telepon soal harga nego.
+</p>
+<p>
+  Jadi ukuran dampak sudah ditentukan jauh sebelum aplikasi jadi: di lesson 0009 Anda menghitung masalahnya dalam jam dan rupiah, dan di lesson
+  0022 Anda menyebut biaya masalahnya ±Rp4 juta per bulan. Laporan dampak menjawab satu pertanyaan: <em>berapa dari angka itu yang sudah turun?</em>
+</p>
+
+<h2>2. Baseline, before/after, dan atribusi</h2>
+<ul>
+  <li><strong>Baseline</strong> adalah angka "sebelum" yang dicatat sebelum perubahan, dengan cara yang bisa diulang. Angka dari wawancara
+    (±3 jam/hari) adalah awal yang baik; lebih kuat lagi kalau diukur sebentar sebelum cutover. Tanpa baseline, "sesudah" tidak berarti apa-apa.</li>
+  <li><strong>Before/after</strong> memakai ukuran, sumber, dan periode yang sama. Jangan membandingkan bulan sibuk sebelum dengan bulan sepi sesudah
+    tanpa menyebutnya.</li>
+  <li><strong>Atribusi jujur</strong>: sebut apa saja yang ikut berubah. Jam Bu Sari turun karena order kini terstruktur <em>dan</em> karena software
+    akuntansi dengan impor file harian (lesson 0023). Klaim seluruhnya untuk aplikasi Anda akan ketahuan, dan sesudah itu semua angka Anda diragukan.</li>
+  <li><strong>Jam hemat bukan gaji hemat</strong> (lesson 0009). Rupiah dari jam adalah nilai waktu; katakan jam itu dipakai untuk apa.</li>
+  <li><strong>Laporkan yang belum berhasil.</strong> Satu baris "belum" membuat semua baris lain lebih dipercaya.</li>
+</ul>
+<p>
+  Untuk CV Maju Bersama, dev menyiapkan baseline sejak awal: angka dari wawancara (lesson 0005, 0008, 0009), dan satu minggu sebelum cutover Bu Sari
+  mencatat waktu mencocokkan order di kertas kecil di mejanya: rata-rata 2 jam 50 menit per hari, cocok dengan "±3 jam" dari wawancara.
+</p>
+
+<h2>3. Contoh lengkap: laporan dampak tiga bulan</h2>
+<p>
+  Tiga bulan setelah cutover, dev mengirim laporan ini ke Pak Hendra sebelum rapat prioritas Jumat (lesson 0035). Angka "sesudah" diambil dari
+  bulan ketiga, bulan biasa tanpa hari raya, supaya sebanding.
+</p>
+<p><strong>Ringkasan (tiga baris di atas laporan):</strong> Janji barang kosong turun dari 2 kali sebulan menjadi 1 kali dalam tiga bulan. Waktu Bu
+  Sari mencocokkan order turun dari ±66 jam menjadi ±22 jam per bulan. Nilai yang kembali ±Rp3,0–3,3 juta per bulan dari biaya masalah ±Rp4 juta.</p>
+<table>
+  <thead><tr><th colspan="5">Laporan dampak · tiga bulan setelah cutover (untuk Pak Hendra)</th></tr><tr><th>Masalah</th><th>Sebelum</th><th>Sesudah (bulan ke-3)</th><th>Dalam rupiah per bulan</th><th>Sumber dan catatan</th></tr></thead>
+  <tbody>
+    <tr><td>Janji barang kosong</td><td>2 kali sebulan; ±3 kali sebulan stok salah ketahuan pelanggan</td><td>1 kali dalam tiga bulan (bulan ke-1: semen sak robek tidak dicatat rusak); 0 di bulan ke-2 dan ke-3</td><td>±Rp1,2–1,5 juta laba kotor tidak lagi hilang</td><td>Catatan keluhan admin order. Asumsi margin ±10% dari Pak Hendra (lesson 0009)</td></tr>
+    <tr><td>Bu Sari mencocokkan order, surat jalan, invoice</td><td>±3 jam/hari, ±66 jam/bulan; 2–3 malam lembur akhir bulan</td><td>±1 jam/hari, ±22 jam/bulan; 1 malam lembur akhir bulan lalu</td><td>±44 jam × Rp37.500 ≈ Rp1,65 juta nilai waktu</td><td>Catatan waktu Bu Sari, seminggu sebelum cutover dan seminggu di bulan ke-3. Turun karena aplikasi <em>dan</em> software akuntansi; keduanya dibutuhkan</td></tr>
+    <tr><td>Telepon soal harga nego</td><td>18 order nego/bulan, hampir semua ditelepon, ±15 menit per order (±4,5 jam)</td><td>1 telepon di bulan ke-3</td><td>±Rp0,15 juta nilai waktu Bu Sari, ditambah waktu sales</td><td>Harga nego wajib diisi sebelum order terkirim (lesson 0008)</td></tr>
+    <tr><td>Satuan salah di order</td><td>5 cara menulis satuan semen di WA</td><td>0 satuan salah; satuan dipilih dari daftar</td><td>Tidak dihitung terpisah (sudah tercakup di dua baris pertama)</td><td>Data order aplikasi</td></tr>
+    <tr><td><strong>Belum berhasil</strong></td><td>1 pelanggan kontraktor pindah ke Toko Sumber Jaya</td><td>Belum kembali</td><td>Tidak diklaim</td><td>Pak Hendra yang menghubungi; aplikasi tidak mengembalikan pelanggan</td></tr>
+    <tr><td><strong>Belum diukur</strong></td><td>Piutang lewat jatuh tempo ±Rp180 juta</td><td>Belum diukur</td><td>Tidak diklaim</td><td>Rekap piutang (Should, lesson 0015) sedang dikerjakan; jam Bu Sari yang kembali dipakai untuk menagih</td></tr>
+  </tbody>
+</table>
+<p>
+  <strong>Dibandingkan biaya:</strong> nilai yang kembali ±Rp3,0–3,3 juta per bulan (1,2–1,5 + 1,65 + 0,15), sekitar tiga perempat dari biaya masalah
+  ±Rp4 juta. Biaya aplikasi menurut perhitungan lesson 0022 ±Rp22–24 juta per tahun, atau ±Rp1,8–2 juta per bulan, termasuk waktu dev membangun
+  dan merawat. <strong>Keputusan yang dibutuhkan:</strong> lanjut rekap piutang (minggu ini sudah dimulai), dan apakah notifikasi WA otomatis ke
+  pelanggan (CR #3, lesson 0016) masuk sesudahnya.
+</p>
+<div class="transcript">
+  <p class="transcript-note">Jumat, rapat prioritas. Pak Hendra sudah membaca laporan di HP.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi intinya untung berapa? Tiga juta?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sekitar tiga sampai tiga koma tiga juta sebulan, Pak, dari empat juta masalah yang kita hitung dulu. Satu koma enam lima di antaranya waktu Bu Sari, bukan uang yang masuk kas; waktunya sekarang dipakai menagih piutang. Yang benar-benar uang adalah laba yang tidak hilang lagi dari janji kosong, dan itu pakai margin sepuluh persen dari Bapak.</p>
+  <p class="transcript-note">Dev memisahkan nilai waktu dari uang kas, dan mengulang asumsi margin yang berasal dari owner sendiri.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kontraktor yang pindah itu belum balik ya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Belum, Pak, makanya saya tulis di baris belum berhasil. Yang bisa saya sampaikan: tiga bulan ini tidak ada lagi janji semen yang ternyata kosong ke kontraktor perumahan. Kalau Bapak mau menghubungi dia lagi, itu bisa jadi alasannya.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke. Lembur Bu Sari kok masih satu malam?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Itu rekap piutang, Pak, masih manual dicocokkan dengan mutasi bank. Yang sedang saya kerjakan sekarang. Bulan depan saya laporkan baris itu lagi, dengan ukuran yang sama.</p>
+  <p class="transcript-note">Laporan ditutup dengan janji pengukuran berikutnya, dan yang belum berhasil menjadi alasan untuk pekerjaan yang sudah diputuskan.</p>
+</div>
+
+<h2>4. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: angka tentang aplikasi, klaim penuh, tanpa yang belum berhasil</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi aplikasinya berguna atau tidak?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sukses besar, Pak. Sudah ±1.200 order masuk, semua sales pakai setiap hari, dan perusahaan hemat empat juta sebulan.</p>
+  <p class="transcript-note">Jumlah order tidak menjawab masalah apa pun. "Hemat empat juta" mengklaim seluruh biaya masalah, termasuk yang berasal dari software akuntansi dan yang belum turun, dan menyamakan nilai waktu dengan uang kas. Begitu Bu Sari menyebut lemburnya masih ada, angka itu runtuh.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: ukuran masalah, sebelum dan sesudah, asumsi dan yang belum</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi aplikasinya berguna atau tidak?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Janji barang kosong turun dari dua kali sebulan jadi satu kali dalam tiga bulan. Waktu Bu Sari mencocokkan order turun dari enam puluh enam jam jadi dua puluh dua jam sebulan, sebagian karena software akuntansinya. Kira-kira tiga juta dari empat juta masalah kita sudah kembali. Yang belum: kontraktor yang pindah, dan lembur rekap piutang.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Yang diukur</td><td>Order masuk, user aktif, fitur selesai</td><td>Masalah yang digali: janji kosong, jam Bu Sari, telepon harga nego</td></tr>
+    <tr><td>Sebelum</td><td>Diingat-ingat setelah aplikasi jadi</td><td>Baseline dicatat sebelum cutover, dengan cara yang bisa diulang</td></tr>
+    <tr><td>Rupiah</td><td>Satu angka besar tanpa asumsi</td><td>Rentang, asumsi dari owner, nilai waktu dipisah dari uang kas</td></tr>
+    <tr><td>Penyebab</td><td>Semua karena aplikasi</td><td>Atribusi jujur (aplikasi dan software akuntansi)</td></tr>
+    <tr><td>Yang gagal</td><td>Tidak disebut</td><td>Baris "belum berhasil" dan "belum diukur"</td></tr>
+    <tr><td>Penutup</td><td>"Sukses, Pak"</td><td>Keputusan berikutnya dan janji ukur ulang</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Ukuran yang sama dengan saat menggali</strong> membuat laporan ini kelanjutan dari percakapan pertama dengan Pak Hendra, bukan presentasi baru yang harus ia percaya dari nol.</li>
+  <li><strong>Asumsi yang berasal dari owner</strong> (margin 10%) sulit dibantah oleh owner sendiri, dan rentang lebih jujur daripada satu angka.</li>
+  <li><strong>Baris "belum" membuat baris lain dipercaya</strong>, dan sekaligus menjadi alasan prioritas berikutnya (rekap piutang).</li>
+  <li><strong>Di interview</strong>, "apa dampak pekerjaan Anda?" dijawab dengan before/after dalam jam dan rupiah, sumber angkanya, dan satu hal yang belum berhasil, bukan daftar fitur atau teknologi.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Baseline dan before/after</h2>
+  <div class="quiz" data-bank-lesson="0037" data-bank-topic="kom-before-after" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Laporan dampak ke owner</h2>
+  <div class="quiz" data-bank-lesson="0037" data-bank-topic="kom-laporan-dampak" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Misalnya aplikasimu sudah jalan tiga bulan. Gimana saya tahu uang yang saya keluarkan untuk kamu itu kembali atau tidak?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya ukur terhadap masalah yang kita sepakati di awal, Pak, bukan jumlah order di aplikasi. Sebelum aplikasi dipakai, saya catat angka
+      sebelumnya: berapa kali janji barang kosong sebulan, berapa jam Bu Sari mencocokkan order, berapa kali harga nego ditelepon. Tiga bulan
+      kemudian saya ukur lagi dengan cara yang sama, di bulan yang sebanding. Lalu saya terjemahkan ke rupiah dengan asumsi yang Bapak setujui,
+      misalnya margin semen, dan saya pisahkan waktu staf yang kembali dari uang yang benar-benar masuk. Kalau ada yang berubah karena hal lain,
+      seperti software akuntansi, saya sebut. Yang belum berhasil juga saya tulis. Hasilnya satu halaman, saya bandingkan dengan biaya aplikasinya,
+      dan ditutup dengan apa yang perlu Bapak putuskan berikutnya."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>mengukur terhadap masalah awal, bukan angka pemakaian aplikasi?</li>
+      <li>menyebut baseline yang dicatat sebelum perubahan?</li>
+      <li>membandingkan dengan ukuran dan periode yang sebanding?</li>
+      <li>menerjemahkan ke rupiah dengan asumsi, memisahkan nilai waktu dari uang kas?</li>
+      <li>menyebut atribusi jujur dan yang belum berhasil?</li>
+      <li>membandingkan dengan biaya dan menutup dengan keputusan berikutnya?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>How to Measure Anything</em> (Douglas W. Hubbard), tentang mengukur hal yang
+  terasa tidak terukur dengan rentang dan asumsi. Lesson ini memakai versi sederhananya: before/after dari baseline.
+</div>
+
+<p>Berikutnya, lesson 0038: Review 4. Modul Komunikasi berkelanjutan selesai; sekarang uji ulang modul Delivery &amp; operasional dan Komunikasi, ditambah topik lemah dari review sebelumnya.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Komunikasi berkelanjutan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0036-dokumentasi-dan-bus-factor.html">← 0036 · Dokumentasi dan bus factor</a>
+  <a href="0038-review-ops-komunikasi.html">0038 · Review 4 →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0037.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

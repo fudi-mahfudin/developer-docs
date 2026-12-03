@@ -357,4 +357,60 @@ _Avoid_: mencari siapa yang salah
 
 ## Komunikasi berkelanjutan
 
+Slug topik bank soal modul ini: `kom-update-mingguan` (0033), `kom-kabar-buruk` (0033), `kom-pelatihan-user` (0034), `kom-champion-user` (0034), `kom-satu-pintu` (0035), `kom-batas-respons` (0035), `kom-runbook` (0036), `kom-bus-factor` (0036), `kom-before-after` (0037), `kom-laporan-dampak` (0037).
+
+**Update mingguan**:
+Pesan pendek ke owner di hari dan jam yang sama setiap minggu, dengan lima baris tetap: Status, Selesai minggu ini, Minggu depan, Butuh dari Bapak, Risiko. "Selesai" berarti sudah bisa dicoba orang (lesson 0033).
+_Avoid_: persen pekerjaan ("backend 80%"), update hanya kalau ditanya
+
+**Kabar buruk lebih awal**:
+Menyampaikan hal yang menggeser tanggal, biaya, atau scope hari itu juga, lengkap dengan dampak, dua atau tiga pilihan, saran dev, dan keputusan yang dibutuhkan beserta batas waktunya (lesson 0033).
+
+**Status semangka**:
+Hijau di luar, merah di dalam: setiap minggu dilaporkan aman, lalu di akhir ketahuan terlambat jauh, saat owner sudah tidak punya pilihan (lesson 0033).
+
+**Mode latihan**:
+Data contoh di aplikasi yang boleh dirusak saat training, tanpa mengubah stok sungguhan (lesson 0034).
+
+**Panduan singkat**:
+Satu halaman untuk satu tugas user, berjudul kata kerja ("Kirim order dari HP"), gambar layar asli bernomor, paling banyak enam langkah, satu baris "kalau ragu". Dicetak di tempat kerja dan ada di grup WA (lesson 0034).
+_Avoid_: manual lengkap per menu
+
+**Champion user**:
+Satu orang per bagian (Dodi untuk sales, Bu Rina untuk gudang, admin order untuk order masuk) yang menjadi tempat bertanya pertama soal cara pakai dan meneruskan error atau permintaan baru ke dev. Waktunya diakui owner (lesson 0034).
+
+**Satu pintu**:
+Semua permintaan ke dev berakhir di satu daftar permintaan yang statusnya terlihat semua orang. Permintaan lewat jalur lain tetap diterima, tetapi dev memasukkannya ke daftar; owner lewat pintu yang sama. Darurat tetap lewat telepon (lesson 0035).
+
+**Batas respons**:
+Janji kapan peminta mendapat jawaban (bukan kapan selesai), per jenis permintaan: darurat 15 menit di jam kerja, gangguan hari yang sama, permintaan baru 1 hari kerja ("diterima, dibahas Jumat") (lesson 0035).
+
+**Rapat prioritas**:
+Pertemuan tetap (Jumat, 30 menit) tempat owner memutuskan urutan permintaan baru dari daftar, dengan perkiraan usaha dan saran dev (lesson 0015, 0035).
+
+**Bus factor**:
+Jumlah orang yang harus tiba-tiba hilang (sakit, resign) sebelum sistem tidak bisa lagi dirawat. Untuk sole developer angkanya satu; tugasnya membuat ketergantungan itu tidak mematikan (lesson 0036).
+
+**Runbook**:
+Langkah bernomor untuk satu situasi yang bisa terjadi saat dev tidak ada, ditulis untuk orang yang menjalankannya (owner: tombol di HP; dev berikutnya: perintah teknis). Terbukti setelah dijalankan orang lain sekali (lesson 0036).
+
+**Akses darurat**:
+Daftar layanan, atas nama siapa, letak kredensial, dan pemegang akses darurat. Password tidak ditulis; semuanya di password manager perusahaan dengan akses darurat owner (lesson 0027, 0036).
+
+**Dev cadangan**:
+Developer lepas yang sudah dikenal owner, sudah pernah menjalankan aplikasi dari catatan dev, dan dipanggil menurut aturan di runbook. Aksesnya dibuka owner saat dibutuhkan (lesson 0036).
+
+**Handover**:
+Serah terima saat dev resign, selama masa pemberitahuan: dokumen diperbarui, pekerjaan setengah jadi dirapikan, penerus didampingi deploy dan restore, akses dicabut owner dengan checklist offboarding di minggu terakhir (lesson 0036).
+
+**Baseline**:
+Angka "sebelum" yang dicatat sebelum perubahan dengan cara yang bisa diulang, misalnya catatan waktu Bu Sari seminggu sebelum cutover (lesson 0037).
+
+**Before/after**:
+Perbandingan sebelum dan sesudah dengan ukuran, sumber, dan periode yang sebanding, terhadap masalah yang digali, bukan terhadap pemakaian aplikasi (lesson 0037).
+_Avoid_: jumlah order atau user aktif sebagai bukti dampak
+
+**Laporan dampak**:
+Satu halaman ke owner: ringkasan tiga baris, tabel sebelum/sesudah dalam jam dan rupiah dengan sumber dan asumsi, atribusi jujur, baris "belum berhasil", perbandingan dengan biaya, dan keputusan berikutnya (lesson 0037).
+
 ## Mock

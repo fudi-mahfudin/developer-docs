@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0036 · Dokumentasi dan bus factor: runbook, akses darurat, handover</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0036 · Sole Dev · Modul Komunikasi berkelanjutan · ±20 menit</div>
+  <h1>Dokumentasi dan bus factor: runbook, akses darurat, handover</h1>
+  <p class="subtitle">Sebagai developer satu-satunya, Anda adalah titik gagal tunggal. Tugas Anda bukan menjadi tak tergantikan, tetapi membuat perusahaan tetap jalan saat Anda sakit, cuti, atau resign.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyiapkan runbook untuk staf dan owner, daftar akses darurat tanpa menulis password, catatan untuk
+  dev berikutnya, dan checklist handover, lalu menjawab pertanyaan owner "kalau kamu sakit atau keluar, bagaimana?" dengan bukti, bukan janji.
+</div>
+
+<h2>1. Bus factor sama dengan satu</h2>
+<p>
+  <strong>Bus factor</strong> adalah jumlah orang yang harus tiba-tiba hilang (sakit, resign, ditabrak bus) sebelum sebuah sistem tidak bisa lagi
+  dirawat. Di CV Maju Bersama angkanya satu: Anda. Itu bukan kesalahan, itu sifat posisi sole developer. Pak Hendra tahu ini, dan pertanyaan
+  "kalau kamu keluar, saya bagaimana?" hampir pasti muncul di interview.
+</p>
+<p>
+  Menambah dev kedua bukan jawabannya; anggarannya tidak ada. Jawabannya adalah membuat ketergantungan itu <strong>tidak mematikan</strong>, di tiga
+  jangka waktu:
+</p>
+<table>
+  <thead><tr><th>Jangka</th><th>Situasi</th><th>Yang membuat perusahaan tetap jalan</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Jam</strong></td><td>Aplikasi mati, dev tidak bisa dihubungi</td><td>Rencana kembali (WA, buku catatan keluar, lesson 0026); runbook untuk staf</td></tr>
+    <tr><td><strong>Hari–minggu</strong></td><td>Dev sakit atau cuti</td><td>Runbook untuk owner; akses darurat; dev cadangan yang sudah dikenal</td></tr>
+    <tr><td><strong>Selamanya</strong></td><td>Dev resign</td><td>Akun atas nama perusahaan; catatan untuk dev berikutnya; handover; stack umum (lesson 0021)</td></tr>
+  </tbody>
+</table>
+<p>
+  Sebagian besar bahannya sudah Anda buat di modul sebelumnya: akun layanan atas nama perusahaan (lesson 0021, 0029), kunci backup di password
+  manager perusahaan dengan akses darurat Pak Hendra (lesson 0027), catatan keputusan KT-001 sampai KT-004 di folder <code>keputusan/</code>
+  (lesson 0024), langkah restore dan rollback tertulis (lesson 0027, 0031). Lesson ini merapikannya menjadi sesuatu yang bisa dipakai orang lain.
+</p>
+
+<h2>2. Runbook: langkah untuk orang yang bukan Anda</h2>
+<p>
+  <strong>Runbook</strong> adalah langkah bernomor untuk satu situasi yang bisa terjadi saat Anda tidak ada. Ditulis untuk orang yang akan
+  menjalankannya: runbook untuk Pak Hendra memakai bahasa Pak Hendra dan gambar layar, bukan perintah terminal. Runbook teknis (restore,
+  rollback, deploy) ditulis untuk dev berikutnya dan disimpan di repo.
+</p>
+<p>Runbook untuk staf dan owner di CV Maju Bersama, disimpan di folder bersama perusahaan dan dicetak satu set di lemari kantor Pak Hendra:</p>
+<ul>
+  <li>Aplikasi tidak bisa dibuka (untuk admin order: kapan memakai rencana kembali, siapa yang dikabari).</li>
+  <li>HP sales hilang atau karyawan berhenti mendadak (untuk Pak Hendra: nonaktifkan akun, keluarkan sesi).</li>
+  <li>Email tagihan hosting atau domain datang (untuk Pak Hendra: cara membayar dengan kartu perusahaan).</li>
+  <li>Dev tidak bisa dihubungi lebih dari satu hari kerja (untuk Pak Hendra: kapan dan bagaimana menghubungi dev cadangan).</li>
+</ul>
+<p>
+  Runbook yang belum pernah dijalankan orang lain sama dengan backup yang belum pernah di-restore: belum terbukti. Minta orang yang dituju
+  menjalankannya sekali di depan Anda, dan perbaiki setiap langkah yang membuatnya bertanya.
+</p>
+
+<h2>3. Akses darurat, dev cadangan, dan handover</h2>
+<p>
+  <strong>Akses darurat</strong> menjawab "kalau dev hilang, siapa bisa masuk ke mana?". Isinya daftar layanan, atas nama siapa, di mana
+  kredensialnya, dan siapa yang punya akses darurat. <strong>Password tidak pernah ditulis di daftar ini</strong>; semuanya di password manager
+  perusahaan, dan Pak Hendra memegang akses darurat (lesson 0027, 0029).
+</p>
+<p>
+  <strong>Dev cadangan</strong> adalah developer lepas yang sudah dikenal Pak Hendra dan bisa dibayar per jam kalau Anda tidak ada lebih dari beberapa
+  hari. Ia tidak diberi akses sehari-hari (least privilege, lesson 0029); ia sudah membaca catatan untuk dev berikutnya dan pernah sekali
+  menjalankan aplikasi dari README di laptopnya. Aksesnya dibuka Pak Hendra lewat akses darurat saat dibutuhkan.
+</p>
+<p>
+  <strong>Handover</strong> adalah serah terima saat Anda resign: semua yang hanya ada di kepala Anda dipindahkan ke dokumen dan ke orang
+  berikutnya, dalam masa pemberitahuan, bukan di hari terakhir.
+</p>
+
+<h2>4. Contoh lengkap: dev sakit empat hari</h2>
+<p>
+  Dua bulan setelah cutover, dev terkena tifus dan dirawat empat hari. Hari kedua, pukul 10.20, HP seorang sales dicopet di pasar. HP itu masih
+  masuk ke aplikasi: bisa melihat stok bebas, daftar pelanggannya, dan harga nego yang ia buat. Hanya Pak Hendra dan dev yang bisa mengelola akun
+  (lesson 0029).
+</p>
+<table>
+  <thead><tr><th colspan="3">Runbook: HP sales hilang atau karyawan berhenti mendadak (untuk Pak Hendra)</th></tr><tr><th>Langkah</th><th>Yang dilakukan</th><th>Tandanya berhasil</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Buka aplikasi dari HP Bapak, menu Akun</td><td>Daftar semua user tampil</td></tr>
+    <tr><td>2</td><td>Pilih nama sales, tekan "Nonaktifkan" (bukan Hapus, supaya riwayat order tetap ada)</td><td>Status "Nonaktif"</td></tr>
+    <tr><td>3</td><td>Tekan "Keluarkan dari semua HP"</td><td>Jumlah sesi aktif menjadi 0</td></tr>
+    <tr><td>4</td><td>Kabari admin order: order dari sales ini sementara lewat WA</td><td>Admin order membalas</td></tr>
+    <tr><td>5</td><td>Kabari dev lewat WA (tidak perlu menunggu balasan). HP baru: dev membuat sesi baru, akun tidak perlu dibuat ulang</td><td>Tercatat di daftar permintaan</td></tr>
+  </tbody>
+</table>
+<div class="transcript">
+  <p class="transcript-note">Pukul 10.35. Pak Hendra menjalankan runbook dari HP-nya sendiri, dengan lembar cetak dari lemari. Selesai dalam ±5 menit; dev masih di rumah sakit.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> (WA ke dev, 10.41) HP sales copet. Akunnya sudah saya nonaktifkan, sesi nol. Admin order sudah tahu. Cepat sembuh.</p>
+  <p class="transcript-note">Hari kelima, dev kembali dan duduk dengan Pak Hendra.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pak, terima kasih soal HP kemarin. Ada langkah yang bikin Bapak ragu?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Langkah tiga. Tulisannya "keluarkan dari semua HP", di layar tombolnya "Akhiri sesi". Saya sempat cari-cari.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya samakan hari ini, Pak, di runbook dan di tombolnya. Selama saya sakit ada hal lain yang Bapak tidak tahu harus ke mana?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ada laporan dari Bu Rina, angka titipan aneh. Saya bingung itu harus nunggu kamu atau panggil dev cadangan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Itu belum ada di runbook. Saya tambahkan aturannya: kalau order masih bisa jalan, tunggu saya; kalau tidak bisa kirim order lebih dari setengah hari, panggil dev cadangan.</p>
+  <p class="transcript-note">Kejadian nyata menguji runbook. Dev bertanya di mana owner ragu, lalu memperbaiki dokumen dan tampilannya, sama seperti panduan user di lesson 0034.</p>
+</div>
+<table>
+  <thead><tr><th colspan="4">Akses darurat CV Maju Bersama (tanpa password)</th></tr><tr><th>Layanan</th><th>Atas nama</th><th>Kredensial</th><th>Akses darurat</th></tr></thead>
+  <tbody>
+    <tr><td>Hosting aplikasi dan database</td><td>CV Maju Bersama (email perusahaan)</td><td>Di password manager perusahaan, dengan MFA</td><td>Pak Hendra</td></tr>
+    <tr><td>Domain</td><td>CV Maju Bersama</td><td>Di password manager perusahaan</td><td>Pak Hendra</td></tr>
+    <tr><td>Penyimpanan salinan backup harian (penyedia lain)</td><td>CV Maju Bersama</td><td>Di password manager perusahaan; kunci enkripsi juga di sana (lesson 0027)</td><td>Pak Hendra</td></tr>
+    <tr><td>Repo kode dan folder <code>keputusan/</code></td><td>Organisasi atas nama CV Maju Bersama</td><td>Di password manager perusahaan</td><td>Pak Hendra; dev cadangan diberi akses saat dibutuhkan</td></tr>
+    <tr><td>Hard disk backup offline</td><td>-</td><td>Lemari kantor Pak Hendra</td><td>Pak Hendra</td></tr>
+  </tbody>
+</table>
+<p>
+  Catatan untuk dev berikutnya ada di repo: README (cara menjalankan di laptop, cara deploy, cara rollback), peta singkat aplikasi (modul order,
+  stok, titipan, akun), catatan keputusan KT-001 sampai KT-00x, runbook teknis restore dan rollback. Uji terakhirnya: dev cadangan menjalankan
+  aplikasi di laptopnya dari README saja, dua jam dibayar Pak Hendra; ia menemukan tiga celah (versi database tidak disebut, satu pengaturan
+  hanya ada di laptop dev, langkah impor data contoh hilang). Ketiganya diperbaiki hari itu.
+</p>
+<table>
+  <thead><tr><th colspan="2">Checklist handover (kalau dev resign, masa pemberitahuan ±1 bulan)</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Minggu 1</strong></td><td>Kabari Pak Hendra dengan tanggal terakhir. Perbarui README, runbook, daftar akses darurat; tulis yang hanya ada di kepala (kebiasaan user, pekerjaan setengah jadi, janji ke staf).</td></tr>
+    <tr><td><strong>Minggu 2</strong></td><td>Daftar permintaan dirapikan: setiap baris punya status dan catatan. Pekerjaan setengah jadi diselesaikan atau dihentikan dengan catatan, tidak dirilis terburu-buru.</td></tr>
+    <tr><td><strong>Minggu 3</strong></td><td>Serah terima ke penerus (atau dev cadangan): ia men-deploy dan melakukan rollback sekali, uji restore bulanan dilakukan olehnya, dengan dev mendampingi.</td></tr>
+    <tr><td><strong>Minggu 4</strong></td><td>Akses dev dicabut oleh Pak Hendra memakai checklist offboarding (lesson 0029), password bersama yang dev tahu diganti. Dev pamit ke champion user, nomor dev di runbook diganti.</td></tr>
+  </tbody>
+</table>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: menjawab bus factor dengan janji dan kesetiaan</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau kamu sakit atau keluar, saya bagaimana?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Tenang, Pak, saya tidak ke mana-mana. Kalau ada apa-apa, telepon saya saja, kapan pun.</p>
+  <p class="transcript-note">Janji tidak bisa diuji, dan "telepon saya kapan pun" justru menegaskan bus factor satu. Akun, password, dan pengetahuan tetap hanya di dev.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: tunjukkan yang sudah bisa jalan tanpa Anda</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau kamu sakit atau keluar, saya bagaimana?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Semua akun atas nama perusahaan, Pak, password di password manager dengan akses darurat Bapak. Untuk hal yang mungkin terjadi saat saya tidak ada, ada runbook yang sudah pernah Bapak jalankan sendiri. Ada dev cadangan yang sudah pernah menjalankan aplikasinya dari catatan saya. Kalau saya resign, ada checklist handover satu bulan.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Pengetahuan</td><td>Di kepala dev</td><td>Runbook untuk staf dan owner, catatan untuk dev berikutnya di repo</td></tr>
+    <tr><td>Akun dan password</td><td>Atas nama dev, di laptop dev</td><td>Atas nama perusahaan, password manager, akses darurat owner</td></tr>
+    <tr><td>Bukti</td><td>"Dokumentasinya lengkap kok"</td><td>Runbook dijalankan owner, README dijalankan dev cadangan</td></tr>
+    <tr><td>Saat dev sakit</td><td>Semua menunggu</td><td>Runbook dan aturan kapan memanggil dev cadangan</td></tr>
+    <tr><td>Saat dev resign</td><td>Pamit di hari terakhir</td><td>Handover satu bulan, akses dicabut dengan offboarding</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Dokumen yang ditulis untuk pembacanya sungguh dipakai.</strong> Runbook Pak Hendra berisi tombol di HP-nya, bukan perintah server.</li>
+  <li><strong>Akses darurat memisahkan "siapa tahu password" dari "siapa bisa masuk saat darurat"</strong>, tanpa menulis password di kertas atau WA.</li>
+  <li><strong>Dokumen yang pernah dijalankan orang lain adalah bukti</strong>, sama seperti uji restore. Setiap uji menemukan celah, dan celah itu lebih murah ditemukan sekarang.</li>
+  <li><strong>Di interview</strong>, jawaban yang menunjukkan Anda merencanakan kepergian Anda sendiri membangun kepercayaan lebih cepat daripada janji setia.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Runbook</h2>
+  <div class="quiz" data-bank-lesson="0036" data-bank-topic="kom-runbook" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Bus factor, akses darurat, handover</h2>
+  <div class="quiz" data-bank-lesson="0036" data-bank-topic="kom-bus-factor" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Terus terang, saya takut. Kalau aplikasinya kamu yang bikin, terus kamu sakit lama atau pindah kerja, saya pegang apa?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Itu pertanyaan yang wajar, Pak, karena memang saya satu-satunya. Jadi sejak awal semua akun, hosting, domain, backup, dan kodenya atas nama
+      perusahaan, dan passwordnya di password manager perusahaan dengan akses darurat untuk Bapak; tidak ada password yang hanya saya tahu. Untuk
+      kejadian saat saya tidak ada, misalnya HP sales hilang atau tagihan hosting, ada runbook langkah demi langkah untuk Bapak, dan saya minta
+      Bapak mencobanya sekali di depan saya. Kalau saya sakit lebih dari beberapa hari, ada developer lepas yang sudah pernah menjalankan
+      aplikasinya dari catatan saya, dan aturan kapan memanggilnya. Kalau saya resign, ada serah terima sebulan: dokumen diperbarui, penerusnya
+      saya dampingi deploy dan restore, dan akses saya Bapak cabut di hari terakhir."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>mengakui bus factor satu tanpa defensif atau janji setia?</li>
+      <li>menyebut akun dan layanan atas nama perusahaan?</li>
+      <li>menyebut password manager dengan akses darurat owner, tanpa password tertulis?</li>
+      <li>menyebut runbook untuk owner yang sudah dicoba sendiri?</li>
+      <li>menyebut dev cadangan dan kapan dipanggil?</li>
+      <li>menyebut handover dengan pencabutan akses di akhir?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<p>Berikutnya, lesson 0037: tiga bulan setelah cutover, Pak Hendra bertanya "jadi aplikasinya berguna atau tidak?". Bagaimana menjawabnya dengan angka sebelum dan sesudah?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Komunikasi berkelanjutan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0035-satu-pintu-permintaan.html">← 0035 · Satu pintu permintaan</a>
+  <a href="0037-mengukur-dampak.html">0037 · Mengukur dampak →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0036.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

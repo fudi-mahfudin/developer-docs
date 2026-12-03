@@ -59,3 +59,7 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0003): peraturan, standar, p
   Use for: membatasi teknologi baru per proyek dan memilih yang sudah dikuasai (lesson 0021).
 - *Documenting Architecture Decisions* (Michael Nygard, esai)
   Use for: asal format architecture decision record; lesson 0024 memakai versi ringannya.
+- *Making Work Visible* (Dominica DeGrandis)
+  Use for: membuat pekerjaan dan interupsi terlihat supaya prioritas bisa diputuskan; dasar gagasan satu pintu dan daftar permintaan (lesson 0035).
+- *How to Measure Anything* (Douglas W. Hubbard)
+  Use for: mengukur hal yang terasa tidak terukur dengan rentang, asumsi, dan baseline (lesson 0037). Lesson tidak mengutip metode statistiknya.

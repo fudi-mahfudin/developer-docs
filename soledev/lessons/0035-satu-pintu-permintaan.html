@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0035 · Satu pintu permintaan: dari WA berantakan ke prioritas dan batas respons</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0035 · Sole Dev · Modul Komunikasi berkelanjutan · ±20 menit</div>
+  <h1>Satu pintu permintaan: dari WA berantakan ke prioritas dan batas respons</h1>
+  <p class="subtitle">Setelah aplikasi dipakai semua orang, permintaan datang dari WA pribadi, telepon, dan lorong. Satu pintu, jenis permintaan dengan batas respons yang disepakati, dan satu waktu tetap untuk memutuskan prioritas bersama owner.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa memindahkan permintaan staf CV Maju Bersama ke satu pintu (daftar permintaan), membedakan darurat,
+  gangguan, pertanyaan, dan permintaan baru dengan batas respons masing-masing, dan mengarahkan permintaan baru ke rapat prioritas bersama Pak Hendra.
+</div>
+
+<h2>1. Masalahnya: semua orang punya nomor Anda</h2>
+<p>
+  Dua minggu setelah cutover, dev menghitung permintaan yang masuk: <strong>31 permintaan lewat 4 jalur</strong>. WA pribadi 14, telepon 7, dicegat
+  di lorong atau gudang 8, grup WA staf 2. Rata-rata ±9 kali sehari pekerjaannya terputus. Tiga permintaan terlupa sama sekali, satu di antaranya
+  dari Bu Sari, yang menagihnya seminggu kemudian dengan nada kesal.
+</p>
+<p>
+  Ini bukan soal staf yang tidak sopan. Selama tidak ada jalur resmi, setiap orang memakai jalur yang paling dekat, dan bagi mereka setiap
+  permintaan terasa paling mendesak. Akibatnya tiga: yang berteriak paling keras dikerjakan duluan, bukan yang paling penting; dev tidak pernah
+  bisa fokus lebih dari satu jam; dan permintaan terlupa, sehingga staf menyimpulkan "percuma minta ke dev".
+</p>
+
+<h2>2. Satu pintu: daftar permintaan</h2>
+<p>
+  <strong>Satu pintu</strong> berarti semua permintaan, apa pun jenisnya, berakhir di satu tempat yang bisa dilihat semua orang. Di CV Maju Bersama:
+  menu <em>Lapor / Minta</em> di aplikasi yang mengisi <strong>daftar permintaan</strong>, dengan tiga isian (kejadian atau permintaannya, contoh
+  nyata, seberapa mengganggu). Siapa pun bisa melihat statusnya, jadi tidak perlu bertanya "yang kemarin gimana, Mas?".
+</p>
+<ul>
+  <li><strong>Satu pengecualian: darurat lewat telepon.</strong> Kalau order tidak bisa dikirim atau stok bebas salah, jangan suruh orang mengisi formulir.</li>
+  <li><strong>Champion user boleh mengisikan</strong> untuk rekannya (lesson 0034). Pertanyaan cara pakai dijawab champion dan tidak perlu masuk daftar.</li>
+  <li><strong>Permintaan lewat jalur lain tetap diterima</strong>, tetapi dev sendiri yang memasukkannya ke daftar dan membalas dengan nomornya. Pintu dibangun dengan kebiasaan, bukan dengan menolak.</li>
+</ul>
+
+<h2>3. Jenis permintaan dan batas respons</h2>
+<p>
+  <strong>Batas respons</strong> adalah janji kapan orang mendapat jawaban, bukan kapan masalahnya selesai. Jawabannya bisa "sudah beres", "sedang
+  saya kerjakan, target Kamis", atau "diterima, dibahas Jumat". Yang membuat staf gelisah biasanya bukan lamanya, tetapi tidak tahu apakah
+  permintaannya sampai.
+</p>
+<table>
+  <thead><tr><th>Jenis permintaan</th><th>Contoh</th><th>Jalur</th><th>Batas respons</th><th>Selanjutnya</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Darurat</strong></td><td>Tidak ada yang bisa kirim order; stok bebas salah; data bocor</td><td>Telepon dev</td><td>15 menit, hari kerja 07.30–17.00; di luar jam, usaha terbaik</td><td>Alur insiden (lesson 0031)</td></tr>
+    <tr><td><strong>Gangguan</strong></td><td>Satu fungsi bermasalah, ada jalan lain; order dobel</td><td>Daftar permintaan</td><td>Hari kerja yang sama</td><td>Dijadwalkan di hari dukungan, atau lebih cepat kalau berulang</td></tr>
+    <tr><td><strong>Pertanyaan</strong></td><td>"Tanggal kirim di mana?"</td><td>Champion bagian</td><td>Saat itu</td><td>Champion meneruskan yang bukan cara pakai</td></tr>
+    <tr><td><strong>Permintaan baru</strong></td><td>Laporan baru, fitur baru, perubahan alur</td><td>Daftar permintaan</td><td>1 hari kerja: "diterima, dibahas Jumat"</td><td>Rapat prioritas Jumat bersama Pak Hendra</td></tr>
+  </tbody>
+</table>
+<p>
+  <strong>Rapat prioritas</strong> Jumat 30 menit adalah tempat permintaan baru diputuskan, oleh Pak Hendra, dengan cara yang sudah Anda kenal dari
+  modul Scope: dampak vs usaha dan MoSCoW (lesson 0015), dan "belum sekarang" yang sopan (lesson 0016). Dev membawa daftar, perkiraan usaha
+  kasar, dan sarannya; Pak Hendra memutuskan urutannya. Dev tidak memutuskan sendiri siapa yang didahulukan antara Bu Sari dan Bu Rina.
+</p>
+
+<h2>4. Contoh lengkap: permintaan malam hari dan permintaan di lorong</h2>
+<p>
+  Minggu ketiga setelah daftar permintaan dipakai. Senin, pukul 21.10, WA pribadi dari Bu Sari:
+</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Bu Sari</span> (WA, 21.10) Mas, bisa dibuatkan laporan penjualan per sales per bulan? Buat rapat Pak Hendra.</p>
+  <p class="transcript-note">Bukan darurat: tidak ada yang terhenti malam ini. Dev tidak membalas malam itu. Membalas jam 21.10 mengajari semua orang bahwa jam 21.10 adalah jam kerja.</p>
+  <p class="line dev"><span class="speaker">Dev</span> (WA, Selasa 07.45) Pagi, Bu. Sudah saya masukkan ke daftar permintaan nomor P-013. Rapat Pak Hendra kapan, Bu? Supaya saya tahu ini perlu didahulukan atau tidak.</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Akhir bulan, Mas. Masih dua minggu.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Baik. Jumat saya bawa ke rapat prioritas dengan Pak Hendra, sore itu Ibu saya kabari keputusannya. Lain kali bisa langsung lewat menu Lapor / Minta di aplikasi, Bu, nomornya keluar sendiri.</p>
+  <p class="transcript-note">Respons dalam batas waktu (satu hari kerja), tenggat yang sebenarnya ditanyakan, dan jalurnya diajarkan tanpa menegur.</p>
+</div>
+<div class="transcript">
+  <p class="transcript-note">Selasa siang, di lorong kantor.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Eh, sekalian, tambahin laporan omzet per sales di HP saya ya. Gampang kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bisa, Pak. Bu Sari kemarin minta yang mirip, laporan penjualan per sales. Saya gabung di P-013, dan Jumat kita lihat bersama yang lain di daftar. Ada dua permintaan dari Bu Rina juga.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke, Jumat.</p>
+  <p class="transcript-note">Pintu yang sama berlaku untuk owner. Kalau owner boleh melompati antrean, staf belajar bahwa jalur sebenarnya adalah melalui owner.</p>
+</div>
+<table>
+  <thead><tr><th colspan="5">Daftar permintaan (potongan, minggu ketiga)</th></tr><tr><th>No</th><th>Dari</th><th>Kejadian / permintaan</th><th>Jenis</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>P-012</td><td>Dodi</td><td>Senin, order Toko Abadi tidak muncul centang dua kali di pojok gudang</td><td>Gangguan</td><td>Selesai Selasa: sinyal lemah, isian tidak hilang; panduan diperjelas</td></tr>
+    <tr><td>P-013</td><td>Bu Sari, Pak Hendra</td><td>Laporan penjualan / omzet per sales per bulan, untuk rapat akhir bulan</td><td>Permintaan baru</td><td>Jumat: Should, dikerjakan minggu depan (±2 hari)</td></tr>
+    <tr><td>P-014</td><td>Bu Rina</td><td>Cetak tanda terima pengambilan titipan bertahap</td><td>Permintaan baru</td><td>Jumat: Could, sementara pakai buku tanda terima</td></tr>
+    <tr><td>P-015</td><td>Admin order</td><td>Order dobel: sales menekan Kirim dua kali saat sinyal lambat (3× minggu ini)</td><td>Gangguan</td><td>Dikerjakan di hari dukungan, target Kamis</td></tr>
+    <tr><td>P-016</td><td>Bu Rina</td><td>Stok bebas besi beton tampil di HP admin order tapi tidak di HP gudang</td><td>Gangguan</td><td>Selesai Rabu: HP gudang belum dimuat ulang setelah rilis</td></tr>
+  </tbody>
+</table>
+<p>
+  Sebulan setelah satu pintu berjalan: interupsi turun dari ±9 menjadi ±2 kali sehari (hampir semua telepon darurat atau pertanyaan yang lolos dari
+  champion), tidak ada permintaan yang terlupa, dan rapat prioritas Jumat jarang lebih dari 30 menit karena daftarnya sudah rapi sebelum rapat.
+</p>
+
+<h2>5. Kenapa ini bekerja</h2>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: menjawab semua jalur saat itu juga, mengerjakan yang paling keras</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> (WA, 21.10) Mas, bisa dibuatkan laporan penjualan per sales?</p>
+  <p class="line dev"><span class="speaker">Dev</span> (WA, 21.12) Bisa, Bu, besok pagi saya buatkan.</p>
+  <p class="transcript-note">Besok pagi dev mengerjakan laporan itu, dan perbaikan order dobel yang sudah dijanjikan ke admin order tergeser. Tidak ada yang memutuskan bahwa laporan lebih penting daripada order dobel; yang terjadi hanya Bu Sari menghubungi lebih dulu.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: masuk daftar, respons dalam batas, diputuskan di rapat prioritas</p>
+  <p class="line dev"><span class="speaker">Dev</span> (WA, 07.45) Sudah masuk daftar, P-013, Bu. Rapatnya akhir bulan, jadi Jumat saya bawa ke Pak Hendra bersama permintaan lain, sorenya Ibu saya kabari.</p>
+  <p class="line persona"><span class="speaker">Bu Sari</span> Oke, Mas. Yang penting tercatat.</p>
+</div>
+<table>
+  <thead><tr><th>Aspek</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Jalur</td><td>WA pribadi, telepon, lorong, semua sama</td><td>Satu pintu; telepon hanya untuk darurat</td></tr>
+    <tr><td>Respons</td><td>Langsung, kapan pun, atau lupa</td><td>Dalam batas respons per jenis, dengan nomor permintaan</td></tr>
+    <tr><td>Prioritas</td><td>Siapa cepat atau paling keras</td><td>Diputuskan Pak Hendra di rapat prioritas Jumat</td></tr>
+    <tr><td>Owner</td><td>Boleh melompati antrean</td><td>Masuk pintu yang sama, dibahas bersama yang lain</td></tr>
+    <tr><td>Status</td><td>Ditanyakan berulang ke dev</td><td>Terlihat semua orang di daftar permintaan</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Satu pintu membuat beban kerja terlihat</strong>, bagi dev dan bagi Pak Hendra. Owner yang melihat 31 permintaan dalam dua minggu mengerti kenapa tidak semua dikerjakan minggu ini.</li>
+  <li><strong>Batas respons memisahkan "didengar" dari "dikerjakan"</strong>. Staf cukup tenang dengan "diterima, dibahas Jumat" asalkan janji itu ditepati.</li>
+  <li><strong>Owner memutuskan prioritas, dev memberi angka dan saran</strong>. Dev tidak lagi menjadi wasit antara Bu Sari dan Bu Rina.</li>
+  <li><strong>Di interview</strong>, "bagaimana Anda menangani permintaan dari banyak orang?" dijawab dengan pintu, jenis, batas respons, dan siapa yang memutuskan, bukan "saya kerjakan semuanya".</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Satu pintu permintaan</h2>
+  <div class="quiz" data-bank-lesson="0035" data-bank-topic="kom-satu-pintu" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Jenis permintaan dan batas respons</h2>
+  <div class="quiz" data-bank-lesson="0035" data-bank-topic="kom-batas-respons" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras seolah interviewer sedang memerankan Pak Hendra, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0038.</p>
+  <blockquote>"Pak Hendra: Nanti kalau aplikasinya sudah jalan, semua orang pasti minta macam-macam ke kamu, lewat WA, telepon, malam-malam juga. Kamu atur gimana?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya buat satu pintu, Pak: menu lapor atau minta di aplikasi yang masuk ke satu daftar, dan semua orang bisa melihat statusnya. Yang lewat WA
+      atau di lorong tetap saya terima, tapi saya masukkan ke daftar dan saya balas dengan nomornya. Jenisnya saya bedakan. Darurat, misalnya tidak
+      ada yang bisa kirim order, lewat telepon dan saya respons dalam lima belas menit di jam kerja. Gangguan yang masih ada jalan lain, saya jawab
+      hari itu juga. Pertanyaan cara pakai ke champion bagiannya dulu. Permintaan baru saya jawab dalam satu hari kerja, lalu kita bahas tiap
+      Jumat tiga puluh menit: saya bawa perkiraan usaha dan saran, Bapak yang memutuskan urutannya. Permintaan Bapak sendiri juga masuk daftar
+      yang sama, supaya semua orang lihat antreannya adil."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>menyebut satu pintu yang statusnya terlihat semua orang?</li>
+      <li>tetap menerima jalur lain tetapi memasukkannya ke daftar?</li>
+      <li>membedakan darurat dari permintaan biasa, dengan jalur telepon untuk darurat?</li>
+      <li>menyebut batas respons per jenis, dan bahwa respons bukan berarti selesai?</li>
+      <li>menyerahkan prioritas permintaan baru ke owner dalam waktu tetap?</li>
+      <li>berlaku sama untuk permintaan owner sendiri?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>Making Work Visible</em> (Dominica DeGrandis), tentang membuat pekerjaan dan
+  interupsi terlihat supaya prioritas bisa diputuskan. Lesson ini memakai versi sederhananya: satu daftar permintaan.
+</div>
+
+<p>Berikutnya, lesson 0036: Anda satu-satunya orang yang tahu cara kerja aplikasi ini. Apa yang terjadi kalau Anda sakit seminggu, atau resign?</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Komunikasi berkelanjutan") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0034-training-user.html">← 0034 · Training user</a>
+  <a href="0036-dokumentasi-dan-bus-factor.html">0036 · Dokumentasi dan bus factor →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0035.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>
