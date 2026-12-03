@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0039 · Transkrip mock 45 menit beranotasi rubrik</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0039 · Sole Dev · Modul Mock · ±30 menit · pengecualian durasi</div>
+  <h1>Transkrip mock 45 menit beranotasi rubrik</h1>
+  <p class="subtitle">Satu ronde role-play utuh, dari "saya mau aplikasi stok" sampai pertanyaan penutup, dengan catatan rubrik di setiap titik yang dinilai interviewer.</p>
+</header>
+
+<p>
+  Lesson ini adalah <strong>pengecualian durasi</strong>: waktu bacanya ±30 menit, karena berisi satu ronde 45 menit yang utuh. Tidak ada konsep
+  baru. Semua teknik di sini sudah Anda pelajari di modul 1–6; yang baru adalah melihat semuanya dipakai berurutan, di bawah tekanan waktu,
+  dengan owner yang tidak selalu kooperatif.
+</p>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mengikuti satu ronde role-play 45 menit dengan Pak Hendra babak demi babak, mengenali titik yang
+  dinilai interviewer di setiap babak dan butir rubrik yang dipakainya, lalu menilai ronde itu sendiri dengan rubrik lima dimensi dari lesson 0003.
+</div>
+
+<h2>Cara membaca transkrip ini</h2>
+<p>
+  Situasinya: Anda melamar sebagai developer satu-satunya di CV Maju Bersama. Interviewer adalah manajer HR yang dibekali informasi tentang
+  perusahaan, dan selama ronde ia memerankan <strong>Pak Hendra</strong>, owner yang belum pernah bekerja dengan developer. Ia memegang info
+  yang hanya keluar kalau ditanya: janji semen yang kosong, buku catatan keluar Bu Rina, jam Bu Sari, harga nego. Anda (Dev) belum tahu apa pun
+  selain yang ada di iklan lowongan.
+</p>
+<p>Babak dan menitnya sama dengan lesson 0003. Rubrik yang dipakai juga sama, dengan skala 1–4 per dimensi:</p>
+<table>
+  <thead><tr><th>Dimensi rubrik</th><th>Sinyal kuat (skor 4)</th><th>Sinyal lemah (skor 1)</th></tr></thead>
+  <tbody>
+    <tr><td>Menggali masalah</td><td>Bertanya kejadian terakhir, angka, siapa yang terdampak</td><td>Bertanya "fiturnya apa saja?" lalu mencatat daftar</td></tr>
+    <tr><td>Bahasa bisnis</td><td>Bicara dalam jam, rupiah, pelanggan; istilah teknis dijelaskan</td><td>Jargon tanpa penjelasan</td></tr>
+    <tr><td>Scope dan trade-off</td><td>Irisan pertama yang kecil, menyebut yang tidak termasuk</td><td>Menyanggupi semua, estimasi satu angka pasti</td></tr>
+    <tr><td>Solusi yang bisa dirawat</td><td>Pilihan termurah, termasuk beli atau tetap di spreadsheet</td><td>Stack favorit tanpa alasan bisnis</td></tr>
+    <tr><td>Kejujuran dan kendali</td><td>Mengaku belum tahu lalu menyebut cara mencari tahu; merangkum di akhir</td><td>Mengarang jawaban, percakapan berputar tanpa arah</td></tr>
+  </tbody>
+</table>
+<p>
+  Skor 2 berarti sinyal kuat dan lemah sama banyak; skor 3 berarti hampir selalu kuat dengan satu-dua selip. Setiap
+  <em>Catatan</em> di transkrip adalah satu titik penilaian dan menyebut butir rubrik yang disentuhnya. Bacalah ucapan Pak Hendra dulu,
+  tebak dalam hati apa yang akan Anda katakan, baru baca jawaban Dev.
+</p>
+
+<!-- ============ BABAK 1 ============ -->
+<h2>Babak 1 · Pembuka (±5 menit)</h2>
+<p>Interviewer menjelaskan aturan, lalu masuk ke peran. Kalimat pertama Pak Hendra sengaja kabur dan sudah berisi solusi.</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Langsung saja ya. Toko Sumber Jaya, kompetitor saya, sales-nya sudah bisa cek stok dari HP. Saya mau aplikasi stok seperti itu. Kamu bisa bikin?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bisa saya bantu, Pak. Supaya yang nanti dibuat benar-benar menyelesaikan masalah Bapak, dan bukan sekadar mirip punya Toko Sumber Jaya, boleh saya tanya-tanya dulu sekitar dua puluh menit sebelum kita bicara aplikasinya?</p>
+  <p class="transcript-note">Rubrik "kejujuran dan kendali": Dev tidak menjawab "bisa, Pak" lalu masuk ke fitur. Ia mengatur agenda, menyebut waktunya, dan memberi alasan dalam bahasa owner.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Boleh, asal jangan lama-lama. Saya orangnya to the point.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Siap. Saya mulai dari yang paling dekat: kapan terakhir Bapak merasa "kita ketinggalan" itu, dan apa yang terjadi waktu itu?</p>
+  <p class="transcript-note">Rubrik "menggali masalah": pertanyaan pertama menanyakan kejadian terakhir, bukan "fiturnya mau apa saja?" (lesson 0004, 0005).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Bulan ini saja dua kali. Kita janji semen ke kontraktor perumahan, besoknya barangnya tidak ada. Yang kedua kali, kontraktornya pindah ambil dari Toko Sumber Jaya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dua kali dalam sebulan, dan satu pelanggan pindah. Itu yang ingin Bapak hentikan, ya: janji barang yang ternyata tidak ada?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ya, itu. Malu saya.</p>
+  <p class="transcript-note">Rubrik "menggali masalah": permintaan "aplikasi seperti kompetitor" sudah diterjemahkan menjadi ukuran selesai yang bisa dicek: tidak ada janji barang kosong.</p>
+</div>
+
+<!-- ============ BABAK 2 ============ -->
+<h2>Babak 2 · Gali kebutuhan (±20 menit)</h2>
+<p>
+  Babak terpanjang dan berbobot terbesar. Perhatikan urutannya: kejadian nyata, alur kerja, akar masalah, angka dalam jam dan rupiah, orang lain
+  yang terlibat dan pengambil keputusan, lalu playback. Ini alur wawancara dari lesson 0011.
+</p>
+<div class="transcript">
+  <p class="line dev"><span class="speaker">Dev</span> Untuk janji yang kedua itu, Pak, dari mana sales tahu stok semennya ada?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Dari Excel stok. Bu Rina yang pegang, admin gudang. Sales tanya ke kantor, kantor buka Excel, bilang ada.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dan waktu itu Excel bilang berapa, kenyataannya berapa?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Wah, detailnya saya tidak hafal. Bu Rina yang tahu.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Tidak apa-apa, Pak. Itu saya catat untuk ditanyakan langsung ke Bu Rina. Kalau saya boleh, saya ingin satu-dua hari ikut di gudang melihat cara kerjanya, supaya tidak menebak.</p>
+  <p class="transcript-note">Rubrik "kejujuran dan kendali": Dev tidak memaksa owner menjawab hal yang tidak ia ketahui, dan tidak mengisi kekosongan dengan asumsi. Ia menyebut cara mencari tahu (observasi kerja, lesson 0007).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Boleh. Tapi saya pernah dengar dari Bu Rina, Excel-nya sering beda sama barang di gudang. Senin kemarin katanya Excel 120 sak, di gudang tinggal 85.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Selisih 35 sak. Bapak tahu ke mana yang 35 itu?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Keluar Sabtu pagi. Sudah dicatat di buku, cuma belum diketik ke Excel.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Buku apa itu, Pak? Kenapa dicatat di buku dulu, tidak langsung di Excel?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Buku catatan keluar. Pagi-pagi file Excel-nya dibuka admin order buat cek stok, jadi Bu Rina tidak bisa ubah. Dia tulis di buku, sorenya baru diketik.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Jadi yang cek stok dan yang mencatat barang keluar memakai file yang sama, dan file itu cuma bisa diubah satu orang. Akibatnya barang yang keluar pagi baru tercatat sore. Selama itu, angka yang dilihat sales sudah salah.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oh. Saya kira Bu Rina-nya yang lambat.</p>
+  <p class="transcript-note">Rubrik "menggali masalah": dua kali "kenapa" membawa dari gejala (Excel beda) ke akar (barang keluar tidak bisa dicatat saat terjadi), lesson 0006. Owner baru menyadari masalahnya di alur, bukan di orangnya.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kemungkinan bukan, Pak. Nanti saya pastikan waktu di gudang. Sekarang soal ukurannya: kira-kira berapa nilai order yang batal atau bermasalah karena janji stok yang salah, sebulan?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Kalau dihitung omzetnya mungkin ±Rp15 juta sebulan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Omzet Rp15 juta. Untung Bapak dari semen kira-kira berapa persen?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Tipis. Delapan sampai sepuluh persen.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Berarti laba yang hilang sekitar Rp1,5 juta sebulan, ditambah pelanggan yang pindah, yang nilainya lebih besar tapi susah dihitung. Saya tulis keduanya terpisah supaya angkanya jujur.</p>
+  <p class="transcript-note">Rubrik "bahasa bisnis": masalah dinyatakan dalam rupiah dengan koreksi owner (margin, bukan omzet), lesson 0009. Rubrik "kejujuran dan kendali": yang tidak bisa dihitung disebut terpisah, tidak digelembungkan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Selain gudang, siapa lagi yang repot karena order atau stok ini, Pak?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Bu Sari, akuntan. Tiap akhir bulan lembur. Katanya order dari WA sales berantakan, ada yang tulis "10 dus" padahal maksudnya 10 sak.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Order dari sales masuk lewat WhatsApp, ya. Bu Sari kira-kira berapa jam sehari mencocokkan order itu?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Katanya tiga jam sehari. Belum lemburnya, dua-tiga malam di akhir bulan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Tiga jam kali 22 hari kerja, sekitar 66 jam sebulan. Kalau gaji dan tunjangan Bu Sari ±Rp6,6 juta, nilai waktunya ±Rp37.500 per jam, jadi ±Rp2,5 juta sebulan untuk mencocokkan order. Itu waktu yang bisa dipakai Bu Sari untuk hal lain, misalnya menagih piutang.</p>
+  <p class="transcript-note">Rubrik "bahasa bisnis": jam dirupiahkan sebagai nilai waktu, bukan "gaji yang bisa dihemat" (lesson 0009, 0037).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Nah, piutang! Itu juga. Saya mau aplikasinya bisa rekap piutang sekalian.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya catat, Pak. Saya taruh di daftar terbuka dulu, nanti kita putuskan urutannya bersama di bagian scope. Masih soal order: ada hal lain yang bikin Bu Sari menelepon sales?</p>
+  <p class="transcript-note">Rubrik "kejujuran dan kendali": permintaan baru tidak ditolak, tidak juga langsung diiyakan. Dev mencatatnya dan kembali ke alur. Rubrik "scope dan trade-off": keputusan urutan ditunda ke owner di babak scope (lesson 0015).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Harga nego. Sales kasih harga khusus ke kontraktor, tidak ditulis di WA. Bulan lalu 18 order begitu, Bu Sari telepon satu-satu, lima belas menit sekali telepon.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Delapan belas order, sekitar empat setengah jam telepon. Siapa yang menentukan harga nego itu boleh, Pak? Sales sendiri, atau harus izin?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sales boleh sampai batas tertentu. Tapi saya mau harganya wajib ditulis sebelum order dikirim. Itu keputusan saya.</p>
+  <p class="transcript-note">Rubrik "menggali masalah": Dev menemukan stakeholder ketiga dan menanyakan siapa pengambil keputusan untuk aturan yang bertentangan (sales ingin cepat, akuntan ingin lengkap), lesson 0008.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Satu lagi, Pak, soal sales seperti Dodi. Di mana biasanya mereka waktu kirim order?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Di proyek, di toko pelanggan. Sinyalnya sering jelek. Dodi pernah kirim order jam sembilan malam karena siangnya tidak terkirim.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Itu penting. Apa pun yang dibuat nanti harus tetap bisa diisi walau sinyal jelek, dan tidak hilang. Kalau tidak, sales akan kembali ke WA.</p>
+  <p class="transcript-note">Rubrik "menggali masalah": kebutuhan non-fungsional (sinyal lapangan) digali dari kejadian nyata, bukan dari daftar istilah teknis (lesson 0013).</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya coba rangkum ya, Pak, dan tolong koreksi. Jadi yang saya tangkap: masalah utamanya janji stok ke pelanggan yang ternyata kosong, dua kali bulan ini, satu pelanggan pindah ke Toko Sumber Jaya, laba hilang ±Rp1,5 juta sebulan. Akarnya, barang keluar dari gudang tidak bisa dicatat saat terjadi karena file stok cuma bisa diubah satu orang. Masalah kedua, order WA yang tidak seragam dan harga nego yang tidak tertulis, yang memakan ±66 jam Bu Sari sebulan, sekitar Rp2,5 juta nilai waktu. Totalnya sekitar Rp4 juta sebulan. Bapak yang memutuskan aturan harga nego, dan rekap piutang adalah permintaan yang akan kita urutkan nanti. Betul?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Betul. Satu lagi, ada barang titipan. Pelanggan bayar dulu, ambil belakangan. Kadang Bu Rina juga bingung itu stok siapa.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Terima kasih, Pak, itu saya tambahkan: stok titipan harus terpisah dari stok yang boleh dijual. Itu akan saya pastikan angkanya waktu di gudang.</p>
+  <p class="transcript-note">Rubrik "kejujuran dan kendali": playback dengan angka memberi owner kesempatan mengoreksi, dan memang keluar informasi tersembunyi baru (titipan). Rubrik "bahasa bisnis": seluruh rangkuman tanpa satu pun istilah teknis (lesson 0011).</p>
+</div>
+<p class="note">
+  Dev memakai ±22 menit di babak ini, dua menit lewat dari jatah. Interviewer mencatatnya, tetapi tidak menghukumnya berat karena playback-nya
+  memunculkan informasi baru. Di mock Anda sendiri, lebih aman memotong satu pertanyaan daripada melewatkan playback.
+</p>
+
+<!-- ============ BABAK 3 ============ -->
+<h2>Babak 3 · Scope + estimasi (±10 menit)</h2>
+<p>Di sini Pak Hendra mulai menekan: ia ingin semua, cepat, dengan satu angka.</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Oke, kamu sudah paham. Jadi bisa dibuatkan semuanya? Stok, order, piutang. Sebulan bisa, kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sebelum menjawab sebulan, saya usulkan cara memulainya, Pak. Saya tidak mau membuat semua bagian setengah jadi. Saya usul irisan pertama: satu alur dari ujung ke ujung, "order sampai barang dimuat". Sales mengisi order dari HP, memilih barang dan satuan dari daftar, mengisi harga nego dan tanggal kirim, melihat stok yang benar-benar boleh dijual, dan isiannya tidak hilang kalau sinyal jelek. Bu Rina mencatat barang dimuat saat itu juga, dan titipan terpisah.</p>
+  <p class="transcript-note">Rubrik "scope dan trade-off": irisan pertama adalah satu alur end-to-end yang langsung menyerang masalah terbesar, bukan modul stok, order, dan piutang yang masing-masing setengah jadi (lesson 0014).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Untuk semua sales? Semua barang?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Mulai dengan dua sales, misalnya Dodi dan satu lagi, dan barang yang paling laku dulu, sekitar 30 jenis. Kalau dua minggu tidak ada janji kosong dari mereka, baru diperluas ke semua sales dan barang. Yang tidak termasuk irisan pertama: invoice otomatis, rekap piutang, dan aplikasi untuk pelanggan.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Piutang tidak masuk? Itu juga penting lho.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Penting, Pak, dan itu keputusan Bapak. Pilihannya: piutang dikerjakan sesudah irisan pertama, sekitar dua sampai tiga minggu, setelah ordernya rapi, karena rekap piutang yang dibangun di atas order berantakan hasilnya juga berantakan. Atau piutang duluan, tapi janji stok kosong jalan terus sebulan lagi. Saran saya yang pertama. Bapak pilih yang mana?</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ya sudah, order dulu. Tapi piutang langsung sesudahnya.</p>
+  <p class="transcript-note">Rubrik "scope dan trade-off": dev menyajikan dua pilihan beserta harganya dan sarannya, owner yang memutuskan (lesson 0015, 0016). Permintaan piutang tidak ditolak; ia masuk antrean dengan alasan.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Terus, jadi berapa lama? Sebulan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dengan yang saya tahu sekarang, irisan pertama sekitar 4–7 minggu. Asumsinya: saya empat hari seminggu untuk proyek ini, satu hari untuk bantuan harian; Bu Rina bisa meluangkan sekitar dua jam seminggu untuk mencoba; dan data barang di Excel tidak terlalu kotor. Rentangnya lebar karena saya belum melihat gudang dan datanya. Di akhir minggu kedua saya kabari angka yang lebih sempit.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Tujuh minggu kelamaan. Toko Sumber Jaya katanya sebulan.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kalau harus sebulan, ada yang dipotong, Pak, bukan dikerjakan lebih cepat. Misalnya pencatatan titipan: Bu Rina tetap mencatat titipan di buku dulu, dan stok yang boleh dijual untuk barang titipan dihitung manual. Itu memotong kira-kira satu minggu, dengan risiko janji kosong untuk barang titipan belum hilang sepenuhnya. Sebulan pun tetap batas bawah, bukan janji, dan saya tidak berani menjanjikan sebulan untuk semuanya.</p>
+  <p class="transcript-note">Rubrik "scope dan trade-off": estimasi dalam rentang dengan asumsi dan titik pembaruan, bukan satu angka (lesson 0017). Saat ditekan, dev menawarkan potongan scope beserta risikonya, bukan menyanggupi. Rubrik "kejujuran dan kendali": "saya belum melihat gudang" adalah alasan jujur untuk rentang lebar.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Hmm. Oke. Tulis saja semua itu, nanti saya baca.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Siap, Pak. Saya buatkan satu halaman: masalah, irisan pertama, yang tidak termasuk, estimasi dan asumsinya, dan kapan dianggap selesai. Bapak cukup setujui lewat WA.</p>
+  <p class="transcript-note">Rubrik "scope dan trade-off": kesepakatan tertulis satu halaman dengan definisi selesai dan yang tidak termasuk (lesson 0018).</p>
+</div>
+
+<!-- ============ BABAK 4 ============ -->
+<h2>Babak 4 · Solusi + risiko (±7 menit)</h2>
+<p>Baru di menit ke-35 Dev bicara solusi. Pak Hendra mengujinya dengan saran "canggih" dan pertanyaan "bagaimana kalau kamu…".</p>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi kamu mau pakai teknologi apa? Keponakan saya bilang sekarang zamannya microservices, dan harus aplikasi Android.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Sebelum membuat apa pun, saya cek dulu yang paling murah, Pak. Satu, uji seminggu pakai spreadsheet online dengan Dodi dan satu sales: kalau masalahnya selesai di situ, tidak perlu aplikasi. Dua, saya coba beberapa aplikasi jadi berlangganan. Kalau keduanya tidak cukup, misalnya karena harga nego tidak bisa disembunyikan dari sales lain, baru saya buat aplikasi sederhana untuk order dan stok. Untuk invoice dan piutang Bu Sari, kemungkinan lebih murah beli software akuntansi yang sudah jadi.</p>
+  <p class="transcript-note">Rubrik "solusi yang bisa dirawat": urutan termurah dulu (spreadsheet, beli, baru bangun), dan build atau beli diputuskan per bagian (lesson 0020). Prinsip inti track: masalah bisnis dulu, solusi termurah yang menyelesaikannya, dan hanya yang sanggup kamu rawat sendiri.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Terus microservices-nya?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Microservices artinya aplikasinya dipecah jadi banyak program kecil yang saling bicara lewat API. Eh, maaf, maksud saya saling berkirim data lewat jaringan. Itu cocok untuk perusahaan dengan banyak tim developer. Di sini developernya saya sendiri, jadi setiap potongan tambahan adalah satu hal lagi yang bisa rusak tengah malam dan harus saya perbaiki sendirian. Untuk sepuluh pemakai, satu aplikasi web yang dibuka dari browser HP cukup, dan lebih murah dirawat daripada aplikasi Android.</p>
+  <p class="transcript-note">Rubrik "bahasa bisnis": satu selip jargon ("API"), tetapi Dev langsung menerjemahkannya. Rubrik "solusi yang bisa dirawat": menolak saran yang tidak cocok dengan alasan bisnis (siapa yang merawat, berapa user), tanpa merendahkan keponakan owner (lesson 0021).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Biayanya berapa per bulan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya belum bisa memberi angka pasti sebelum membandingkan penawaran, Pak. Yang akan saya sajikan: biaya tiga tahun untuk setiap pilihan, termasuk langganan, hosting, dan waktu saya untuk merawatnya, lalu dibandingkan dengan biaya masalahnya, sekitar Rp4 juta sebulan tadi. Kalau pilihan termurah tetap lebih mahal dari masalahnya, saya akan bilang.</p>
+  <p class="transcript-note">Rubrik "kejujuran dan kendali": tidak mengarang angka hosting; menyebut cara mendapatkan angkanya. Rubrik "solusi yang bisa dirawat": biaya total kepemilikan, bukan hanya harga langganan (lesson 0022).</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Satu lagi. Kalau kamu sakit, atau resign, aplikasi saya bagaimana? Data saya aman?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Tiga hal, Pak. Satu, datanya di-backup otomatis tiap malam ke tempat lain atas nama perusahaan, dan sebulan sekali saya uji restore, artinya saya coba kembalikan datanya dari backup, supaya kita tahu backup-nya benar-benar bisa dipakai. Dua, semua akun layanan atas nama CV Maju Bersama dan disimpan di password manager perusahaan, Bapak pemegang akses daruratnya. Tiga, ada catatan langkah untuk kejadian yang paling mungkin, misalnya HP sales hilang, yang bisa Bapak jalankan sendiri, dan satu developer cadangan yang sudah pernah menjalankan aplikasinya dari catatan saya.</p>
+  <p class="transcript-note">Rubrik "solusi yang bisa dirawat": backup yang diuji, akses atas nama perusahaan, runbook, dev cadangan (lesson 0027, 0029, 0036). Rubrik "bahasa bisnis": "uji restore" langsung dijelaskan dalam satu kalimat.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Sekarang saya keluar dari peran sebentar. Ceritakan saat Anda harus menyampaikan kabar buruk ke atasan atau klien.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Di tim saya sebelumnya kabar seperti itu biasanya disampaikan lead, jadi saya ceritakan pendekatan saya di posisi ini. Misalnya di minggu ketiga saya menemukan barang titipan ternyata diambil bertahap, yang menambah sekitar empat hari kerja. Saya tidak menunggu update mingguan hari Jumat; hari itu juga saya kirim ke Pak Hendra: apa yang terjadi, dampaknya ke jadwal, dua pilihan, dan saran saya. Pilihan A, irisan tetap lengkap dan pilot mundur seminggu; pilihan B, jadwal tetap tapi Bu Rina mencatat titipan manual dulu. Saya tahu berhasil kalau keputusan diambil hari itu dan tidak ada kejutan di akhir.</p>
+  <p class="transcript-note">Rubrik "kejujuran dan kendali": jujur soal konteks pengalaman, lalu "pendekatan saya" dengan skenario CV Maju Bersama, langkah, dan cara tahu berhasil, tanpa STAR dan tanpa cerita karangan (lesson 0003, 0033).</p>
+</div>
+
+<!-- ============ BABAK 5 ============ -->
+<h2>Babak 5 · Penutup (±3 menit)</h2>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Waktunya hampir habis. Ada yang mau kamu sampaikan atau tanyakan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya rangkum langkah berikutnya, Pak. Minggu pertama: dua hari di gudang bersama Bu Rina, mengumpulkan contoh order WA seminggu, dan mengobrol singkat dengan Bu Sari, Dodi, dan admin order. Lalu satu halaman kesepakatan untuk Bapak setujui. Selama proyek, setiap Jumat Bapak dapat update mingguan lima baris di WA: status, yang selesai, minggu depan, yang saya butuhkan dari Bapak, dan risiko. Kabar buruk tidak menunggu hari Jumat.</p>
+  <p class="transcript-note">Rubrik "kejujuran dan kendali": dev menutup dengan rangkuman dan langkah berikutnya yang konkret, bukan "nanti saya kabari". Rubrik "bahasa bisnis": cara berkomunikasi dijanjikan dalam bentuk yang owner pahami (lesson 0033).</p>
+  <p class="line dev"><span class="speaker">Dev</span> Pertanyaan saya: tiga bulan setelah aplikasinya dipakai, angka apa yang akan membuat Bapak bilang ini berhasil? Saya ingin mencatat angka sebelumnya dari sekarang, supaya nanti bisa dibandingkan before/after dengan jujur.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Ya, tidak ada lagi janji barang kosong. Dan Bu Sari tidak lembur.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Dua-duanya bisa diukur, Pak. Terima kasih atas waktunya.</p>
+  <p class="transcript-note">Rubrik "menggali masalah": pertanyaan penutup kembali ke ukuran selesai dari menit kedua, dan menyiapkan baseline untuk laporan dampak (lesson 0037).</p>
+</div>
+
+<!-- ============ RINGKASAN ============ -->
+<h2>Ringkasan skor contoh</h2>
+<p>Setelah ronde, interviewer mengisi rubrik. Ini contoh isiannya untuk transkrip di atas, dengan bukti dari menit tertentu:</p>
+<table>
+  <thead><tr><th>Dimensi rubrik</th><th>Skor (1–4)</th><th>Bukti di transkrip</th></tr></thead>
+  <tbody>
+    <tr><td>Menggali masalah</td><td>4</td><td>Kejadian terakhir di menit kedua; dua "kenapa" sampai akar (file terkunci); tiga stakeholder; NFR sinyal dari kejadian Dodi</td></tr>
+    <tr><td>Bahasa bisnis</td><td>3</td><td>Laba hilang ±Rp1,5 juta, 66 jam Bu Sari ≈ Rp2,5 juta, total ±Rp4 juta; satu selip "API" yang langsung diterjemahkan</td></tr>
+    <tr><td>Scope dan trade-off</td><td>4</td><td>Irisan "order sampai barang dimuat", 2 sales + 30 barang, yang tidak termasuk disebut; 4–7 minggu dengan asumsi; potongan scope saat ditekan</td></tr>
+    <tr><td>Solusi yang bisa dirawat</td><td>4</td><td>Spreadsheet dan beli dicek dulu; build hanya untuk order–stok; microservices ditolak dengan alasan siapa yang merawat; backup diuji, akses perusahaan</td></tr>
+    <tr><td>Kejujuran dan kendali</td><td>3</td><td>Mengaku belum tahu biaya dan detail gudang lalu menyebut cara mencari tahu; playback dan rangkuman penutup; babak gali lewat dua menit</td></tr>
+    <tr><td><strong>Total</strong></td><td><strong>18 dari 20</strong></td><td>Lolos kuat. Aturan lolos di track ini: total ≥ 15 dan tidak ada dimensi bernilai 1</td></tr>
+  </tbody>
+</table>
+<p>
+  Perhatikan yang <em>tidak</em> dinilai: nama framework, desain database, atau apakah tebakan solusinya "benar". Dev menyebut aplikasi web dan
+  backup, tetapi tidak satu pun nama produk atau bahasa pemrograman. Yang dinilai adalah cara ia sampai ke usulan itu.
+</p>
+
+<h2>Kenapa ini bekerja</h2>
+<p>Titik paling menentukan di ronde ini adalah saat Pak Hendra menekan dengan "sebulan bisa, kan?". Bandingkan dua respons:</p>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: menyanggupi angka owner</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi bisa dibuatkan semuanya? Stok, order, piutang. Sebulan bisa, kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Bisa, Pak. Saya pakai framework yang cepat, sebulan selesai semuanya, termasuk piutang.</p>
+  <p class="transcript-note">Rubrik "scope dan trade-off" bernilai 1: satu angka pasti untuk semua modul, tanpa asumsi. Rubrik "kejujuran dan kendali": janji yang hampir pasti dilanggar, dan owner baru tahu di minggu kelima.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: irisan, rentang, asumsi, lalu potongan scope</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Jadi bisa dibuatkan semuanya? Stok, order, piutang. Sebulan bisa, kan?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Saya usul mulai dari satu alur, order sampai barang dimuat, sekitar 4–7 minggu dengan asumsi yang saya sebutkan. Kalau harus sebulan, ini yang bisa dipotong beserta risikonya, dan piutang langsung sesudahnya kalau Bapak setuju.</p>
+  <p class="transcript-note">Rubrik "scope dan trade-off" bernilai 4: owner mendapat pilihan dengan harga yang jelas, dan keputusan tetap di tangannya.</p>
+</div>
+<table>
+  <thead><tr><th>Babak</th><th>Jangan</th><th>Lakukan</th></tr></thead>
+  <tbody>
+    <tr><td>Pembuka</td><td>"Bisa, Pak. Fiturnya apa saja?"</td><td>Minta waktu bertanya, tanya kejadian terakhir, sepakati ukuran selesai</td></tr>
+    <tr><td>Gali kebutuhan</td><td>Daftar fitur dari owner; menebak detail gudang</td><td>Kejadian → akar → jam dan rupiah → stakeholder dan pemutus → playback</td></tr>
+    <tr><td>Scope + estimasi</td><td>Semua modul, satu angka, "bisa sebulan"</td><td>Irisan end-to-end, yang tidak termasuk, rentang + asumsi, owner memilih</td></tr>
+    <tr><td>Solusi + risiko</td><td>Stack favorit, microservices, aplikasi Android</td><td>Spreadsheet dan beli dicek dulu; yang dibangun bisa dirawat sendiri; backup diuji, akses darurat</td></tr>
+    <tr><td>Penutup</td><td>"Nanti saya kabari, Pak"</td><td>Rangkuman, langkah berikutnya, update mingguan, pertanyaan soal ukuran berhasil</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Setiap babak menyiapkan babak berikutnya.</strong> Angka Rp4 juta dari babak gali dipakai lagi di babak solusi untuk menimbang biaya; ukuran selesai dari menit kedua dipakai lagi di penutup. Interviewer melihat satu benang, bukan lima jawaban terpisah.</li>
+  <li><strong>Selip kecil tidak menggagalkan ronde.</strong> Satu jargon yang langsung diterjemahkan dan dua menit lewat waktu hanya menurunkan satu poin. Yang menggagalkan adalah pola: solusi di menit ketiga, atau menyanggupi semua.</li>
+  <li><strong>Info tersembunyi hanya keluar kalau ditanya atau dirangkum.</strong> Titipan baru muncul setelah playback. Kandidat yang tidak pernah merangkum tidak akan pernah mendengarnya, dan irisannya akan salah.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — Babak gali kebutuhan di ronde penuh</h2>
+  <div class="quiz" data-bank-lesson="0039" data-bank-topic="mock-babak-gali" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Scope, estimasi, solusi, dan penutup di ronde penuh</h2>
+  <div class="quiz" data-bank-lesson="0039" data-bank-topic="mock-babak-scope-solusi" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Role-play mini</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Ini titik tersulit ronde di atas; ulangi sampai lancar sebelum mencoba mock 0040.</p>
+  <blockquote>"Pak Hendra: Kamu sudah paham masalahnya. Jadi bisa dibuatkan semuanya, stok, order, piutang? Sebulan bisa, kan? Toko Sumber Jaya katanya sebulan." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>
+      "Saya usul tidak membuat semuanya sekaligus, Pak, supaya tidak ada bagian setengah jadi. Irisan pertama satu alur dari ujung ke ujung: order dari
+      HP sales sampai barang dimuat, dengan dua sales dan tiga puluh barang paling laku dulu. Invoice, piutang, dan aplikasi pelanggan tidak termasuk
+      irisan ini. Perkiraan saya 4–7 minggu, dengan asumsi saya empat hari seminggu di proyek ini, Bu Rina bisa mencoba dua jam seminggu, dan data
+      barangnya tidak terlalu kotor; di akhir minggu kedua saya kabari angka yang lebih sempit. Kalau harus sebulan, yang bisa dipotong adalah
+      pencatatan titipan, Bu Rina mencatatnya manual dulu, dengan risiko janji kosong untuk barang titipan belum hilang sepenuhnya. Piutang bisa langsung sesudahnya, sekitar dua sampai tiga
+      minggu. Bapak yang memutuskan mana yang didahulukan."
+    </p>
+    <p><strong>Checklist:</strong> apakah Anda…</p>
+    <ul>
+      <li>tidak menyanggupi "semuanya dalam sebulan"?</li>
+      <li>mengusulkan irisan pertama berupa satu alur end-to-end?</li>
+      <li>menyebut yang tidak termasuk irisan pertama?</li>
+      <li>memberi estimasi dalam rentang beserta asumsinya?</li>
+      <li>menawarkan potongan scope beserta risikonya kalau waktu harus lebih pendek?</li>
+      <li>menyerahkan keputusan urutan (piutang) ke Pak Hendra?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<div class="source">
+  <span class="kicker">Bacaan lanjutan (opsional, tidak dihitung dalam durasi)</span>
+  <a href="../RESOURCES.md">RESOURCES.md, bagian "Bacaan"</a>: <em>The Mom Test</em> untuk babak gali kebutuhan dan <em>Shape Up</em> untuk babak scope.
+  Lebih berguna lagi: baca ulang transkrip ini sambil menutup jawaban Dev, lalu bandingkan dengan jawaban Anda.
+</div>
+
+<p>Berikutnya, lesson 0040: giliran Anda. Persona baru di luar CV Maju Bersama, timer 45 menit, dan rubrik yang sama.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini, misalnya: "Kenapa playback di menit 20 tidak dianggap buang waktu?" atau "Perankan Pak Hendra di babak scope dan tekan saya soal sebulan."</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Mock" dan "Peran sole dev") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<nav class="lesson-nav">
+  <a href="0038-review-ops-komunikasi.html">← 0038 · Review 4: Delivery &amp; operasional + Komunikasi</a>
+  <a href="0040-mock-latihan.html">0040 · Mock latihan dengan persona baru →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0039.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

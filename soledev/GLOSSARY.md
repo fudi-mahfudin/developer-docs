@@ -414,3 +414,21 @@ _Avoid_: jumlah order atau user aktif sebagai bukti dampak
 Satu halaman ke owner: ringkasan tiga baris, tabel sebelum/sesudah dalam jam dan rupiah dengan sumber dan asumsi, atribusi jujur, baris "belum berhasil", perbandingan dengan biaya, dan keputusan berikutnya (lesson 0037).
 
 ## Mock
+
+Slug topik bank soal modul ini: `mock-babak-gali` (0039), `mock-babak-scope-solusi` (0039), `mock-persona-baru` (0040), `mock-menilai-diri` (0040).
+
+**Titik penilaian**:
+Momen di ronde role-play saat interviewer mencatat sinyal kuat atau lemah untuk satu butir rubrik, misalnya pertanyaan pertama, playback, atau saat owner menekan "sebulan bisa, kan?". Di transkrip 0039 setiap titik penilaian diberi catatan yang menyebut butir rubriknya (lesson 0039).
+
+**Skor rubrik**:
+Skala 1–4 per dimensi rubrik role-play: 1 sinyal lemah, 2 kuat dan lemah sama banyak, 3 hampir selalu kuat dengan satu-dua selip, 4 kuat konsisten. Total dari 20; lolos kalau total ≥ 15 dan tidak ada dimensi bernilai 1 (lesson 0039, 0040).
+
+**Info rahasia persona**:
+Fakta yang dipegang pemeran persona dan hanya keluar kalau kandidat bertanya atau merangkum, beserta aturan pemeran dan tekanan per babak. Kandidat hanya membaca brief (lesson 0040).
+_Avoid_: kunci jawaban (info rahasia bukan jawaban, melainkan bahan yang harus digali)
+
+**Mock latihan**:
+Ronde 45 menit dengan persona di luar CV Maju Bersama dan timer lima babak, dimainkan dengan agent, teman, atau sendiri dengan rekaman, lalu dinilai dengan rubrik. Hasilnya dicatat sebagai learning record kesiapan ronde, bukan bukti penguasaan topik (lesson 0040).
+
+**Bu Lestari**:
+Persona mock latihan: owner UD Karya Mandiri, toko bangunan eceran dengan dua cabang, yang merasa cabang keduanya "bocor". Satu-satunya persona di luar CV Maju Bersama (lesson 0040).
