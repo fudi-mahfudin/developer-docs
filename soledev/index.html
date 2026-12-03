@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indeks lesson · Sole developer di perusahaan non-tech</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  ol.lessons { list-style: none; padding: 0; margin: .4rem 0 0; }
+  ol.lessons li { display: flex; gap: .8rem; align-items: baseline; padding: .45rem 0; border-bottom: 1px solid var(--rule); }
+  ol.lessons .num { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .8rem; color: var(--muted); min-width: 2.6rem; }
+  ol.lessons .title { flex: 1; }
+  ol.lessons li::after { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+  ol.lessons li.tersedia::after { content: "tersedia"; color: var(--ok); }
+  ol.lessons li.segera::after { content: "segera"; color: var(--muted); }
+  ol.lessons li.segera .title { color: var(--muted); }
+  ol.lessons li.seam .title::after { content: " · seam penguasaan"; font-size: .8rem; color: var(--accent); font-style: italic; }
+</style>
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Indeks · 40 lesson · ±20 menit per lesson · self-paced</div>
+  <h1>Sole developer di perusahaan non-tech</h1>
+  <p class="subtitle">Persiapan ronde case/role-play untuk posisi developer satu-satunya, level mid-level. Hampir tanpa kode, netral stack, dengan CV Maju Bersama sebagai benang merah. Rencana: <a href="ROADMAP.md">ROADMAP</a> · Tujuan: <a href="MISSION.md">MISSION</a></p>
+</header>
+
+<p class="note">
+  Prinsip inti: <em>masalah bisnis dulu, solusi termurah yang menyelesaikannya, dan hanya yang sanggup kamu rawat sendiri.</em>
+  Hanya hasil review 0019, 0025, 0032, dan 0038 yang dicatat sebagai bukti penguasaan. Kuis di lesson lain adalah feedback cepat.
+  Lesson berisi contoh yang sudah jadi (transkrip dan artefak); latihan aktif lewat bank soal dan mock 0040.
+</p>
+
+<!--
+  Cara mengubah status: ganti SATU baris <li> lesson Anda saja.
+    segera   : <li class="segera"><span class="num">NNNN</span><span class="title">Judul</span></li>
+    tersedia : <li class="tersedia"><span class="num">NNNN</span><a class="title" href="lessons/NNNN-slug.html">Judul</a></li>
+  Pertahankan class "seam" (setelah status) untuk 0019, 0025, 0032, 0038. Pertahankan tanda pengecualian durasi di judul 0039 dan 0040.
+  Biarkan baris kosong di antara <li> supaya branch paralel tidak bentrok saat merge.
+-->
+
+<h2>Modul 1 · Peran sole dev</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0001</span><span class="title">Apa itu sole developer: peran rangkap dan prinsip inti track</span></li>
+
+<li class="segera"><span class="num">0002</span><span class="title">CV Maju Bersama: empat persona dan alur kerja Excel + WhatsApp</span></li>
+
+<li class="segera"><span class="num">0003</span><span class="title">Ronde role-play: format, rubrik, kesalahan umum, menjawab "ceritakan saat…" tanpa STAR</span></li>
+
+</ol>
+
+<h2>Modul 2 · Menggali kebutuhan</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0004</span><span class="title">Masalah, bukan fitur: "bikin aplikasi stok" dan masalah di baliknya</span></li>
+
+<li class="segera"><span class="num">0005</span><span class="title">Tanya kejadian nyata, bukan opini atau "kalau nanti"</span></li>
+
+<li class="segera"><span class="num">0006</span><span class="title">Akar masalah: 5 whys, gejala vs akar, kapan berhenti bertanya</span></li>
+
+<li class="segera"><span class="num">0007</span><span class="title">Observasi kerja: shadowing gudang, workaround, contoh data asli</span></li>
+
+<li class="segera"><span class="num">0008</span><span class="title">Banyak stakeholder: kebutuhan bertentangan dan pengambil keputusan</span></li>
+
+<li class="segera"><span class="num">0009</span><span class="title">Bahasa bisnis: jargon ↔ istilah bisnis, masalah dalam jam dan rupiah</span></li>
+
+<li class="segera"><span class="num">0010</span><span class="title">Validasi dengan sketsa: prototype kertas, mockup, spreadsheet</span></li>
+
+<li class="segera"><span class="num">0011</span><span class="title">Catatan kebutuhan satu halaman dan playback</span></li>
+
+</ol>
+
+<h2>Modul 3 · Scope &amp; estimasi</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0012</span><span class="title">User story ringan dan acceptance criteria dalam bahasa owner</span></li>
+
+<li class="segera"><span class="num">0013</span><span class="title">Kebutuhan non-fungsional untuk orang non-teknis</span></li>
+
+<li class="segera"><span class="num">0014</span><span class="title">MVP sebagai irisan pertama satu alur end-to-end</span></li>
+
+<li class="segera"><span class="num">0015</span><span class="title">Prioritisasi: MoSCoW, dampak vs usaha, owner yang memutuskan</span></li>
+
+<li class="segera"><span class="num">0016</span><span class="title">"Belum sekarang": menahan scope creep tanpa merusak hubungan</span></li>
+
+<li class="segera"><span class="num">0017</span><span class="title">Estimasi dalam rentang, asumsi, dan cone of uncertainty</span></li>
+
+<li class="segera"><span class="num">0018</span><span class="title">Kesepakatan tertulis: one-pager scope, jadwal, definisi selesai</span></li>
+
+</ol>
+
+<h2>Review 1</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0019</span><span class="title">Review 1: Peran sole dev + Menggali kebutuhan</span></li>
+
+</ol>
+
+<h2>Modul 4 · Keputusan teknis</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0020</span><span class="title">Build vs buy: SaaS, no-code, atau spreadsheet saja</span></li>
+
+<li class="segera"><span class="num">0021</span><span class="title">Stack membosankan: yang sanggup dirawat sendiri</span></li>
+
+<li class="segera"><span class="num">0022</span><span class="title">Biaya total kepemilikan dan cara menyajikannya ke owner</span></li>
+
+<li class="segera"><span class="num">0023</span><span class="title">Data lama dan integrasi: migrasi dari Excel, data kotor, WA, akuntansi</span></li>
+
+<li class="segera"><span class="num">0024</span><span class="title">Mencatat keputusan untuk diri sendiri, penerus, dan owner</span></li>
+
+</ol>
+
+<h2>Review 2</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0025</span><span class="title">Review 2: Scope &amp; estimasi</span></li>
+
+</ol>
+
+<h2>Modul 5 · Delivery &amp; operasional</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0026</span><span class="title">Rilis bertahap: pilot, berjalan paralel dengan Excel, cutover</span></li>
+
+<li class="segera"><span class="num">0027</span><span class="title">Backup dan restore: aturan 3-2-1 dan uji restore</span></li>
+
+<li class="segera"><span class="num">0028</span><span class="title">Monitoring sederhana: tahu lebih dulu sebelum user mengeluh</span></li>
+
+<li class="segera"><span class="num">0029</span><span class="title">Keamanan dasar: akun per orang, MFA, least privilege, offboarding</span></li>
+
+<li class="segera"><span class="num">0030</span><span class="title">Data pribadi pelanggan dan UU PDP</span></li>
+
+<li class="segera"><span class="num">0031</span><span class="title">Insiden seorang diri: triage, pesan ke staf, postmortem ringan</span></li>
+
+</ol>
+
+<h2>Review 3</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0032</span><span class="title">Review 3: Keputusan teknis</span></li>
+
+</ol>
+
+<h2>Modul 6 · Komunikasi berkelanjutan</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0033</span><span class="title">Update progres untuk non-teknis dan kabar buruk lebih awal</span></li>
+
+<li class="segera"><span class="num">0034</span><span class="title">Training user: panduan singkat bergambar dan champion user</span></li>
+
+<li class="segera"><span class="num">0035</span><span class="title">Satu pintu permintaan: dari WA berantakan ke prioritas dan batas respons</span></li>
+
+<li class="segera"><span class="num">0036</span><span class="title">Dokumentasi dan bus factor: runbook, akses darurat, handover</span></li>
+
+<li class="segera"><span class="num">0037</span><span class="title">Mengukur dampak: jam hemat, error berkurang, uang</span></li>
+
+</ol>
+
+<h2>Review 4</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0038</span><span class="title">Review 4: Delivery &amp; operasional + Komunikasi + topik lemah</span></li>
+
+</ol>
+
+<h2>Modul 7 · Mock</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0039</span><span class="title">Transkrip mock 45 menit beranotasi rubrik (±30 menit, pengecualian durasi)</span></li>
+
+<li class="segera"><span class="num">0040</span><span class="title">Mock latihan dengan persona baru (opsional, ±45 menit, pengecualian durasi)</span></li>
+
+</ol>
+
+<p>Cheat sheet (segera): pertanyaan penggali · template one-pager · rubrik role-play</p>
+
+<p>Istilah: <a href="GLOSSARY.md">GLOSSARY.md</a> · Sumber: <a href="RESOURCES.md">RESOURCES.md</a></p>
+
+</main>
+</body>
+</html>

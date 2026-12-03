@@ -111,6 +111,28 @@ svg.diagram .edge.async { stroke-dasharray: 5 4; }
 svg.diagram .label { fill: var(--muted); font-size: 11px; text-anchor: middle; }
 svg.diagram marker path { fill: var(--muted); }
 
+/* Transcript: dialog dev vs persona. <div class="transcript"> + <p class="line dev|persona"><span class="speaker">Nama</span> ucapan</p>,
+   anotasi <p class="transcript-note">. Varian "jangan" / "lakukan" + <p class="transcript-title"> untuk contoh buruk vs baik. */
+.transcript { margin: 1.4rem 0; padding: .2rem 0; }
+.transcript .line { margin: .45rem 0; padding: .35rem .7rem; border-left: 3px solid var(--ink); background: #fff; }
+.transcript .line.dev { margin-right: 2.5rem; }
+.transcript .line.persona { margin-left: 2.5rem; border-left-color: var(--accent); background: var(--code-bg); }
+.transcript .speaker {
+  display: block; font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .72rem;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.transcript .line.persona .speaker { color: var(--accent); }
+.transcript-title { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .8rem; font-weight: 600; margin: 0 0 .3rem; }
+.transcript.jangan { border-top: 2px solid var(--bad); padding-top: .5rem; }
+.transcript.lakukan { border-top: 2px solid var(--ok); padding-top: .5rem; }
+.transcript.jangan .transcript-title { color: var(--bad); }
+.transcript.lakukan .transcript-title { color: var(--ok); }
+.transcript-note {
+  font-size: .85rem; color: var(--muted); font-style: italic;
+  margin: .3rem 0 .6rem 1.2rem; padding-left: .6rem; border-left: 1px dashed var(--rule);
+}
+.transcript-note::before { content: "Catatan: "; font-style: normal; font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .75rem; }
+
 /* Reveal (retrieval practice) */
 details {
   border: 1px solid var(--rule); padding: .6rem .9rem; margin: 1rem 0; background: #fff;
@@ -152,4 +174,7 @@ body.reference h2 { margin-top: 1.8rem; }
   .quiz button, nav.lesson-nav, .ask { display: none; }
   pre { white-space: pre-wrap; }
   h2 { break-after: avoid; }
+  .transcript .line, .transcript-note { break-inside: avoid; }
+  .transcript .line { background: none; }
+  .transcript .line.persona { border-left-style: double; border-left-width: 4px; }
 }

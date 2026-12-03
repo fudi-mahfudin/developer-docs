@@ -1,0 +1,15 @@
+# Notes
+
+- Track mandiri (ADR 0003): lesson tidak merujuk atau menautkan track lain, dan tidak memakai STAR maupun `star/`. Istilah teknis (SaaS, MFA, uptime, dan sejenisnya) dijelaskan 1–2 kalimat di tempat munculnya. Komponen bersama (`style.css`, `bank.js`, `bank-quiz.js`, `quiz.js`, `review.js`, `order.js`, `timer.js`) dipakai dari `../../assets/`; bank soal track ini ada di `soledev/assets/questions/NNNN.js`. Format soal sama dengan `assets/README.md` di root.
+- Spec dan keputusan: `.scratch/soledev/spec.md`. Konvensi umum: `docs/adr/0003-konvensi-materi-baru.md`.
+- Fokus: ronde case/role-play untuk posisi developer satu-satunya, level mid-level. Hampir tanpa kode dan netral stack.
+- Benang merah: CV Maju Bersama dan empat persona tetap (Pak Hendra, Bu Rina, Dodi, Bu Sari; lihat GLOSSARY). Semua lesson memakai mereka; persona lain hanya muncul di mock latihan 0040.
+- Prinsip inti, dijaga di setiap lesson: *masalah bisnis dulu, solusi termurah yang menyelesaikannya, dan hanya yang sanggup kamu rawat sendiri.* Dipakai sebagai lensa di modul Keputusan teknis dan di rubrik mock.
+- Pola lesson inti: konsep singkat → contoh lengkap (transkrip `.transcript` dev ↔ persona dan/atau artefak jadi) → `<h2>` "Kenapa ini bekerja" dengan contoh "jangan" berdampingan dengan "lakukan" → bank soal. Tidak ada latihan yang menunggu jawaban di tengah teks. Markup `.transcript`: `assets/README.md` dan `assets/examples/transcript-example.html`.
+- Soal oral berbentuk role-play mini: persona mengucapkan sesuatu, user menjawab dengan suara keras, checklist memeriksa poin penting. Pertanyaan "ceritakan saat…" dijawab dengan pendekatan berbasis skenario CV Maju Bersama, bukan klaim pengalaman.
+- Latihan urutan (`order.js`): alur wawancara di 0011, alur cutover di 0026, alur insiden di 0031.
+- Diagram: alur linear memakai `.flow`; diagram bercabang memakai inline `<svg class="diagram">` (contoh: `assets/examples/diagram-example.html`).
+- Slug topik diberi prefix per modul: `peran-`, `gali-`, `scope-`, `putus-`, `ops-`, `kom-`, `mock-`.
+- Cite hanya untuk klaim yang bisa diverifikasi (UU PDP, ISO/IEC/IEEE 29148, panduan CISA/NIST/BSSN, dokumentasi resmi vendor); lesson 0011, 0027, 0029, 0030 wajib punya cite. Teknik wawancara dan komunikasi diajarkan sebagai praktik, tanpa cite. Buku hanya di `RESOURCES.md`.
+- Agent yang membuat lesson wajib mengikuti skill `/teach` (baca `~/.claude/skills/teach/SKILL.md` langsung kalau skill tidak bisa dipanggil) dan mengambil fakta dari sumber primer, bukan dari ingatan model.
+- Hanya hasil review 0019, 0025, 0032, 0038 yang dicatat sebagai bukti penguasaan. Kuis di lesson lain adalah feedback cepat. Aturan lulus per topik: kuis benar **dan** soal lisan lulus (satu soal lisan lulus kalau ≥ 2/3 poin checklist dicentang, `assets/bank.js`). Saat user menempelkan ringkasan "Hasil Review …": tulis learning record hanya untuk topik Lulus (sebut seed dan skor), catat topik "lisan belum diuji" di NOTES saja, dan catat `Topik lemah: …` sebagai baris "Topik lemah Sole Dev <review>: slug1, slug2" lalu masukkan slug itu ke `data-topics` review 0038.

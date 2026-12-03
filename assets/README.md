@@ -9,7 +9,7 @@ Semua komponen jalan langsung dari `file://` (tanpa server, tanpa `import`/`fetc
 | `style.css` | Stylesheet bersama untuk lesson, reference, dan indeks (termasuk aturan cetak). |
 | `quiz.js` | Kuis pilihan ganda dari markup `.quiz > .q` (skor + tombol Ulangi). Tidak berubah. |
 | `bank.js` | Bank soal bersama: global `QuestionBank` (logic murni, diuji di `tests/shared/bank.test.js`). |
-| `<track>/assets/questions/NNNN.js` | **Satu file per lesson** yang mendaftarkan soal lesson itu ke bank. Ada di folder track (`dotnet/`, `fhir/`, `sysdesign/`, `nodejs/`), bukan di sini. |
+| `<track>/assets/questions/NNNN.js` | **Satu file per lesson** yang mendaftarkan soal lesson itu ke bank. Ada di folder track (`dotnet/`, `fhir/`, `sysdesign/`, `nodejs/`, `soledev/`), bukan di sini. |
 | `bank-quiz.js` | Merender soal kuis dari bank ke markup `quiz.js` di halaman lesson. |
 | `review.js` | Review campuran: tarik + acak soal dari beberapa lesson/topik, ringkasan per topik. |
 | `order.js` | Latihan "susun urutan" (↑/↓ + Periksa, tandai posisi benar/salah). Logic diuji di `tests/shared/order.test.js`. |
@@ -18,6 +18,7 @@ Semua komponen jalan langsung dari `file://` (tanpa server, tanpa `import`/`fetc
 | `pwa.js` | Registrasi service worker. Hanya disuntik ke situs yang dideploy (bukan ditulis di HTML), dan tidak melakukan apa-apa di `file://`. |
 | `icon.svg`, `icons/` | Sumber ikon aplikasi dan PNG hasil `npm run icons` (di-commit). |
 | `svg.diagram` (CSS di `style.css`) | Diagram arsitektur bercabang sebagai inline SVG (ADR 0003): `<svg class="diagram" viewBox=… role="img" aria-label=…>` berisi `<defs><marker id="panah">`, node `<g class="node service|store|cache|queue|client"><rect/><text/></g>`, dan garis `<path class="edge">` (`edge async` = putus-putus). Bungkus dengan `<figure class="diagram-fig">` + `figcaption` bila perlu. Alur linear tetap memakai `.flow`. Contoh: `assets/examples/diagram-example.html`. |
+| `.transcript` (CSS di `style.css`) | Transkrip dialog (track soledev): `<div class="transcript">` berisi satu `<p class="line dev">` atau `<p class="line persona">` per ucapan, diawali `<span class="speaker">Nama</span>`. `dev` = kandidat/developer (rata kiri, garis tinta), `persona` = user non-teknis (menjorok, garis aksen, latar tipis). Anotasi analisis: `<p class="transcript-note">` di antara baris. Untuk "jangan vs lakukan": tambahkan `jangan` atau `lakukan` ke div (`<div class="transcript jangan">`) dan beri judul `<p class="transcript-title">`. Tanpa JS; label dan pembeda tetap terbaca saat dicetak. Contoh: `assets/examples/transcript-example.html`. |
 
 ## Format soal (`<track>/assets/questions/NNNN.js`)
 
@@ -125,7 +126,7 @@ Satu baris `<li>` per lesson. Saat lesson selesai, ganti hanya baris lesson itu 
 ## Test
 
 ```sh
-node --test                          # dari root repo; menjalankan semua *.test.js di tests/{shared,dotnet,fhir,sysdesign,nodejs}/, tanpa npm
+node --test                          # dari root repo; menjalankan semua *.test.js di tests/{shared,dotnet,fhir,sysdesign,nodejs,soledev}/, tanpa npm
 node --test "tests/nodejs/*.test.js"  # satu track saja: pakai glob, bukan folder (node --test tests/nodejs/ memperlakukan folder sebagai file dan gagal)
 ```
 

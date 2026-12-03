@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contoh: transkrip dialog dev dan persona</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+<header class="lesson-head">
+  <div class="kicker">Contoh komponen · bukan lesson</div>
+  <h1>Transkrip dialog (<code>.transcript</code>)</h1>
+  <p class="subtitle">Pola markup <code>.transcript</code> dari <code>assets/style.css</code>. Tanpa JS, jalan dari <code>file://</code>, label pembicara dan pembeda dev vs persona tetap terbaca saat dicetak.</p>
+</header>
+
+<h2>Transkrip dengan anotasi</h2>
+<div class="transcript">
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Saya mau aplikasi stok seperti punya kompetitor. Berapa lama?</p>
+  <p class="line dev"><span class="speaker">Dev</span> Boleh saya tahu dulu, kapan terakhir kali urusan stok bikin Bapak repot?</p>
+  <p class="transcript-note">Dev belum menjawab "berapa lama". Ia menanyakan kejadian nyata supaya masalahnya kelihatan sebelum bicara solusi.</p>
+  <p class="line persona"><span class="speaker">Pak Hendra</span> Minggu lalu Dodi janji semen 200 sak ke pelanggan, ternyata di gudang tinggal 80.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Waktu itu Dodi mengecek stoknya dari mana?</p>
+</div>
+
+<h2>Jangan vs lakukan</h2>
+<p>Dua transkrip berurutan untuk membandingkan versi buruk dan baik. Tambahkan <code>jangan</code> atau <code>lakukan</code> ke div, dan judul pendek di <code>.transcript-title</code>.</p>
+<div class="transcript jangan">
+  <p class="transcript-title">Jangan: langsung ke solusi</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Excel stoknya sering bentrok.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kita pindah ke database cloud dengan aplikasi web saja, Bu.</p>
+</div>
+<div class="transcript lakukan">
+  <p class="transcript-title">Lakukan: tanya kejadian terakhir</p>
+  <p class="line persona"><span class="speaker">Bu Rina</span> Excel stoknya sering bentrok.</p>
+  <p class="line dev"><span class="speaker">Dev</span> Kapan terakhir bentrok, Bu? Apa yang terjadi waktu itu?</p>
+</div>
+
+<h2>Markup</h2>
+<pre><code>&lt;div class="transcript"&gt;              &lt;!-- + " jangan" / " lakukan" untuk contoh buruk/baik --&gt;
+  &lt;p class="transcript-title"&gt;Judul&lt;/p&gt;   &lt;!-- opsional --&gt;
+  &lt;p class="line persona"&gt;&lt;span class="speaker"&gt;Pak Hendra&lt;/span&gt; ucapan&lt;/p&gt;
+  &lt;p class="line dev"&gt;&lt;span class="speaker"&gt;Dev&lt;/span&gt; ucapan&lt;/p&gt;
+  &lt;p class="transcript-note"&gt;anotasi analisis&lt;/p&gt;
+&lt;/div&gt;</code></pre>
+<p class="note">Satu <code>.line</code> per ucapan. <code>dev</code> = kandidat/developer, <code>persona</code> = user non-teknis (menjorok ke kanan, garis aksen). Label pembicara wajib di setiap baris supaya tetap jelas saat dicetak hitam-putih.</p>
+
+</main>
+</body>
+</html>
