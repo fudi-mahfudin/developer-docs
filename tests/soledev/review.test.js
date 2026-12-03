@@ -20,7 +20,7 @@ const REVIEWS = [
 
   { num: "0025", sources: lessonRange(12, 18), prefixes: ["scope-"] },
 
-  // { num: "0032", sources: lessonRange(20, 24), prefixes: ["putus-"] },
+  { num: "0032", sources: lessonRange(20, 24), prefixes: ["putus-"] },
 
   // { num: "0038", sources: lessonRange(26, 37), prefixes: ["ops-", "kom-"], allBanks: true },
 ];
