@@ -1,6 +1,6 @@
 # 05: Review 1 (0019)
 
-Status: ready-for-agent
+Status: resolved
 
 **Blocked by:** 02, 03
 

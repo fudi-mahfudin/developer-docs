@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0019 · Review 1: Peran sole dev + Menggali kebutuhan</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0019 · Sole Dev · Review · ±20 menit · seam penguasaan</div>
+  <h1>Review 1: Peran sole dev + Menggali kebutuhan</h1>
+  <p class="subtitle">Tanpa materi baru: soal kuis dan lisan dari modul sebelumnya, diacak bersama (interleaving).</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> keluar dengan daftar jujur topik yang <em>benar-benar menempel</em> dari modul Peran sole dev (0001–0003) dan Menggali kebutuhan (0004–0011), dan yang perlu diulang.
+</div>
+
+<p class="note">
+  Review ini <strong>sengaja tertunda satu modul</strong>: modul Peran sole dev (0001–0003) dan Menggali kebutuhan (0004–0011) diuji setelah Anda menyelesaikan modul Scope &amp; estimasi (0012–0018). Jeda itu membuat skornya mengukur ingatan (retensi), bukan hafalan beberapa menit sebelumnya (fluency). Tanpa materi baru.
+</p>
+
+<h2>Aturan main</h2>
+<ol>
+  <li><strong>Jangan buka catatan, lesson, reference, atau tab lain.</strong> Yang diuji adalah kemampuan Anda menghadapi Pak Hendra, Bu Rina, Dodi, dan Bu Sari di ronde role-play tanpa catatan. Kalau Anda mengintip, hasilnya tidak berarti.</li>
+  <li><strong>Soal kuis:</strong> pilih satu jawaban. Ada tepat satu soal kuis untuk setiap topik modul yang diuji (22 topik = 22 kuis), jadi setiap topik diuji minimal sekali.</li>
+  <li><strong>Soal lisan:</strong> setiap soal lisan adalah role-play mini: persona CV Maju Bersama mengucapkan sesuatu, dan Anda menjawab dengan suara keras (±60–90 detik, boleh direkam di ponsel) <em>sebelum</em> membuka checklist. Lalu centang hanya poin yang benar-benar Anda ucapkan, bukan yang "sebenarnya tahu".</li>
+  <li><strong>Kriteria lulus per topik:</strong> soal kuis acak dijawab benar, dan soal lisan topik itu lulus (minimal 2/3 poin checklist dicentang, misalnya 4 dari 6). Satu kesalahan di topik itu = topik lemah.
+    Topik yang kuisnya benar tapi tidak mendapat soal lisan tampil sebagai <em>Kuis lulus, lisan belum diuji</em> dan belum dihitung lulus.</li>
+</ol>
+
+<p class="note">
+  Urutan soal mengikuti seed yang tampil di bawah. Tombol "Acak ulang" membuat set baru, tapi kerjakan <strong>set pertama</strong> sampai selesai sebelum mengacak ulang; hasil set pertama itulah yang dilaporkan.
+  Untuk mengulang set yang sama nanti, tambahkan <code>?seed=NNN</code> di URL. Hanya 3 soal lisan yang ditarik dari 11 yang ada, jadi topik lain bisa diuji lewat <code>?seed=</code> berbeda di sesi berikutnya (pengulangan berjarak).
+</p>
+
+<!--
+  Pengaturan review (cara agent mengubahnya):
+  - data-lessons = lesson modul yang diuji (semua topiknya ikut).
+  - data-mc = jumlah topik kuis di pool (sekarang 22: peran- 6, gali- 16), supaya draw() menarik tepat satu kuis per topik.
+    Hitung ulang bila bank soal modul itu mendapat topik baru; tests/soledev/review.test.js memeriksanya.
+  - data-oral = 3, supaya review muat ±20 menit.
+  - data-topics: kosong. Untuk sesi ulang (topik lemah), isi slug lemah dan pakai ?seed= baru.
+-->
+<div class="review" data-title="Review 1: Peran sole dev + Menggali kebutuhan" data-lessons="0001,0002,0003,0004,0005,0006,0007,0008,0009,0010,0011"
+     data-topics="" data-mc="22" data-oral="3"></div>
+
+<section class="exercise">
+  <h2>Setelah selesai: laporkan hasilnya ke agent</h2>
+  <ol>
+    <li>Setelah semua soal dijawab, ringkasan per topik muncul di bawah soal terakhir.</li>
+    <li>Tekan <strong>Salin</strong> (atau blok teks di kotak ringkasan), lalu <strong>tempel ke agent</strong> di terminal, misalnya:
+      <em>"Ini hasil review 0019 Sole Dev, tolong dicatat."</em></li>
+    <li>Agent menulis learning record "sudah dikuasai" di <code>soledev/learning-records/</code> <strong>hanya untuk topik yang lulus</strong> (kuis benar dan lisan lulus), dengan seed dan skor sebagai bukti.
+      Topik <em>Kuis lulus, lisan belum diuji</em> dicatat di NOTES saja, tanpa learning record.</li>
+    <li>Topik yang lemah dicatat sebagai baris "Topik lemah Sole Dev 0019: …" di <code>soledev/NOTES.md</code>, lalu dimasukkan ke <code>data-topics</code> Review 4 (0038) supaya diuji lagi sebelum mock.</li>
+  </ol>
+  <p class="note">Hanya hasil review 0019, 0025, 0032, dan 0038 yang dicatat sebagai bukti penguasaan Sole Dev. Skor kuis di lesson biasa tidak dihitung.</p>
+</section>
+
+<h2>Kalau ada topik lemah</h2>
+<p>
+  Jangan baca ulang seluruh modul. Buka hanya lesson yang memuat topik itu (label topik di ringkasan menyebut modul dan topiknya; slug yang dicatat agent ada di tabel ini), baca contoh lengkap dan bagian "Kenapa ini bekerja", lalu tutup dan jawab lagi soal lisannya dengan suara keras.
+</p>
+<table>
+  <thead><tr><th>Slug topik</th><th>Lesson</th></tr></thead>
+  <tbody>
+    <tr><td><code>peran-peran-rangkap</code>, <code>peran-prinsip-inti</code></td><td>0001 · Apa itu sole developer</td></tr>
+    <tr><td><code>peran-persona</code>, <code>peran-titik-sakit</code></td><td>0002 · CV Maju Bersama</td></tr>
+    <tr><td><code>peran-format-ronde</code>, <code>peran-ceritakan-saat</code></td><td>0003 · Ronde role-play</td></tr>
+    <tr><td><code>gali-masalah-di-balik</code>, <code>gali-pertanyaan-pembuka</code></td><td>0004 · Masalah, bukan fitur</td></tr>
+    <tr><td><code>gali-kejadian-nyata</code>, <code>gali-opini-dan-hipotetis</code></td><td>0005 · Tanya kejadian nyata</td></tr>
+    <tr><td><code>gali-5-whys</code>, <code>gali-gejala-vs-akar</code></td><td>0006 · Akar masalah</td></tr>
+    <tr><td><code>gali-shadowing</code>, <code>gali-data-asli</code></td><td>0007 · Observasi kerja</td></tr>
+    <tr><td><code>gali-kebutuhan-bertentangan</code>, <code>gali-pengambil-keputusan</code></td><td>0008 · Banyak stakeholder</td></tr>
+    <tr><td><code>gali-terjemah-jargon</code>, <code>gali-hitung-jam-rupiah</code></td><td>0009 · Bahasa bisnis</td></tr>
+    <tr><td><code>gali-alat-sketsa</code>, <code>gali-validasi-sebelum-kode</code></td><td>0010 · Validasi dengan sketsa</td></tr>
+    <tr><td><code>gali-catatan-kebutuhan</code>, <code>gali-playback</code></td><td>0011 · Catatan kebutuhan</td></tr>
+  </tbody>
+</table>
+<p>
+  Kalau yang lemah adalah soal lisan (kuisnya benar), masalahnya biasanya bukan pemahaman, melainkan kebiasaan bicara: Anda tahu harus bertanya "kapan terakhir kali itu terjadi?", tapi di bawah tekanan langsung menawarkan solusi.
+  Latih lagi dengan agent: minta agent memerankan persona yang sama dan menilai jawaban Anda dengan checklist soal itu.
+</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> · Indeks: <a href="../index.html">semua lesson Sole Dev</a></p>
+
+<p class="ask">Ada yang belum jelas setelah review? Tanyakan ke saya (agent) di terminal, misalnya: "Kenapa playback harus mengundang koreksi, bukan meminta persetujuan?", "Perankan Bu Rina untuk topik gali-gejala-vs-akar dan nilai jawaban saya."</p>
+
+<nav class="lesson-nav">
+  <a href="0018-kesepakatan-tertulis.html">← 0018 · Kesepakatan tertulis</a>
+  <a href="0020-build-vs-buy.html">0020 · Build vs buy →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0001.js"></script>
+<script src="../assets/questions/0002.js"></script>
+<script src="../assets/questions/0003.js"></script>
+<script src="../assets/questions/0004.js"></script>
+<script src="../assets/questions/0005.js"></script>
+<script src="../assets/questions/0006.js"></script>
+<script src="../assets/questions/0007.js"></script>
+<script src="../assets/questions/0008.js"></script>
+<script src="../assets/questions/0009.js"></script>
+<script src="../assets/questions/0010.js"></script>
+<script src="../assets/questions/0011.js"></script>
+<script src="../../assets/review.js"></script>
+</body>
+</html>
