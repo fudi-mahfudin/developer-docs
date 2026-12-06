@@ -87,7 +87,7 @@ test("fhir modul SMART nav runs 0016 → 0017 → … → 0020 → 0021, and Bac
   const files = ["0016-decimal-di-javascript.html", ...MODULE.map(([, f]) => f), "0021-review-rest-bulk.html"];
   pages.forEach(({ html }, i) => {
     const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+    const hrefs = [...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(hrefs, [files[i], files[i + 2]]);
   });
   pages.forEach(({ num, html }) =>

@@ -62,6 +62,6 @@ test("modul Fondasi nav: index → 0001 → 0002 → 0003 → 0004 → 0005", ()
   const files = ["../index.html", ...NUMS.map(n => LESSONS[n].file), "0005-vertical-horizontal-stateless.html"];
   NUMS.forEach((n, i) => {
     const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]].filter(f => f !== "../index.html"), `${n}: nav`);
   });
 });

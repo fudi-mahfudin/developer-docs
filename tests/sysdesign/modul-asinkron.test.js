@@ -62,6 +62,6 @@ test("modul Asinkron nav: 0015 → 0016 → 0017 → 0018 → 0019", () => {
   const files = ["0015-thundering-herd-hot-key.html", ...NUMS.map(n => LESSONS[n].file), "0019-review-data-caching.html"];
   NUMS.forEach((n, i) => {
     const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
   });
 });

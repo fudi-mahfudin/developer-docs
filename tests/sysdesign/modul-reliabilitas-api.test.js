@@ -78,6 +78,6 @@ test("modul Reliabilitas & API nav: 0019 → 0020 → … → 0025 → 0026", ()
   const files = ["0019-review-data-caching.html", ...NUMS.map(n => LESSONS[n].file), "0026-review-asinkron-reliabilitas.html"];
   NUMS.forEach((n, i) => {
     const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
   });
 });

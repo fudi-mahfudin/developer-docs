@@ -60,7 +60,7 @@ test("modul NestJS inti nav: 0015 → 0016 → 0017 → 0018 → 0019 → 0020",
   const files = ["0015-typescript-dan-config.html", ...NUMS.map(n => LESSONS[n].file), "0020-review-io-tooling.html"];
   NUMS.forEach((n, i) => {
     const nav = (nj.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
   });
 });
 

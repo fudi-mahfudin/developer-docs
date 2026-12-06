@@ -110,12 +110,12 @@ test("0041 babak 1 has an output-order question whose key matches what Node 24 p
   assertOutputsMatchNode(babak1, "0041");
 });
 
-test("0041 quizzes every mock topic and links all three cheat sheets; nav: last available lesson back, index last", () => {
+test("0041 quizzes every mock topic and links all three cheat sheets; nav: last available lesson back, no next", () => {
   const html = read(MOCK);
   TOPICS.forEach(t => assert.match(html, new RegExp(`data-bank-lesson="0041" data-bank-topic="[^"]*${t}`), `kuis ${t}`));
   REFS.forEach(f => assert.ok(html.includes(`href="../reference/${f}"`), `0041 belum menautkan ${f}`));
   const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-  assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ["0040-keputusan-desain-crud.html", "../index.html"]);
+  assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), ["0040-keputusan-desain-crud.html"]);
 });
 
 const REF_SPEC = {

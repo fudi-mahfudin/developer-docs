@@ -85,6 +85,6 @@ test("modul Pipeline request nav: 0020 → 0021 → 0022 → 0023 → 0024 → 0
   const files = ["0020-review-io-tooling.html", ...NUMS.map(n => LESSONS[n].file), "0025-prisma-dan-prismaservice.html"];
   NUMS.forEach((n, i) => {
     const nav = (nj.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
   });
 });

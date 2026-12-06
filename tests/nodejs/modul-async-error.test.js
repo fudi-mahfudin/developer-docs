@@ -56,7 +56,7 @@ test("modul Async & error nav: 0004 → 0005 → 0006 → 0007 → 0008", () => 
   const files = ["0004-thread-pool-dan-blocking.html", ...NUMS.map(n => LESSONS[n].file), "0008-streams.html"];
   NUMS.forEach((n, i) => {
     const nav = (nj.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
   });
 });
 

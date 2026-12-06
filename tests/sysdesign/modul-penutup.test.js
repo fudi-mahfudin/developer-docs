@@ -81,11 +81,11 @@ test("0036 scoring checklist: v1 first, numbers per component, penalty for unjus
   TOPICS.forEach(t => assert.match(html, new RegExp(`data-bank-lesson="0036" data-bank-topic="[^"]*${t}`), `kuis ${t}`));
 });
 
-test("0036 nav: 0035 back, index last", () => {
+test("0036 nav: 0035 back, no next", () => {
   const nav = (read(MOCK).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-  const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+  const hrefs = [...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]);
   assert.equal(hrefs[0], "0035-review-studi-kasus.html");
-  assert.equal(hrefs[hrefs.length - 1], "../index.html");
+  assert.equal(hrefs.length, 1, "0036 lesson terakhir: tidak ada next");
 });
 
 Object.entries(REFS).forEach(([file, { backlinks, facts }]) => {

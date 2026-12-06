@@ -83,7 +83,7 @@ function moduleTests(config) {
     const files = [PREV_FILE, ...NUMS.map(n => LESSONS[n].file), NEXT_FILE];
     NUMS.forEach((n, i) => {
       const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-      assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
+      assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]].filter(f => f !== "../index.html"), `${n}: nav`);
     });
   });
 

@@ -58,7 +58,7 @@ test("modul Data nav: 0007 → 0008 → 0009 → 0010 → 0011 → 0012", () => 
   const files = ["0007-reverse-proxy-dan-cdn.html", ...NUMS.map(n => LESSONS[n].file), "0012-review-fondasi-skalabilitas.html"];
   NUMS.forEach((n, i) => {
     const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
   });
 });
 

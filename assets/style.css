@@ -161,6 +161,14 @@ nav.lesson-nav {
   font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .85rem;
 }
 nav.lesson-nav .disabled { color: var(--muted); }
+nav.lesson-nav .nav-index { white-space: nowrap; }
+
+/* Tautan kembali ke indeks track di atas setiap lesson dan reference */
+nav.crumb {
+  font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .8rem;
+  margin-bottom: 1rem;
+}
+nav.crumb a { color: var(--muted); }
 
 /* Reference documents: denser */
 body.reference main { max-width: 52rem; }
@@ -171,7 +179,7 @@ body.reference h2 { margin-top: 1.8rem; }
   main { padding: 0; max-width: none; }
   details { display: block; }
   details > * { display: block !important; }
-  .quiz button, nav.lesson-nav, .ask { display: none; }
+  .quiz button, nav.lesson-nav, nav.crumb, .ask { display: none; }
   pre { white-space: pre-wrap; }
   h2 { break-after: avoid; }
   .transcript .line, .transcript-note { break-inside: avoid; }

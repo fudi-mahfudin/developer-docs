@@ -54,7 +54,7 @@ test("modul Caching nav: 0012 → 0013 → 0014 → 0015 → 0016", () => {
   const files = ["0012-review-fondasi-skalabilitas.html", ...NUMS.map(n => LESSONS[n].file), "0016-queue-dan-pubsub.html"];
   NUMS.forEach((n, i) => {
     const nav = (sd.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]]);
   });
 });
 

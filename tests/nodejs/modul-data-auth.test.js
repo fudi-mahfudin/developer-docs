@@ -85,7 +85,7 @@ test("modul Data & auth nav: 0024 → 0025 → 0026 → 0027 → 0028 → 0029",
   const files = ["0024-interceptor-dan-exception-filter.html", ...NUMS.map(n => LESSONS[n].file), "0029-review-nestjs-pipeline.html"];
   NUMS.forEach((n, i) => {
     const nav = (nj.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
   });
 });
 

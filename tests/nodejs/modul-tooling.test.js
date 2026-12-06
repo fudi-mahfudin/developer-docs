@@ -66,6 +66,6 @@ test("modul Paket & tooling nav: 0012 → 0013 → 0014 → 0015 → 0016", () =
   const files = ["0012-review-runtime-async.html", ...NUMS.map(n => LESSONS[n].file), "0016-nestjs-dan-module.html"];
   NUMS.forEach((n, i) => {
     const nav = (nj.readLesson(n).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), [files[i], files[i + 2]], `${n}: nav`);
   });
 });

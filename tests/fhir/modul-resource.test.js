@@ -81,7 +81,7 @@ test("modul resource lessons link their neighbours in order", () => {
   const files = ["0003-profile-extension-ig.html", ...NUMS.map(n => path.basename(LESSONS[n])), "0008-crud-dan-search.html"];
   NUMS.forEach((n, i) => {
     const nav = (html[n].match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    const links = [...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+    const links = [...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(links, [files[i], files[i + 2]], `${n}: nav sebelum/sesudah`);
     assert.match(html[n], new RegExp(`<div class="kicker">Lesson ${n} · FHIR · Modul Resource · ±\\d+ menit</div>`), `${n}: kicker`);
   });

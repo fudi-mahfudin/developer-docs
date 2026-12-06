@@ -86,7 +86,7 @@ test("bulk lessons link to each other in order and to the neighbouring modules",
   const files = ["0012-review-fondasi-resource.html", ...Object.values(LESSONS), "0017-smart-peta-dan-launch.html"];
   NUMS.forEach((num, i) => {
     const nav = (read(num).match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-    const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+    const hrefs = [...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(hrefs, [files[i], files[i + 2]], `${num}: nav sebelum/sesudah`);
   });
 });

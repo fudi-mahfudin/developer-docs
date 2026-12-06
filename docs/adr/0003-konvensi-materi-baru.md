@@ -1,6 +1,6 @@
 # 0003 · Konvensi untuk materi (track) baru
 
-Status: diterima (2026-10-31)
+Status: diterima (2026-10-31); diamandemen 2026-12-06 (navigasi ke indeks)
 
 ## Konteks
 
@@ -18,11 +18,12 @@ Berlaku untuk setiap track **baru** yang dibuat setelah ADR ini.
 - **Mandiri:** track bisa dibaca dari nol tanpa merujuk track lain. Istilah di luar topik track (mis. OAuth, JWT) dijelaskan singkat (1–2 kalimat) di tempat istilah itu muncul.
 - **Sumber primer:** klaim angka atau perilaku diberi `<sup class="cite">` ke dokumentasi resmi, spesifikasi/RFC, atau paper asli. Buku dan kursus hanya dicantumkan di `RESOURCES.md` sebagai bacaan.
 - **Diagram:** alur linear memakai `.flow` (`.box` + `.arrow`). Diagram bercabang memakai **inline SVG** dengan kelas CSS bersama `.diagram` di `assets/style.css`, tanpa library eksternal, supaya tetap jalan dari `file://` dan bisa dicetak.
+- **Navigasi ke indeks:** setiap lesson dan reference dibuka dengan `<nav class="crumb"><a href="../index.html">← Indeks</a></nav>` tepat setelah `<main>`. `nav.lesson-nav` selalu tiga slot: `[← prev] [<a class="nav-index" href="../index.html">← Indeks</a>] [next →]`. Di lesson pertama/terakhir slot yang kosong diisi `<span class="disabled">`, bukan tautan indeks. HTML statis, tanpa JS, supaya tetap jalan dari `file://`.
 - **Bahasa:** Bahasa Indonesia, istilah teknis tetap bahasa Inggris. Contoh kode pendek untuk dibaca.
 - **Alur kerja:** spec dan issue di `.scratch/<feature>/`. Issue pertama adalah prefactor (dokumen track, index, CSS/komponen bersama, `tests/<track>/track.test.js`), lalu satu issue per modul.
 
 ## Konsekuensi
 
-- Track dotnet (format hari/jam) dan FHIR (ADR 0002) tidak wajib disesuaikan. ADR ini tidak berlaku retroaktif.
+- Track dotnet (format hari/jam) dan FHIR (ADR 0002) tidak wajib disesuaikan. ADR ini tidak berlaku retroaktif, **kecuali** aturan navigasi ke indeks: aturan itu berlaku di semua track dan diperiksa `tests/shared/index-link.test.js`.
 - Hal yang khusus untuk satu track (mis. lesson mock interview 45 menit di system design) dicatat di spec dan MISSION track itu, bukan di ADR.
 - `track.test.js` setiap track baru bisa memeriksa aturan yang sama: daftar lesson dari index, ≥ 4 mc dan ≥ 1 oral per bank, dan nomor review.
