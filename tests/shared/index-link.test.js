@@ -1,6 +1,7 @@
 // Run from repo root: node --test
 // Setiap lesson dan reference di semua track punya jalan pulang ke indeks track (ADR 0003, bagian Navigasi):
 // crumb "← Indeks" tepat setelah <main>, dan lesson-nav tiga slot [← prev] [← Indeks] [next →].
+// Indeks track sendiri dibuka dengan crumb "← Semua track" ke root index.html.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -20,6 +21,12 @@ const pages = (track, sub) => {
 };
 
 TRACKS.forEach(track => {
+  test(`${track}/index.html opens with the crumb back to the root index of all tracks`, () => {
+    const html = fs.readFileSync(path.join(ROOT, track, "index.html"), "utf8");
+    assert.ok(html.includes('<main>\n<nav class="crumb"><a href="../index.html">← Semua track</a></nav>\n'),
+      `${track}/index.html: crumb "← Semua track" harus tepat setelah <main>`);
+  });
+
   const lessons = pages(track, "lessons");
   const references = pages(track, "reference");
 
