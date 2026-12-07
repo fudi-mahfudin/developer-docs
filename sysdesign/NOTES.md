@@ -1,7 +1,7 @@
 # Notes
 
-- Track mandiri (ADR 0003): lesson tidak merujuk atau menautkan track lain. Istilah di luar system design (OAuth, JWT, TLS, dan sejenisnya) dijelaskan 1–2 kalimat di tempat istilah itu muncul. Komponen bersama (`style.css`, `bank.js`, `bank-quiz.js`, `quiz.js`, `review.js`, `order.js`, `timer.js`) dipakai dari `../../assets/`; bank soal track ini ada di `sysdesign/assets/questions/NNNN.js`. Format soal sama dengan `assets/README.md` di root.
-- Spec dan keputusan: `.scratch/materi-system-design/spec.md`. Konvensi umum: `docs/adr/0003-konvensi-materi-baru.md`.
+- Track mandiri (ADR 0001): lesson tidak merujuk atau menautkan track lain. Istilah di luar system design (OAuth, JWT, TLS, dan sejenisnya) dijelaskan 1–2 kalimat di tempat istilah itu muncul. Komponen bersama (`style.css`, `bank.js`, `bank-quiz.js`, `quiz.js`, `review.js`, `order.js`, `timer.js`) dipakai dari `../../assets/`; bank soal track ini ada di `sysdesign/assets/questions/NNNN.js`. Format soal sama dengan `assets/README.md` di root.
+- Konvensi umum: `docs/adr/0001-konvensi-track.md`. Spec fitur (kalau ada) di `.scratch/` lokal, tidak di git.
 - Fokus **konsep untuk interview**, tanpa lab. Level mid-level; topik senior hanya disebut sekilas. Contoh kode (jarang) memakai TypeScript/Node pendek untuk dibaca.
 - **Prinsip inti, dijaga di setiap lesson:** ukur dulu, mulai dari perubahan termurah dan paling kecil risikonya, arsitektur baru adalah jalan terakhir. Setiap lesson komponen punya `<h2>` "Kapan tidak perlu". Studi kasus selalu mulai dari desain v1 paling sederhana, lalu menambah komponen hanya bila dibenarkan angka. Checklist soal lisan memberi poin untuk "membenarkan komponen dengan angka".
 - Diagram: alur linear memakai `.flow`; diagram bercabang memakai inline `<svg class="diagram">` (contoh: `assets/examples/diagram-example.html`). Latihan "gambar sendiri dulu" memakai `<details>` dengan `summary` "Lihat jawaban".

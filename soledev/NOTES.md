@@ -1,7 +1,7 @@
 # Notes
 
-- Track mandiri (ADR 0003): lesson tidak merujuk atau menautkan track lain, dan tidak memakai STAR maupun `star/`. Istilah teknis (SaaS, MFA, uptime, dan sejenisnya) dijelaskan 1–2 kalimat di tempat munculnya. Komponen bersama (`style.css`, `bank.js`, `bank-quiz.js`, `quiz.js`, `review.js`, `order.js`, `timer.js`) dipakai dari `../../assets/`; bank soal track ini ada di `soledev/assets/questions/NNNN.js`. Format soal sama dengan `assets/README.md` di root.
-- Spec dan keputusan: `.scratch/soledev/spec.md`. Konvensi umum: `docs/adr/0003-konvensi-materi-baru.md`.
+- Track mandiri (ADR 0001): lesson tidak merujuk atau menautkan track lain, dan tidak memakai STAR. Istilah teknis (SaaS, MFA, uptime, dan sejenisnya) dijelaskan 1–2 kalimat di tempat munculnya. Komponen bersama (`style.css`, `bank.js`, `bank-quiz.js`, `quiz.js`, `review.js`, `order.js`, `timer.js`) dipakai dari `../../assets/`; bank soal track ini ada di `soledev/assets/questions/NNNN.js`. Format soal sama dengan `assets/README.md` di root.
+- Konvensi umum: `docs/adr/0001-konvensi-track.md`. Spec fitur (kalau ada) di `.scratch/` lokal, tidak di git.
 - Fokus: ronde case/role-play untuk posisi developer satu-satunya, level mid-level. Hampir tanpa kode dan netral stack.
 - Benang merah: CV Maju Bersama dan empat persona tetap (Pak Hendra, Bu Rina, Dodi, Bu Sari; lihat GLOSSARY). Semua lesson memakai mereka; persona lain hanya muncul di mock latihan 0040.
 - Prinsip inti, dijaga di setiap lesson: *masalah bisnis dulu, solusi termurah yang menyelesaikannya, dan hanya yang sanggup kamu rawat sendiri.* Dipakai sebagai lensa di modul Keputusan teknis dan di rubrik mock.

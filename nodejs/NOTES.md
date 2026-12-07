@@ -1,7 +1,7 @@
 # Notes
 
-- Track mandiri (ADR 0003): lesson tidak merujuk atau menautkan track lain. Konsep di luar Node/NestJS (caching, rate limiting, queue, idempotency) dijelaskan 1–2 kalimat di tempat, dari sisi cara melakukannya di Node/NestJS. Komponen bersama (`style.css`, `bank.js`, `bank-quiz.js`, `quiz.js`, `review.js`, `order.js`, `timer.js`) dipakai dari `../../assets/`; bank soal track ini ada di `nodejs/assets/questions/NNNN.js`. Format soal sama dengan `assets/README.md` di root.
-- Spec dan keputusan: `.scratch/materi-nodejs/spec.md`. Konvensi umum: `docs/adr/0003-konvensi-materi-baru.md`.
+- Track mandiri (ADR 0001): lesson tidak merujuk atau menautkan track lain. Konsep di luar Node/NestJS (caching, rate limiting, queue, idempotency) dijelaskan 1–2 kalimat di tempat, dari sisi cara melakukannya di Node/NestJS. Komponen bersama (`style.css`, `bank.js`, `bank-quiz.js`, `quiz.js`, `review.js`, `order.js`, `timer.js`) dipakai dari `../../assets/`; bank soal track ini ada di `nodejs/assets/questions/NNNN.js`. Format soal sama dengan `assets/README.md` di root.
+- Konvensi umum: `docs/adr/0001-konvensi-track.md`. Spec fitur (kalau ada) di `.scratch/` lokal, tidak di git.
 - Versi: Node.js 24 LTS dan NestJS 12 (diverifikasi 2026-11-14, lihat MISSION). Fitur yang bergantung versi diberi label versi di tempat disebut, dan diverifikasi di dokumentasi Node v24 / docs.nestjs.com, bukan dari ingatan.
 - Tanpa lab. Contoh kode pendek untuk dibaca (sebaiknya ≤ 20 baris per blok). Live coding dilatih lewat soal `oral` bertipe "tulis kode": `sample` berisi jawaban kode, `checklist` berisi poin penilaian. Setiap modul NestJS (0016 ke atas, kecuali review) memuat minimal satu soal "tulis kode".
 - Prisma adalah ORM utama (pola `PrismaService`); TypeORM hanya sebagai perbandingan di 0026. Testing di materi memakai Jest (bawaan Nest CLI); Vitest cukup disebut.

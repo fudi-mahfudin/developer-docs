@@ -1,5 +1,5 @@
 // Run from repo root: node --test
-// Track Node.js, modul Data lanjutan: Kysely & CRUD (0036–0040, spec .scratch/materi-kysely-crud/spec.md).
+// Track Node.js, modul Data lanjutan: Kysely & CRUD (0036–0040).
 // Bagian Kysely (0036–0038): cakupan topik, sitasi primer, blok kode, soal "tulis kode", label versi Kysely 0.29,
 // impor migrasi dari 'kysely/migration', dan Prisma hanya muncul di perbandingan 0038.
 // Bagian CRUD (0039–0040): slug crud-, tanpa Prisma di 0039, versi jawaban 2 menit identik di tiga tempat
