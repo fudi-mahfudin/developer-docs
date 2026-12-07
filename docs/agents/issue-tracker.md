@@ -1,6 +1,6 @@
 # Issue tracker: Local Markdown
 
-Issues and specs for this repo live as markdown files in `.scratch/`.
+Issues and specs for this repo live as markdown files in `.scratch/`. The folder is gitignored: specs are local-only working files, never committed or linked from tracked files.
 
 ## Conventions
 

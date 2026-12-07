@@ -58,7 +58,7 @@ test("soledev is linked from the root index, the glossary map, and CLAUDE.md", (
   assert.match(fs.readFileSync(path.join(ROOT, "GLOSSARY-MAP.md"), "utf8"), /soledev\/GLOSSARY\.md/);
   const claude = fs.readFileSync(path.join(ROOT, "CLAUDE.md"), "utf8");
   assert.match(claude, /soledev\/GLOSSARY\.md/);
-  assert.match(claude, /tests\/soledev\//);
+  assert.match(claude, /tests\/\{[^}]*soledev\}\//);
 });
 
 test("shared style.css defines the .transcript component, with print rules and a documented example", () => {
