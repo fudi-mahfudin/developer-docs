@@ -1,4 +1,4 @@
-# Manually build and deploy a selected branch to GitHub Pages (ADR 0004).
+# Manually build and deploy a selected branch to GitHub Pages (ADR 0002).
 name: Deploy branch
 
 on:

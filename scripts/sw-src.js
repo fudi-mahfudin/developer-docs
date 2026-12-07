@@ -1,4 +1,4 @@
-// Service worker source, bundled by scripts/build-pwa.js into _site/sw.js (ADR 0004).
+// Service worker source, bundled by scripts/build-pwa.js into _site/sw.js (ADR 0002).
 // - Every shipped file is precached with a revision hash (self.__WB_MANIFEST).
 // - Page navigations: network-first (3 s timeout) so online readers see the latest material,
 //   then the precached copy, then /offline.html.
@@ -13,7 +13,7 @@ clientsClaim();
 cleanupOutdatedCaches();
 precache(self.__WB_MANIFEST);
 
-// "/fhir/" -> "/fhir/index.html", dropping query and hash, so it matches a precache entry.
+// "/nodejs/" -> "/nodejs/index.html", dropping query and hash, so it matches a precache entry.
 function precachePath(url) {
   const { pathname } = new URL(url);
   return pathname.endsWith("/") ? `${pathname}index.html` : pathname;

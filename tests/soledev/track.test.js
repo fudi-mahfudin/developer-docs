@@ -1,5 +1,5 @@
 // Run from repo root: node --test
-// Track Sole developer di perusahaan non-tech (soledev/): aturan ADR 0003 untuk setiap bank soal
+// Track Sole developer di perusahaan non-tech (soledev/): aturan ADR 0001 untuk setiap bank soal
 // soledev/assets/questions/NNNN.js, dan setiap lesson yang ditandai tersedia di soledev/index.html ada, memuat komponen
 // bersama dari ../../assets/, memuat bank soalnya sendiri (kecuali review), bernavigasi ke lesson sebelum/sesudahnya,
 // dan tidak menautkan track lain maupun star/. Lesson yang masih "segera" belum dicek sampai ditautkan di index.
@@ -85,7 +85,7 @@ test("soledev: every tersedia non-review lesson has its own question bank, and n
 });
 
 questionNums.forEach(num => {
-  test(`soledev ${num}: questions follow the ADR 0003 rules`, () => {
+  test(`soledev ${num}: questions follow the ADR 0001 rules`, () => {
     const { bank, qs, mc, oral } = sd.lessonQuestions(num);
     assert.ok(mc.length >= 4, "butuh >= 4 soal kuis");
     assert.ok(oral.length >= 1, "butuh >= 1 soal lisan");

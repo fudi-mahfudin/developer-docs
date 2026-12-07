@@ -1,4 +1,4 @@
-// Generate the PWA icons from assets/icon.svg into assets/icons/ (ADR 0004). Run: npm run icons
+// Generate the PWA icons from assets/icon.svg into assets/icons/ (ADR 0002). Run: npm run icons
 // The output is committed; CI does not regenerate it.
 const path = require("node:path");
 const fs = require("node:fs");

@@ -1,4 +1,4 @@
-// Build the deployable PWA into _site/ (ADR 0004). Run: npm run build
+// Build the deployable PWA into _site/ (ADR 0002). Run: npm run build
 // 1. Copy the site without working files (tests, docs, scratch, tooling).
 // 2. Inject the PWA tags into every HTML <head>. Source HTML stays untouched, so file:// is unchanged.
 // 3. Bundle scripts/sw-src.js and inject the Workbox precache manifest into _site/sw.js.

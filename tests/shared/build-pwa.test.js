@@ -1,5 +1,5 @@
 // Run from repo root: node --test
-// Pure helpers of the PWA build (scripts/build-pwa.js, ADR 0004). Needs no `npm install`.
+// Pure helpers of the PWA build (scripts/build-pwa.js, ADR 0002). Needs no `npm install`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -27,12 +27,12 @@ test("injectPwaTags is idempotent and ignores HTML without </head>", () => {
 test("shouldShip keeps the material and drops working files", () => {
   for (const rel of [
     "index.html", "CNAME", "offline.html", "manifest.webmanifest", "assets/pwa.js", "assets/icons/icon-192.png",
-    "fhir/lessons/0013-export-dan-alur-async.html", "nodejs/assets/questions/0001.js", "dotnet/lab/0019-sql-dasar.sql",
-    "fhir/GLOSSARY.md", "dotnet/ROADMAP.md", "star/draf-star.md",
+    "sysdesign/lessons/0002-perjalanan-request.html", "nodejs/assets/questions/0001.js",
+    "soledev/GLOSSARY.md", "nodejs/ROADMAP.md",
   ]) assert.ok(shouldShip(rel), `${rel} harus ikut`);
 
   for (const rel of [
-    "tests/shared/bank.test.js", "docs/adr/0001-struktur-folder-per-track.md", ".scratch/pwa/spec.md",
+    "tests/shared/bank.test.js", "docs/adr/0001-konvensi-track.md", ".scratch/pwa/spec.md",
     "scripts/build-pwa.js", "node_modules/x/index.js", "package.json", "package-lock.json", "_site/index.html",
     ".github/workflows/deploy.yml", ".DS_Store", "sysdesign/.DS_Store", "pdf/x.pdf",
   ]) assert.ok(!shouldShip(rel), `${rel} tidak boleh ikut`);
@@ -51,9 +51,7 @@ test("no relative link in a shipped page points to a file that is not shipped", 
       if (fs.existsSync(abs) && fs.statSync(abs).isFile() && !set.has(target)) broken.push(`${page} -> ${href}`);
     }
   }
-  // Pre-existing: works from file://, already 404 on the old Jekyll site (dotfolders are not served).
-  const KNOWN = ["dotnet/index.html -> ../.scratch/urutan-lesson/spec.md"];
-  assert.deepEqual(broken.filter((b) => !KNOWN.includes(b)), []);
+  assert.deepEqual(broken, []);
 });
 
 test("manifest has the agreed identity and every icon it names exists", () => {

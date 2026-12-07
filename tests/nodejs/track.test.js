@@ -1,5 +1,5 @@
 // Run from repo root: node --test
-// Track Node.js + NestJS (nodejs/): aturan ADR 0003 untuk setiap bank soal nodejs/assets/questions/NNNN.js,
+// Track Node.js + NestJS (nodejs/): aturan ADR 0001 untuk setiap bank soal nodejs/assets/questions/NNNN.js,
 // dan setiap lesson 0001–0041 di nodejs/index.html tersedia, ada, memuat komponen bersama dari ../../assets/,
 // memuat bank soalnya sendiri (kecuali review), bernavigasi ke lesson sebelum/sesudahnya, dan tidak merujuk track lain.
 const test = require("node:test");
@@ -75,7 +75,7 @@ test("all nodejs question files run together as browser scripts", () => {
 });
 
 questionNums.forEach(num => {
-  test(`nodejs ${num}: questions follow the ADR 0003 rules`, () => {
+  test(`nodejs ${num}: questions follow the ADR 0001 rules`, () => {
     const { bank, qs, mc, oral } = nj.lessonQuestions(num);
     assert.ok(mc.length >= 4, "butuh >= 4 soal kuis");
     assert.ok(oral.length >= 1, "butuh >= 1 soal lisan");

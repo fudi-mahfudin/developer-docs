@@ -1,4 +1,4 @@
-# Test, build the PWA (scripts/build-pwa.js), and deploy _site/ to GitHub Pages (ADR 0004).
+# Test, build the PWA (scripts/build-pwa.js), and deploy _site/ to GitHub Pages (ADR 0002).
 name: Deploy
 
 on:

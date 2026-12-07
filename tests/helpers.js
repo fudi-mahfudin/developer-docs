@@ -7,18 +7,11 @@ const vm = require("node:vm");
 const { createBank } = require("../assets/bank.js");
 
 const ROOT = path.join(__dirname, "..");
-const DEFAULT_TRACK = "dotnet";
+// Question files of a track live in <track>/assets/questions/NNNN.js. Tests reach them through
+// forTrack("<track>"); there is no default track.
+const questionFile = (n, track) => path.join(ROOT, track, "assets", "questions", `${n}.js`);
 
-// Question files of a track live in <track>/assets/questions/NNNN.js. The plain loaders use the
-// .NET track (dotnet/); forTrack("fhir") binds them to fhir/assets/questions/.
-const questionFile = (n, track = DEFAULT_TRACK) => path.join(ROOT, track, "assets", "questions", `${n}.js`);
-
-// Load dotnet/assets/questions/NNNN.js files into one fresh bank, as the browser does with <script> tags.
-// loadLesson("0004") for one lesson, loadLesson(...DAY1) for a review.
-function loadLesson(...nums) {
-  return loadTrackLesson(DEFAULT_TRACK, nums);
-}
-
+// Load <track>/assets/questions/NNNN.js files into one fresh bank, as the browser does with <script> tags.
 function loadTrackLesson(track, nums) {
   const bank = createBank();
   globalThis.QuestionBank = bank;
@@ -36,7 +29,7 @@ function loadTrackLesson(track, nums) {
 
 // Run bank.js and the question files as plain browser scripts in one shared global scope
 // (catches top-level name clashes that require() would hide). Returns the page's QuestionBank.
-function runAsBrowserScripts(nums, track = DEFAULT_TRACK) {
+function runAsBrowserScripts(nums, track) {
   const ctx = vm.createContext({});
   ctx.window = ctx;
   vm.runInContext(fs.readFileSync(path.join(ROOT, "assets", "bank.js"), "utf8"), ctx);
@@ -48,7 +41,7 @@ function runAsBrowserScripts(nums, track = DEFAULT_TRACK) {
 }
 
 // Questions of one lesson, split by type.
-function lessonQuestions(num, track = DEFAULT_TRACK) {
+function lessonQuestions(num, track) {
   const bank = loadTrackLesson(track, [num]);
   const qs = bank.select({ lessons: [num] });
   return { bank, qs, mc: qs.filter(q => q.type === "mc"), oral: qs.filter(q => q.type === "oral") };
@@ -92,31 +85,8 @@ function assertOralFormat(orals) {
   });
 }
 
-// Hands-on script blocks (assets/hands-on.js): <pre class="script" data-file="lab/x.sql"><code>…</code></pre>.
-// Returns [{ file, text }] for one HTML page (path relative to ROOT, or absolute), with
-// tags removed and HTML entities decoded, i.e. the text the copy button puts on the clipboard.
-function scriptBlocks(htmlFile) {
-  const html = fs.readFileSync(path.resolve(ROOT, htmlFile), "utf8");
-  const re = /<pre\b(?=[^>]*\bclass="[^"]*\bscript\b)[^>]*\bdata-file="([^"]+)"[^>]*>([\s\S]*?)<\/pre>/g;
-  const decode = s => s.replace(/<[^>]+>/g, "")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&");
-  return [...html.matchAll(re)].map(m => ({ file: m[1], text: decode(m[2]) }));
-}
-
-// The .sql file is the source of truth: every script block in the page must show its file
-// (data-file, relative to ROOT) exactly, ignoring only a trailing newline. `min` = expected blocks.
-function assertScriptsMatchFiles(htmlFile, { min = 1 } = {}) {
-  const blocks = scriptBlocks(htmlFile);
-  assert.ok(blocks.length >= min, `${htmlFile}: butuh >= ${min} blok script, ada ${blocks.length}`);
-  blocks.forEach(b => {
-    const sql = fs.readFileSync(path.join(ROOT, b.file), "utf8");
-    assert.equal(b.text.replace(/\n$/, ""), sql.replace(/\n$/, ""), `${htmlFile}: blok script berbeda dari ${b.file}`);
-  });
-}
-
 // A lesson page of a track: <track>/lessons/NNNN-slug.html, found by its number.
-function readLesson(num, track = DEFAULT_TRACK) {
+function readLesson(num, track) {
   const dir = path.join(ROOT, track, "lessons");
   const files = fs.readdirSync(dir).filter(f => f.startsWith(`${num}-`) && f.endsWith(".html"));
   assert.equal(files.length, 1, `${track}/lessons: butuh tepat satu file ${num}-*.html, ada ${files.length}`);
@@ -136,7 +106,7 @@ function assertCitesNumbered(html, label) {
 // Module rule: lessons = { NNNN: { topics: [...] } }. Every question of a lesson uses one of that
 // lesson's topics, each slug starts with the module `prefix`, every topic has >= 2 quiz questions,
 // and every lesson has >= 1 oral question.
-function assertModuleTopics(lessons, prefix, track = DEFAULT_TRACK) {
+function assertModuleTopics(lessons, prefix, track) {
   const mc = [];
   Object.entries(lessons).forEach(([n, { topics }]) => {
     const { qs, mc: lessonMc, oral } = lessonQuestions(n, track);
@@ -183,4 +153,4 @@ function forTrack(track) {
   };
 }
 
-module.exports = { ROOT, forTrack, loadLesson, runAsBrowserScripts, lessonQuestions, readLesson, words, assertEqualOptionWords, assertAnswerPositionsVary, assertOralFormat, assertCitesNumbered, assertModuleTopics, scriptBlocks, assertScriptsMatchFiles };
+module.exports = { ROOT, forTrack, words, assertEqualOptionWords, assertAnswerPositionsVary, assertOralFormat, assertCitesNumbered };

@@ -1,5 +1,5 @@
 // Run from repo root: node --test
-// Setiap lesson dan reference di semua track punya jalan pulang ke indeks track (ADR 0003, bagian Navigasi):
+// Setiap lesson dan reference di semua track punya jalan pulang ke indeks track (assets/README.md, bagian Navigasi):
 // crumb "← Indeks" tepat setelah <main>, dan lesson-nav tiga slot [← prev] [← Indeks] [next →].
 // Indeks track sendiri dibuka dengan crumb "← Semua track" ke root index.html.
 const test = require("node:test");
@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..", "..");
-const TRACKS = ["dotnet", "fhir", "sysdesign", "nodejs", "soledev"];
+const TRACKS = ["sysdesign", "nodejs", "soledev"];
 const CRUMB = '<main>\n<nav class="crumb"><a href="../index.html">← Indeks</a></nav>\n';
 
 const pages = (track, sub) => {

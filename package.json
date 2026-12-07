@@ -1,7 +1,7 @@
 {
   "name": "developer-docs",
   "private": true,
-  "description": "Persiapan interview: situs statis + PWA (lihat docs/adr/0004-pwa.md)",
+  "description": "Persiapan interview: situs statis + PWA (lihat docs/adr/0002-pwa.md)",
   "scripts": {
     "test": "node --test",
     "build": "node scripts/build-pwa.js",
