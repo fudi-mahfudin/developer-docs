@@ -94,7 +94,119 @@
 
   // ==================== TTS: logic murni (issue 03) ====================
   // Tulis fungsi murni TTS di sini dan daftarkan di objek ini (diuji di tests/shared/reader-tts.test.js).
-  const ttsLogic = {};
+  //
+  // Segmentasi bekerja pada pohon ringan yang dibangun sisi DOM dari <main>:
+  //   elemen = { tag, classes?, open?, label?, ref?, children?: [elemen | string] }
+  // `ref` dibawa apa adanya ke hasil (sisi DOM mengisinya dengan elemen aslinya).
+  const TTS_READ = new Set(["h1", "h2", "h3", "p", "li", "summary", "figcaption", "blockquote"]);
+
+  const ttsText = s => s.replace(/\s+/g, " ").trim();
+
+  // Elemen yang bukan teks inline: kalau ada di dalam p/li, dibaca sebagai segmen sendiri (atau dilewati).
+  const TTS_BLOCK = new Set([...TTS_READ, "ul", "ol", "dl", "div", "section", "article", "aside", "header",
+    "footer", "blockquote", "figure", "table", "details", "pre", "svg", "nav"]);
+  const ttsIsBlock = node => typeof node !== "string" && (TTS_BLOCK.has(node.tag) || ttsSkipped(node));
+
+  // Teks inline sebuah blok: anak blok dan angka sitasi tidak ikut.
+  function ttsInline(node) {
+    return (node.children || []).map(c => {
+      if (typeof c === "string") return c;
+      if (ttsIsBlock(c) || (c.tag === "sup" && hasClass(c, "cite"))) return "";
+      if (c.tag === "br") return " ";
+      return ttsInline(c);
+    }).join("");
+  }
+
+  const TTS_SKIP_TAGS = new Set(["pre", "nav", "script", "style", "template"]);
+  const TTS_SKIP_CLASSES = ["quiz", "order", "timer", "rd-ui"];
+  const hasClass = (node, c) => (node.classes || []).includes(c);
+  const ttsSkipped = node => TTS_SKIP_TAGS.has(node.tag) || TTS_SKIP_CLASSES.some(c => hasClass(node, c));
+
+  const ttsElems = (node, tag) => (node.children || []).filter(c => typeof c !== "string" && c.tag === tag);
+  const ttsCells = tr => (tr.children || []).filter(c => c.tag === "td" || c.tag === "th").map(c => ttsText(ttsInline(c)));
+
+  // Satu segmen per baris isi: "header: nilai" per sel, sel kosong dilewati.
+  function ttsTable(table, out) {
+    const head = ttsElems(table, "thead").flatMap(s => ttsElems(s, "tr"));
+    const rows = [...ttsElems(table, "tr"), ...["tbody", "tfoot"].flatMap(t => ttsElems(table, t).flatMap(s => ttsElems(s, "tr")))];
+    if (!head.length && rows.length && (rows[0].children || []).every(c => typeof c === "string" || c.tag === "th")) {
+      head.push(rows.shift());
+    }
+    const headers = head.length ? ttsCells(head[head.length - 1]) : [];
+    rows.forEach(tr => {
+      const text = ttsCells(tr)
+        .map((v, i) => (v ? (headers[i] ? `${headers[i]}: ${v}` : v) : ""))
+        .filter(Boolean).join(". ");
+      if (text) out.push({ ref: tr.ref, text });
+    });
+  }
+
+  // Baris transkrip: "Nama: ucapan" (nama dari span.speaker).
+  function ttsTranscriptLine(node) {
+    const speaker = (node.children || []).find(c => typeof c !== "string" && hasClass(c, "speaker"));
+    if (!speaker) return ttsText(ttsInline(node));
+    const who = ttsText(ttsInline(speaker));
+    const said = ttsText(ttsInline({ children: node.children.filter(c => c !== speaker) }));
+    return who && said ? `${who}: ${said}` : who || said;
+  }
+
+  function ttsWalk(node, out, inTranscript) {
+    if (typeof node === "string" || ttsSkipped(node)) return;
+    if (node.tag === "table") return ttsTable(node, out);
+    if (node.tag === "svg") {
+      const label = hasClass(node, "diagram") && ttsText(node.label || "");
+      if (label) out.push({ ref: node.ref, text: `Diagram: ${label}` });
+      return;
+    }
+    if (node.tag === "details" && !node.open) {
+      (node.children || []).filter(c => c.tag === "summary").forEach(c => ttsWalk(c, out, inTranscript));
+      return;
+    }
+    const kids = inTranscript || hasClass(node, "transcript");
+    if (TTS_READ.has(node.tag)) {
+      const text = kids && hasClass(node, "line") ? ttsTranscriptLine(node) : ttsText(ttsInline(node));
+      if (text) out.push({ ref: node.ref, text });
+      (node.children || []).filter(ttsIsBlock).forEach(c => ttsWalk(c, out, kids));
+      return;
+    }
+    (node.children || []).forEach(c => ttsWalk(c, out, kids));
+  }
+
+  // Pohon <main> -> [{ ref, text }], satu per utterance, urut dokumen.
+  function ttsSegments(tree) {
+    const out = [];
+    if (tree) ttsWalk(tree, out);
+    return out;
+  }
+
+  const TTS_READ_LINE = 0.35; // garis baca, sama dengan pacer
+
+  // `rects`: [{ top, bottom }] tiap segmen dalam koordinat viewport. Blok pertama yang mencapai garis
+  // baca; kalau semua blok sudah lewat, blok terakhir; tanpa blok -1. Halaman belum digulir
+  // (`scrollY` 0): dari blok pertama, supaya judul dan pembuka tidak terlewat.
+  function ttsStartIndex(rects, viewportH, scrollY) {
+    if (scrollY <= 0 && rects.length) return 0;
+    const y = viewportH * TTS_READ_LINE;
+    const i = rects.findIndex(r => r.bottom >= y);
+    return i >= 0 ? i : rects.length - 1;
+  }
+
+  // Jarak gulir (px, positif = ke bawah) supaya blok yang dibaca terlihat: 0 selama tepi atasnya di
+  // 10-70% viewport, selain itu tepi atas dibawa ke 20%.
+  function ttsScrollDelta(rect, viewportH) {
+    if (rect.top >= viewportH * 0.1 && rect.top <= viewportH * 0.7) return 0;
+    return Math.round(rect.top - viewportH * 0.2);
+  }
+
+  // `voices`: hasil speechSynthesis.getVoices(); `savedURI`: prefs.voice. Hanya suara bahasa Indonesia;
+  // pilihan = yang tersimpan, kalau tidak ada: bawaan perangkat, lalu yang pertama.
+  function ttsVoices(voices, savedURI) {
+    const list = (voices || []).filter(v => /^id([-_]|$)/i.test(String(v.lang || "")));
+    const selected = list.find(v => v.voiceURI === savedURI) || list.find(v => v.default) || list[0] || null;
+    return { list, selected };
+  }
+
+  const ttsLogic = { ttsSegments, ttsStartIndex, ttsScrollDelta, ttsVoices };
 
   // ==================== ekspor ====================
   const api = Object.assign({}, coreLogic, pacerLogic, ttsLogic);
@@ -373,7 +485,207 @@
   // ==================== TTS: DOM (issue 03) ====================
   // Daftarkan aksi "tts" (K), "ttsPrev" (J), "ttsNext" (L), mode bar mini "tts" (priority 2, speedKey
   // "rate", dengan prev/next), kontrol panel di reader.panel.tts, dan dengarkan reader.onPrefs untuk rate/voice.
-  function installTts(reader) { // eslint-disable-line no-unused-vars
+  //
+  // Selama TTS aktif, <html> diberi class "rd-tts-active" (sorotan E menggantikan visual pacer).
+  function installTts(reader) {
+    const synth = root.speechSynthesis || null;
+    const Utterance = root.SpeechSynthesisUtterance || null;
+    const main = reader.main;
+    const state = { active: false, playing: false, idx: -1, token: 0, segs: [], voices: [], voice: null };
+
+    // ---- pohon <main> untuk ttsSegments ----
+    function toTree(node) {
+      if (node.nodeType === 3) return node.nodeValue;
+      if (node.nodeType !== 1) return null;
+      const tag = node.tagName.toLowerCase();
+      const out = { tag, classes: [...node.classList], open: !!node.open, ref: node, children: [] };
+      if (tag === "svg") { out.label = node.getAttribute("aria-label") || ""; return out; }
+      node.childNodes.forEach(c => { const t = toTree(c); if (t !== null) out.children.push(t); });
+      return out;
+    }
+    const rebuild = () => { state.segs = ttsSegments(toTree(main)); };
+
+    // ---- panel: tombol putar, pilihan suara, keterangan tanpa suara id-ID ----
+    const slot = reader.panel.tts;
+    slot.innerHTML = `
+      <div class="rd-tts-ctl">
+        <label><button type="button" data-tts="play">▶ Putar dari sini</button> <kbd>K</kbd></label>
+        <label data-tts="voice-row">Suara <select data-tts="voice"></select></label>
+      </div>
+      <p class="rd-warn" data-tts="warn" hidden>Perangkat ini tidak punya suara bahasa Indonesia (id-ID), jadi fitur dengarkan tidak tersedia.</p>`;
+    const ctl = slot.querySelector(".rd-tts-ctl");
+    const playBtn = slot.querySelector('[data-tts="play"]');
+    const voiceRow = slot.querySelector('[data-tts="voice-row"]');
+    const voiceSel = slot.querySelector('[data-tts="voice"]');
+    const warn = slot.querySelector('[data-tts="warn"]');
+    const rateInput = reader.panel.sections.tts.querySelector('[data-pref="rate"]');
+    const rateRow = rateInput && rateInput.closest("label");
+
+    function loadVoices() {
+      let all = [];
+      try { all = synth && Utterance ? synth.getVoices() : []; } catch (e) { all = []; }
+      const { list, selected } = ttsVoices(all, reader.prefs().voice);
+      state.voices = list;
+      state.voice = selected;
+      voiceSel.innerHTML = "";
+      list.forEach(v => {
+        const o = document.createElement("option");
+        o.value = v.voiceURI;
+        o.textContent = v.name;
+        voiceSel.appendChild(o);
+      });
+      if (selected) voiceSel.value = selected.voiceURI;
+      const ok = list.length > 0;
+      ctl.hidden = !ok;
+      if (rateRow) rateRow.hidden = !ok;
+      voiceRow.hidden = list.length < 2;
+      warn.hidden = ok;
+      if (!ok && state.active) close();
+    }
+    if (synth && typeof synth.addEventListener === "function") synth.addEventListener("voiceschanged", loadVoices);
+    else if (synth) synth.onvoiceschanged = loadVoices;
+    loadVoices();
+
+    voiceSel.addEventListener("change", () => reader.setPrefs({ voice: voiceSel.value }));
+
+    // ---- sorotan blok gaya E ----
+    const bar = document.createElement("div");
+    bar.className = "rd-ui rd-tts-bar";
+    const tint = document.createElement("div");
+    tint.className = "rd-ui rd-tts-tint";
+    bar.hidden = tint.hidden = true;
+    document.body.append(tint, bar);
+
+    function place() {
+      const seg = state.active && state.segs[state.idx];
+      bar.hidden = tint.hidden = !seg || !seg.ref.isConnected;
+      if (bar.hidden) return;
+      const r = seg.ref.getBoundingClientRect();
+      const m = main.getBoundingClientRect();
+      const cs = getComputedStyle(main);
+      const left = m.left + parseFloat(cs.paddingLeft) + root.scrollX;
+      const width = m.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const top = r.top + root.scrollY - 4;
+      Object.assign(tint.style, { left: `${left - 8}px`, top: `${top}px`, width: `${width + 16}px`, height: `${r.height + 8}px` });
+      Object.assign(bar.style, { left: `${left - 20}px`, top: `${top}px`, height: `${r.height + 8}px` });
+    }
+    root.addEventListener("resize", place);
+    if (root.ResizeObserver) new ResizeObserver(place).observe(main);
+
+    function scrollToBlock(el) {
+      const dy = ttsScrollDelta(el.getBoundingClientRect(), root.innerHeight);
+      if (dy) root.scrollBy({ top: dy, behavior: reader.reducedMotion ? "auto" : "smooth" });
+    }
+
+    // ---- pemutar ----
+    function render() {
+      document.documentElement.classList.toggle("rd-tts-active", state.active);
+      playBtn.textContent = state.playing ? "⏸ Jeda suara" : state.active ? "▶ Lanjutkan suara" : "▶ Putar dari sini";
+      place();
+      reader.refresh();
+    }
+
+    function cancel() {
+      state.token++; // utterance lama yang selesai/dibatalkan tidak boleh memicu blok berikutnya
+      try { if (synth) synth.cancel(); } catch (e) { /* abaikan */ }
+    }
+
+    function speak(i) {
+      if (!state.voices.length) { reader.toast("Tidak ada suara bahasa Indonesia"); return; }
+      if (!state.segs.length) rebuild();
+      if (!state.segs.length) { reader.toast("Tidak ada teks untuk dibacakan"); return; }
+      if (i >= state.segs.length) { close(); reader.toast("Selesai dibacakan"); return; }
+      const idx = Math.max(0, i);
+      cancel();
+      const my = state.token;
+      Object.assign(state, { idx, active: true, playing: true });
+      const seg = state.segs[idx];
+      const u = new Utterance(seg.text);
+      u.lang = "id-ID";
+      if (state.voice) u.voice = state.voice;
+      u.rate = reader.prefs().rate;
+      u.onend = () => { if (my === state.token && state.playing) speak(state.idx + 1); };
+      u.onerror = e => {
+        if (my !== state.token || /interrupted|canceled/.test(e && e.error)) return;
+        pause();
+        reader.toast("Suara gagal diputar");
+      };
+      reader.activate("tts");
+      try { synth.speak(u); } catch (e) { pause(); reader.toast("Suara gagal diputar"); return; }
+      scrollToBlock(seg.ref);
+      render();
+    }
+
+    function pause() {
+      if (!state.playing) return;
+      state.playing = false;
+      cancel();
+      render();
+    }
+
+    function close() {
+      state.playing = false;
+      cancel();
+      state.active = false;
+      render();
+    }
+
+    // Lanjut dari blok yang sama (daftar blok dibangun ulang: details bisa sudah dibuka/ditutup).
+    function resume() {
+      const cur = state.segs[state.idx] && state.segs[state.idx].ref;
+      rebuild();
+      const k = state.segs.findIndex(s => s.ref === cur);
+      speak(k >= 0 ? k : startFromView());
+    }
+
+    function startFromView() {
+      return ttsStartIndex(state.segs.map(s => s.ref.getBoundingClientRect()), root.innerHeight, root.scrollY);
+    }
+
+    function toggle() {
+      if (state.playing) pause();
+      else if (state.active) resume();
+      else { rebuild(); speak(startFromView()); }
+    }
+    const step = dir => { if (state.active) speak(state.idx + dir); };
+
+    reader.on("tts", toggle);
+    reader.on("ttsPrev", () => step(-1));
+    reader.on("ttsNext", () => step(1));
+    playBtn.addEventListener("click", toggle);
+
+    reader.registerMode("tts", {
+      label: "Suara",
+      priority: 2,
+      speedKey: "rate",
+      isActive: () => state.active,
+      isPlaying: () => state.playing,
+      toggle,
+      close,
+      // Dipanggil reader.activate() saat mode lain (pacer) mulai: TTS berhenti dan sorotannya hilang
+      // supaya bar mini dan visual pindah ke mode itu.
+      pause: close,
+      prev: () => step(-1),
+      next: () => step(1),
+    });
+
+    // Kecepatan/suara berubah saat diputar: ulangi blok yang sedang dibaca.
+    reader.onPrefs((p, prev) => {
+      if (p.voice !== prev.voice) loadVoices();
+      if ((p.rate !== prev.rate || p.voice !== prev.voice) && state.playing) speak(state.idx);
+    });
+
+    // Klik paragraf saat TTS aktif: lompat ke blok itu (blok terdalam yang memuat titik klik).
+    main.addEventListener("click", e => {
+      if (!state.active || e.defaultPrevented) return;
+      if (e.target.closest("a, button, input, select, textarea, label, summary, .quiz, .order, .timer, pre")) return;
+      if (String(root.getSelection ? root.getSelection() : "")) return;
+      let k = -1;
+      state.segs.forEach((s, i) => { if (s.ref.contains(e.target)) k = i; });
+      if (k >= 0) speak(k);
+    });
+
+    root.addEventListener("pagehide", cancel);
   }
 
   // ==================== mulai ====================
