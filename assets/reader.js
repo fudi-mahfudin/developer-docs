@@ -89,8 +89,80 @@
   const coreLogic = { PREFS_KEY, normalizePrefs, loadPrefs, savePrefs, bumpSpeed, keyAction, lessonTarget };
 
   // ==================== PACER + FIKSASI: logic murni (issue 02) ====================
-  // Tulis fungsi murni pacer di sini dan daftarkan di objek ini (diuji di tests/shared/reader-pacer.test.js).
-  const pacerLogic = {};
+  // Diuji di tests/shared/reader-pacer.test.js. Koordinat di sini bebas satuan (DOM memberi px dokumen).
+
+  // Rect dari Range.getClientRects() satu blok -> baris visual { left, right, top, bottom }, urut atas ke bawah.
+  // Satu baris bisa terdiri dari beberapa rect (teks, <code>, <a>); rect masuk ke baris yang rentang
+  // vertikalnya memuat titik tengah rect itu. Rect kosong/garis tipis (border, <br>) dibuang.
+  function groupLines(rects) {
+    const lines = [];
+    [...(rects || [])]
+      .filter(r => r.right - r.left > 1 && r.bottom - r.top > 4)
+      .sort((a, b) => a.top - b.top)
+      .forEach(r => {
+        const mid = (r.top + r.bottom) / 2;
+        const line = lines.find(l => mid >= l.top && mid <= l.bottom);
+        if (!line) { lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }); return; }
+        line.left = Math.min(line.left, r.left);
+        line.right = Math.max(line.right, r.right);
+        line.top = Math.min(line.top, r.top);
+        line.bottom = Math.max(line.bottom, r.bottom);
+      });
+    return lines;
+  }
+
+  // Jumlah kata per baris tidak bisa diukur langsung; perkirakan proporsional terhadap lebar baris di
+  // dalam bloknya. Minimal 1 kata supaya setiap baris tetap disapu.
+  function wordsPerLine(totalWords, lines) {
+    const widths = (lines || []).map(l => Math.max(0, l.right - l.left));
+    const sum = widths.reduce((s, w) => s + w, 0) || 1;
+    return widths.map(w => Math.max(1, Math.round((totalWords * w) / sum)));
+  }
+
+  // Durasi sapuan satu baris: kata / WPM menit.
+  function sweepMs(words, wpm) {
+    return (words / wpm) * 60000;
+  }
+
+  // Blok non-prosa: pacer berhenti di depannya. Blok prosa: disapu per baris.
+  const PACER_STOP = "pre, table, .flow, figure, svg.diagram, .quiz, .order, .timer, details:not([open])";
+  const PACER_PROSE = "h1, h2, h3, h4, p, li, dt, dd, summary, figcaption, blockquote";
+
+  // `d`: { stop, prose, inStop, inNav, hasProse } (lihat test). -> "prose" | "stop" | "skip".
+  function classifyBlock(d) {
+    if (d.inNav || d.inStop) return "skip";
+    if (d.stop) return "stop";
+    if (d.prose && !d.hasProse) return "prose"; // hanya blok prosa terdalam
+    return "skip";
+  }
+
+  // Indeks item "line" yang titik tengahnya paling dekat ke y (garis baca, atau titik klik); -1 kalau tidak ada.
+  function nearestLine(items, y) {
+    let best = -1;
+    let bestDist = Infinity;
+    (items || []).forEach((it, i) => {
+      if (it.type !== "line") return;
+      const dist = Math.abs((it.top + it.bottom) / 2 - y);
+      if (dist < bestDist) { bestDist = dist; best = i; }
+    });
+    return best;
+  }
+
+  // Jumlah bagian kolom untuk garis fiksasi: preferensi, tapi selalu 2 di layar < 600px (pref tidak diubah).
+  function effectiveFixN(fixN, viewportWidth) {
+    return viewportWidth < 600 ? 2 : fixN;
+  }
+
+  // Posisi x garis fiksasi yang membagi kolom [left, right] menjadi n bagian sama (n - 1 garis).
+  function fixationXs(left, right, n) {
+    const xs = [];
+    for (let i = 1; i < n; i++) xs.push(left + ((right - left) * i) / n);
+    return xs;
+  }
+
+  const pacerLogic = {
+    PACER_STOP, PACER_PROSE, groupLines, wordsPerLine, sweepMs, classifyBlock, nearestLine, effectiveFixN, fixationXs,
+  };
 
   // ==================== TTS: logic murni (issue 03) ====================
   // Tulis fungsi murni TTS di sini dan daftarkan di objek ini (diuji di tests/shared/reader-tts.test.js).
@@ -367,7 +439,319 @@
   // ==================== PACER + FIKSASI: DOM (issue 02) ====================
   // Daftarkan aksi "pacer" (P), mode bar mini "pacer" (priority 1, speedKey "wpm"), kontrol panel di
   // reader.panel.guide, dan dengarkan reader.onPrefs untuk guide/fix/fixN/wpm.
-  function installPacer(reader) { // eslint-disable-line no-unused-vars
+  //
+  // Item pacer (koordinat dokumen): { type: "line", el, k, left, right, top, bottom, words } untuk baris ke-k
+  // sebuah blok prosa, atau { type: "stop", el, left, right, top, bottom } untuk blok non-prosa.
+  // Daftar item diukur malas (hanya saat pacer dipakai) dan diukur ulang saat tata letak berubah.
+  function installPacer(reader) {
+    const GUIDE = 0.35; // garis baca: 35% tinggi viewport
+    const main = reader.main;
+    let prefs = reader.prefs();
+    let items = [];
+    let dirty = true;
+    const st = { active: false, running: false, atStop: false, hidden: false, idx: -1, t: 0 };
+    let lastFrame = null;
+
+    const div = cls => { const n = document.createElement("div"); n.className = cls; return n; };
+    const layer = div("rd-ui rd-layer");
+    const track = div("rd-track");
+    const bar = div("rd-pacer");
+    const stopBox = div("rd-stopbox");
+    const stopBtn = document.createElement("button");
+    stopBtn.type = "button";
+    stopBtn.className = "rd-stopbtn";
+    stopBtn.textContent = "Lanjut ▶ (P)";
+    layer.append(track, bar, stopBox, stopBtn);
+    const fixLayer = div("rd-ui rd-fix");
+    fixLayer.setAttribute("aria-hidden", "true");
+    layer.setAttribute("aria-hidden", "true");
+    document.body.append(layer, fixLayer);
+
+    // ---- panel ----
+    const slot = reader.panel.guide;
+    const panelBtn = document.createElement("button");
+    panelBtn.type = "button";
+    const panelRow = document.createElement("label");
+    const kbd = document.createElement("kbd");
+    kbd.textContent = "P";
+    panelRow.append(panelBtn, " ", kbd);
+    const narrowNote = document.createElement("small");
+    narrowNote.className = "rd-note";
+    narrowNote.textContent = "Layar sempit: garis fiksasi otomatis 2 bagian.";
+    slot.append(panelRow, narrowNote);
+    panelBtn.addEventListener("click", toggle);
+    stopBtn.addEventListener("click", toggle);
+
+    // ---- pengukuran ----
+    const words = s => (s.match(/\S+/g) || []).length;
+    const docBox = r => ({ left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY });
+
+    function measure() {
+      const out = [];
+      main.querySelectorAll(`${PACER_STOP}, ${PACER_PROSE}`).forEach(el => {
+        const parentStop = el.parentElement && el.parentElement.closest(PACER_STOP);
+        const kind = classifyBlock({
+          stop: el.matches(PACER_STOP),
+          prose: el.matches(PACER_PROSE),
+          inStop: !!(parentStop && main.contains(parentStop)),
+          inNav: !!el.closest("nav"),
+          hasProse: !!el.querySelector(PACER_PROSE),
+        });
+        if (kind === "stop") {
+          const r = el.getBoundingClientRect();
+          if (r.width || r.height) out.push({ type: "stop", el, ...docBox(r) });
+        } else if (kind === "prose") {
+          const { rects, text } = proseRects(el);
+          const lines = groupLines(rects);
+          const counts = wordsPerLine(words(text), lines);
+          lines.forEach((l, k) => out.push({ type: "line", el, k, ...docBox(l), words: counts[k] }));
+        }
+      });
+      // <li>teks <pre>..</pre> teks</li>: baris sesudah blok stop bersarang harus datang sesudah stop-nya.
+      return out.map((it, i) => [it, i]).sort((a, b) => a[0].top - b[0].top || a[1] - b[1]).map(p => p[0]);
+    }
+
+    // Rect dan teks blok prosa, tanpa isi blok stop yang bersarang di dalamnya (mis. <pre> di dalam <li>).
+    function proseRects(el) {
+      const range = document.createRange();
+      if (!el.querySelector(PACER_STOP)) {
+        range.selectNodeContents(el);
+        return { rects: [...range.getClientRects()], text: el.textContent };
+      }
+      const rects = [];
+      let text = "";
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.parentElement.closest(PACER_STOP)) continue;
+        range.selectNodeContents(n);
+        rects.push(...range.getClientRects());
+        text += ` ${n.data}`;
+      }
+      return { rects, text };
+    }
+
+    // Ukur ulang dan pertahankan posisi: item yang sama (blok + nomor baris) kalau masih ada.
+    function ensureItems() {
+      if (!dirty) return;
+      const cur = items[st.idx];
+      items = measure();
+      dirty = false;
+      if (!st.active || !cur) return;
+      let i = items.findIndex(it => it.el === cur.el && (it.k || 0) === (cur.k || 0));
+      if (i < 0) i = items.findIndex(it => it.el === cur.el || cur.el.contains(it.el)); // details dibuka, baris berkurang
+      if (i < 0) i = nearestLine(items, cur.top);
+      if (i >= 0 && items[i].type === "line" && st.atStop) st.atStop = false; // blok stop berubah jadi prosa
+      st.idx = i;
+    }
+
+    function invalidate() {
+      dirty = true;
+      if (st.active) { ensureItems(); render(); }
+    }
+
+    // ---- gambar ----
+    const place = (n, l, t, w, h) => {
+      n.style.left = `${l}px`; n.style.top = `${t}px`; n.style.width = `${w}px`; n.style.height = `${h}px`;
+    };
+
+    function render() {
+      const it = st.active && prefs.guide && !st.hidden ? items[st.idx] : null;
+      const isLine = !!it && it.type === "line";
+      track.hidden = bar.hidden = !isLine;
+      stopBox.hidden = !(it && it.type === "stop");
+      stopBtn.hidden = !(it && it.type === "stop" && st.atStop);
+      if (isLine) {
+        place(track, it.left - 2, it.top, it.right - it.left + 4, it.bottom - it.top);
+        place(bar, it.left + Math.min(1, st.t) * (it.right - it.left), it.top - 3, 3, it.bottom - it.top + 6);
+      } else if (it) {
+        place(stopBox, it.left, it.top, it.right - it.left, it.bottom - it.top);
+        stopBtn.style.left = `${it.left}px`;
+        stopBtn.style.top = `${Math.max(0, it.top - 36)}px`;
+      }
+      panelBtn.textContent = st.running ? "⏸ Jeda pacer" : "▶ Jalankan pacer";
+    }
+
+    function column() {
+      const r = main.getBoundingClientRect();
+      const cs = getComputedStyle(main);
+      return { left: r.left + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.paddingRight) };
+    }
+
+    function renderFix() {
+      fixLayer.textContent = "";
+      narrowNote.hidden = innerWidth >= 600;
+      if (!prefs.guide || !prefs.fix) return;
+      const c = column();
+      fixationXs(c.left, c.right, effectiveFixN(prefs.fixN, innerWidth)).forEach(x => {
+        const v = document.createElement("div");
+        v.style.left = `${x}px`;
+        fixLayer.appendChild(v);
+      });
+    }
+
+    // ---- gulir ----
+    const guideY = () => scrollY + innerHeight * GUIDE;
+    function scrollToDocY(y) {
+      root.scrollTo({ top: Math.max(0, y - innerHeight * GUIDE), behavior: reader.reducedMotion ? "auto" : "smooth" });
+    }
+    const middle = it => (it.top + it.bottom) / 2;
+
+    // ---- jalan ----
+    function frame(now) {
+      if (!st.running) { lastFrame = null; return; }
+      const it = items[st.idx];
+      if (lastFrame != null && it && it.type === "line") {
+        const dt = Math.min(100, now - lastFrame); // tab di latar belakang: jangan melompati baris
+        st.t += dt / sweepMs(it.words, prefs.wpm);
+        if (st.t >= 1) advance();
+      }
+      lastFrame = now;
+      render();
+      if (st.running) requestAnimationFrame(frame);
+      else { lastFrame = null; reader.refresh(); }
+    }
+
+    function advance() {
+      const prev = items[st.idx];
+      st.idx += 1;
+      st.t = 0;
+      const it = items[st.idx];
+      if (!it) {
+        st.idx = items.length - 1;
+        st.t = 1;
+        st.running = false;
+        reader.toast("Pacer selesai: akhir halaman");
+        return;
+      }
+      if (it.type === "stop") {
+        st.running = false;
+        st.atStop = true;
+        scrollToDocY(it.top + 40);
+        return;
+      }
+      if (!prev || Math.abs(prev.top - it.top) > 2) scrollToDocY(middle(it));
+    }
+
+    function play() {
+      if (!prefs.guide) reader.setPrefs({ guide: true });
+      ensureItems();
+      const atEnd = st.idx >= items.length - 1 && st.t >= 1;
+      if (!st.active || st.idx < 0 || atEnd) {
+        st.idx = nearestLine(items, guideY());
+        st.t = 0;
+        st.atStop = false;
+      } else if (st.atStop) {
+        st.atStop = false;
+        st.idx += 1;
+        st.t = 0;
+        const it = items[st.idx];
+        if (it && it.type === "stop") { st.atStop = true; scrollToDocY(it.top + 40); }
+        else if (it) scrollToDocY(middle(it));
+      }
+      if (st.idx < 0 || !items[st.idx]) { reader.toast("Tidak ada teks untuk pacer"); return; }
+      st.active = true;
+      st.hidden = false;
+      st.running = !st.atStop;
+      reader.activate("pacer");
+      render();
+      reader.refresh();
+      if (st.running) requestAnimationFrame(frame);
+    }
+
+    function pause() {
+      st.running = false;
+      render();
+      reader.refresh();
+    }
+
+    function toggle() {
+      if (st.running) pause();
+      else play();
+    }
+
+    function close() {
+      st.running = false;
+      st.active = false;
+      st.atStop = false;
+      st.idx = -1;
+      render();
+      reader.refresh();
+    }
+
+    // ---- gulir manual: jeda, lalu sinkron ke baris terdekat garis baca setelah gulir berhenti ----
+    let userScroll = false;
+    let scrollTimer = null;
+    function onScrollIntent() {
+      if (!st.active) return;
+      userScroll = true;
+      if (st.running) { pause(); reader.toast("Pacer dijeda (gulir manual)"); }
+    }
+    root.addEventListener("wheel", onScrollIntent, { passive: true });
+    root.addEventListener("touchmove", onScrollIntent, { passive: true });
+    document.addEventListener("keydown", e => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const a = document.activeElement;
+      if (a && (a.isContentEditable || (a.closest && a.closest("input, textarea, select")))) return;
+      if (/^(PageUp|PageDown|Home|End|ArrowUp|ArrowDown| )$/.test(e.key)) onScrollIntent();
+    });
+    root.addEventListener("scroll", () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        if (userScroll && st.active && !st.atStop) {
+          ensureItems();
+          const i = nearestLine(items, guideY());
+          if (i >= 0) { st.idx = i; st.t = 0; render(); }
+        }
+        userScroll = false;
+      }, 150);
+    }, { passive: true });
+
+    // ---- klik baris: pindahkan pacer ke sana ----
+    main.addEventListener("click", e => {
+      if (!st.active || !prefs.guide) return;
+      if (e.target.closest(`a, button, input, select, textarea, label, summary, ${PACER_STOP}`)) return;
+      if (String(root.getSelection ? root.getSelection() : "")) return; // sedang memilih teks
+      ensureItems();
+      const i = nearestLine(items, e.pageY);
+      if (i < 0) return;
+      st.idx = i;
+      st.t = 0;
+      st.atStop = false;
+      st.hidden = false;
+      render();
+    });
+
+    // ---- tata letak berubah: ukur ulang ----
+    let resizeTimer = null;
+    root.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { renderFix(); invalidate(); }, 150);
+    });
+    main.addEventListener("toggle", invalidate, true); // <details> dibuka/ditutup (toggle tidak bubble)
+    root.addEventListener("load", invalidate); // gambar/font selesai dimuat
+    if (root.ResizeObserver) new ResizeObserver(() => { renderFix(); invalidate(); }).observe(main); // mis. kuis dirender
+
+    // ---- sambungan ke inti ----
+    reader.on("pacer", toggle);
+    reader.registerMode("pacer", {
+      label: "Pacer",
+      priority: 1,
+      speedKey: "wpm",
+      isActive: () => st.active && prefs.guide,
+      isPlaying: () => st.running,
+      toggle,
+      close,
+      // Dipanggil inti saat mode lain (TTS) mulai: jeda dan sembunyikan pacer; garis fiksasi tetap.
+      pause: () => { st.hidden = true; pause(); },
+    });
+    reader.onPrefs((next, prev) => {
+      prefs = next;
+      if (!next.guide && prev.guide) close();
+      if (next.guide !== prev.guide || next.fix !== prev.fix || next.fixN !== prev.fixN) renderFix();
+    });
+
+    render();
+    renderFix();
   }
 
   // ==================== TTS: DOM (issue 03) ====================

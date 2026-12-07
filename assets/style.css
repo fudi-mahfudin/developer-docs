@@ -219,6 +219,20 @@ body.reference h2 { margin-top: 1.8rem; }
 @media (max-width: 600px) { .rd-mini { left: 12px; transform: none; } }
 
 /* ---- Pacer + garis fiksasi (issue 02) ---- */
+/* .rd-layer memakai koordinat dokumen (absolute dari pojok halaman), .rd-fix memakai koordinat viewport. */
+.rd-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 40; pointer-events: none; }
+.rd-layer > * { position: absolute; pointer-events: none; }
+.rd-layer .rd-track { background: rgba(255,214,102,.28); border-radius: 3px; }
+.rd-layer .rd-pacer { background: #d9480f; border-radius: 2px; box-shadow: 0 0 6px rgba(217,72,15,.55); }
+.rd-layer .rd-stopbox { outline: 2px dashed #d9480f; outline-offset: 4px; border-radius: 4px; }
+.rd-layer .rd-stopbtn { pointer-events: auto; white-space: nowrap; background: #d9480f; color: #fff; border: 0; border-radius: 999px;
+  padding: 4px 12px; font: 600 13px/1.2 -apple-system, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.rd-layer .rd-stopbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rd-tts-active .rd-layer { display: none; } /* TTS diputar: sorotan blok menggantikan pacer, garis fiksasi tetap */
+.rd-fix { position: fixed; inset: 0; z-index: 39; pointer-events: none; }
+.rd-fix > div { position: fixed; top: 0; bottom: 0; border-left: 2px dashed rgba(217,72,15,.35); }
+.rd-panel .rd-note { display: block; font-size: 12px; color: var(--muted); }
+.rd-panel .rd-note[hidden] { display: none; }
 
 /* ---- TTS: sorotan blok (issue 03) ---- */
 
