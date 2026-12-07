@@ -66,7 +66,7 @@ test("manifest has the agreed identity and every icon it names exists", () => {
   assert.ok(m.icons.some((i) => i.sizes === "512x512" && i.purpose === "maskable"));
 
   const icons = [...m.icons.map((i) => i.src), "/assets/icons/apple-touch-icon.png"];
-  for (const src of icons) assert.ok(fs.existsSync(path.join(ROOT, src)), `ikon ${src} belum ada (npm run icons)`);
+  for (const src of icons) assert.ok(fs.existsSync(path.join(ROOT, src)), `ikon ${src} belum ada`);
 });
 
 test("offline page and the register script ship with the site", () => {
