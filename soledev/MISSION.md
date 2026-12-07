@@ -17,7 +17,7 @@ Di perusahaan non-tech, developer satu-satunya merangkap analyst, developer, ops
 - Bahasa Indonesia, istilah teknis tetap bahasa Inggris dan dijelaskan 1–2 kalimat di tempat munculnya
 
 ## Out of scope
-- Cerita STAR dan `star/draf-star.md`
+- Cerita STAR
 - Manajemen tim
 - Kontrak dan legal freelance
 - Implementasi kode
