@@ -186,3 +186,42 @@ body.reference h2 { margin-top: 1.8rem; }
   .transcript .line { background: none; }
   .transcript .line.persona { border-left-style: double; border-left-width: 4px; }
 }
+
+/* ==================== Alat baca (assets/reader.js, ADR 0003) ==================== */
+/* Semua elemen alat baca memakai class rd-ui, jadi aturan cetak di bawah menyembunyikannya sekaligus. */
+.rd-ui { font: 14px/1.35 -apple-system, system-ui, sans-serif; }
+.rd-ui[hidden] { display: none !important; }
+.rd-fab { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 48px; height: 48px; border-radius: 50%;
+  border: 0; background: var(--ink); color: var(--paper); font: 700 18px/1 Georgia, serif; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.rd-fab:focus-visible, .rd-mini button:focus-visible, .rd-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rd-panel { position: fixed; right: 16px; bottom: 74px; z-index: 60; width: min(20rem, calc(100vw - 32px));
+  max-height: calc(100vh - 100px); overflow: auto; background: #fff; color: var(--ink); border: 1px solid var(--rule);
+  border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.2); }
+.rd-panel h4 { margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.rd-panel .rd-sec:first-child h4 { margin-top: 0; }
+.rd-panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.rd-panel input[type=range] { flex: 1; min-width: 0; }
+.rd-panel button { border: 1px solid var(--rule); background: var(--code-bg); border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer; }
+.rd-panel kbd { font: 11px ui-monospace, monospace; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fafafa; }
+.rd-panel .rd-keys { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: 12px; color: var(--muted); }
+.rd-mini { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; display: flex;
+  background: var(--ink); color: var(--paper); border-radius: 999px; padding: 6px 8px; gap: 4px; align-items: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); max-width: calc(100vw - 96px); }
+.rd-mini button { background: transparent; color: inherit; border: 0; border-radius: 999px; min-width: 36px; height: 36px; font: inherit; cursor: pointer; }
+.rd-mini button:hover { background: #444; }
+.rd-mini .rd-val { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+.rd-mini .rd-mode { font-size: 11px; opacity: .7; padding: 0 4px; }
+.rd-toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 70; background: var(--ink); color: var(--paper);
+  padding: 6px 14px; border-radius: 999px; opacity: 0; pointer-events: none; }
+.rd-toast.show { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .rd-toast { transition: opacity .2s; } }
+@media (max-width: 600px) { .rd-mini { left: 12px; transform: none; } }
+
+/* ---- Pacer + garis fiksasi (issue 02) ---- */
+
+/* ---- TTS: sorotan blok (issue 03) ---- */
+
+@media print {
+  .rd-ui { display: none !important; }
+}

@@ -14,6 +14,7 @@ Semua komponen jalan langsung dari `file://` (tanpa server, tanpa `import`/`fetc
 | `review.js` | Review campuran: tarik + acak soal dari beberapa lesson/topik, ringkasan per topik. |
 | `order.js` | Latihan "susun urutan" (↑/↓ + Periksa, tandai posisi benar/salah). Logic diuji di `tests/shared/order.test.js`. |
 | `timer.js` | Timer bersegmen untuk latihan dibatasi waktu: `<div class="timer" data-segments="Konsep:20,Live coding:25,STAR:15">`. Mulai/Jeda/Reset, segmen berganti otomatis, tersembunyi saat dicetak. Logic diuji di `tests/shared/timer.test.js`. |
+| `reader.js` | Alat baca cepat (ADR 0003): tombol "Aa" + panel, bar mini, garis bantu (pacer + fiksasi), TTS, pintasan, `←`/`→` antar-lesson. Dimuat di **setiap lesson dan reference** dengan `<script src="../../assets/reader.js"></script>` tepat sebelum `</body>`. Logic diuji di `tests/shared/reader.test.js`. |
 | `pwa.js` | Registrasi service worker. Hanya disuntik ke situs yang dideploy (bukan ditulis di HTML), dan tidak melakukan apa-apa di `file://`. |
 | `icon.svg`, `icons/` | Sumber ikon aplikasi dan PNG turunannya (di-commit). |
 | `svg.diagram` (CSS di `style.css`) | Diagram arsitektur bercabang sebagai inline SVG: `<svg class="diagram" viewBox=… role="img" aria-label=…>` berisi `<defs><marker id="panah">`, node `<g class="node service|store|cache|queue|client"><rect/><text/></g>`, dan garis `<path class="edge">` (`edge async` = putus-putus). Bungkus dengan `<figure class="diagram-fig">` + `figcaption` bila perlu. Alur linear tetap memakai `.flow`. Contoh: `assets/examples/diagram-example.html`. |
@@ -109,6 +110,7 @@ HTML statis, tanpa JS. Diperiksa `tests/shared/index-link.test.js`.
 
 - Setiap lesson dan reference dibuka dengan `<nav class="crumb"><a href="../index.html">← Indeks</a></nav>` tepat setelah `<main>`.
 - `nav.lesson-nav` selalu tiga slot: `[← prev] [<a class="nav-index" href="../index.html">← Indeks</a>] [next →]`. Di lesson pertama/terakhir, slot kosong diisi `<span class="disabled">`.
+- Tautan prev/next diberi `rel` sesudah `href` (`<a href="0003-….html" rel="prev">`, `<a href="0005-….html" rel="next">`) supaya `←`/`→` dari `reader.js` menemukannya. Diperiksa `tests/shared/reader-pages.test.js`, bersama tag `reader.js` sebelum `</body>` di setiap lesson dan reference.
 - Indeks track (`<track>/index.html`) dibuka dengan `<nav class="crumb"><a href="../index.html">← Semua track</a></nav>` ke root.
 
 ## Indeks (`<track>/index.html`)
