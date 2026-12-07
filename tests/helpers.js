@@ -7,6 +7,18 @@ const vm = require("node:vm");
 const { createBank } = require("../assets/bank.js");
 
 const ROOT = path.join(__dirname, "..");
+// Every track folder. A new track is added here once, for all cross-track page tests.
+const TRACKS = ["sysdesign", "nodejs", "soledev"];
+
+// HTML pages of one track folder, e.g. pages("nodejs", "lessons") -> [{ page: "nodejs/lessons/x.html", html }].
+const pages = (track, sub) => {
+  const dir = path.join(ROOT, track, sub);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(f => f.endsWith(".html")).map(f => ({
+    page: `${track}/${sub}/${f}`,
+    html: fs.readFileSync(path.join(dir, f), "utf8"),
+  }));
+};
 // Question files of a track live in <track>/assets/questions/NNNN.js. Tests reach them through
 // forTrack("<track>"); there is no default track.
 const questionFile = (n, track) => path.join(ROOT, track, "assets", "questions", `${n}.js`);
@@ -153,4 +165,4 @@ function forTrack(track) {
   };
 }
 
-module.exports = { ROOT, forTrack, words, assertEqualOptionWords, assertAnswerPositionsVary, assertOralFormat, assertCitesNumbered };
+module.exports = { ROOT, TRACKS, pages, forTrack, words, assertEqualOptionWords, assertAnswerPositionsVary, assertOralFormat, assertCitesNumbered };

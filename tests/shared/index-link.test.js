@@ -7,18 +7,8 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.join(__dirname, "..", "..");
-const TRACKS = ["sysdesign", "nodejs", "soledev"];
+const { ROOT, TRACKS, pages } = require("../helpers");
 const CRUMB = '<main>\n<nav class="crumb"><a href="../index.html">← Indeks</a></nav>\n';
-
-const pages = (track, sub) => {
-  const dir = path.join(ROOT, track, sub);
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(f => f.endsWith(".html")).map(f => ({
-    page: `${track}/${sub}/${f}`,
-    html: fs.readFileSync(path.join(dir, f), "utf8"),
-  }));
-};
 
 TRACKS.forEach(track => {
   test(`${track}/index.html opens with the crumb back to the root index of all tracks`, () => {

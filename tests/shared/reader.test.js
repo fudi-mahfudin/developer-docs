@@ -74,6 +74,15 @@ test("keyAction ignores any modifier so browser and OS shortcuts keep working", 
   });
 });
 
+test("keyAction lets AltGr (Ctrl+Alt) type [ and ] so the speed keys work on such layouts", () => {
+  const altGr = { ctrlKey: true, altKey: true };
+  assert.equal(reader.keyAction(key("[", altGr)), "slower");
+  assert.equal(reader.keyAction(key("]", altGr)), "faster");
+  ["p", "g", "ArrowLeft"].forEach(k => assert.equal(reader.keyAction(key(k, altGr)), null, `Ctrl+Alt+${k}`));
+  assert.equal(reader.keyAction(key("[", { ...altGr, metaKey: true })), null, "Cmd still blocks");
+  ["altKey", "ctrlKey", "metaKey", "shiftKey"].forEach(m => assert.equal(reader.keyAction(key("]", { [m]: true })), null, m));
+});
+
 test("keyAction ignores keys typed into form fields", () => {
   ["g", "k", "[", "ArrowRight"].forEach(k => assert.equal(reader.keyAction(key(k, { inEditable: true })), null, k));
 });

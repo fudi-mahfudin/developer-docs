@@ -95,3 +95,29 @@ test("fixationXs divides the text column into N equal parts", () => {
   assert.deepEqual(reader.fixationXs(0, 400, 4), [100, 200, 300]);
   assert.deepEqual(reader.fixationXs(20, 380, 2), [200]);
 });
+
+// pacerResume decides where play() continues. `st`: { active, idx, atStop, done }; y: reading line (doc px).
+// -> { idx, atStop, reset } where reset means "sweep the line from its start" (t = 0).
+const st = d => ({ active: true, idx: 0, atStop: false, done: false, ...d });
+
+test("pacerResume starts at the line nearest the reading line when the pacer is closed", () => {
+  const items = [line(100, 120), line(300, 320), line(500, 520)];
+  assert.deepEqual(reader.pacerResume(st({ active: false, idx: -1 }), items, 310), { idx: 1, atStop: false, reset: true });
+});
+
+test("pacerResume continues a paused pacer where it was, mid-line", () => {
+  const items = [line(100, 120), line(300, 320)];
+  assert.deepEqual(reader.pacerResume(st({ idx: 1 }), items, 110), { idx: 1, atStop: false, reset: false });
+});
+
+test("pacerResume after a stop block moves on, and halts again at a following stop", () => {
+  const items = [line(100, 120), stop(130, 400), line(410, 430), stop(440, 600), stop(610, 700)];
+  assert.deepEqual(reader.pacerResume(st({ idx: 1, atStop: true }), items, 0), { idx: 2, atStop: false, reset: true });
+  assert.deepEqual(reader.pacerResume(st({ idx: 3, atStop: true }), items, 0), { idx: 4, atStop: true, reset: true });
+});
+
+test("pacerResume restarts from the reading line once the pacer finished, even if the page grew since", () => {
+  // Finished at the last of 2 items; a quiz rendered later added lines below.
+  const items = [line(100, 120), line(300, 320), line(900, 920), line(1200, 1220)];
+  assert.deepEqual(reader.pacerResume(st({ idx: 1, done: true }), items, 1190), { idx: 3, atStop: false, reset: true });
+});

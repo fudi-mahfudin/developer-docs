@@ -3,21 +3,9 @@
 // prev/next links with rel so ←/→ can find them (assets/README.md, bagian Navigasi).
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("fs");
-const path = require("path");
+const { TRACKS, pages } = require("../helpers");
 
-const ROOT = path.join(__dirname, "..", "..");
-const TRACKS = ["sysdesign", "nodejs", "soledev"];
 const READER_TAG = '<script src="../../assets/reader.js"></script>\n</body>';
-
-const pages = (track, sub) => {
-  const dir = path.join(ROOT, track, sub);
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(f => f.endsWith(".html")).map(f => ({
-    page: `${track}/${sub}/${f}`,
-    html: fs.readFileSync(path.join(dir, f), "utf8"),
-  }));
-};
 
 TRACKS.forEach(track => {
   const lessons = pages(track, "lessons");

@@ -86,9 +86,20 @@ test("ttsStartIndex starts at the last block when the view is past all of them, 
   assert.equal(reader.ttsStartIndex([], 1000), -1);
 });
 
-test("ttsScrollDelta leaves the page alone while the block's top is within 10-70% of the viewport", () => {
+test("ttsScrollDelta leaves the page alone while the block lies within 10-70% of the viewport", () => {
   assert.equal(reader.ttsScrollDelta({ top: 100, bottom: 400 }, 1000), 0);
-  assert.equal(reader.ttsScrollDelta({ top: 700, bottom: 1400 }, 1000), 0);
+  assert.equal(reader.ttsScrollDelta({ top: 650, bottom: 700 }, 1000), 0);
+});
+
+test("ttsScrollDelta scrolls a block whose bottom runs past 70% so its top lands at 20%", () => {
+  assert.equal(reader.ttsScrollDelta({ top: 650, bottom: 1100 }, 1000), 450, "top at 65%, mostly below the fold");
+  assert.equal(reader.ttsScrollDelta({ top: 400, bottom: 750 }, 1000), 200);
+});
+
+test("ttsScrollDelta aligns a block taller than 60% of the viewport at 10%, and then leaves it", () => {
+  assert.equal(reader.ttsScrollDelta({ top: 500, bottom: 1300 }, 1000), 400);
+  assert.equal(reader.ttsScrollDelta({ top: -500, bottom: 300 }, 1000), -600);
+  assert.equal(reader.ttsScrollDelta({ top: 100, bottom: 1500 }, 1000), 0, "already aligned: no scroll loop");
 });
 
 test("ttsScrollDelta scrolls a block outside 10-70% so its top lands at 20% of the viewport", () => {
@@ -172,4 +183,23 @@ test("ttsSegments reads a transcript line as 'Name: speech'; other transcript pa
     "Dev belum menjawab.",
     "Dev: Kapan terakhir repot?",
   ]);
+});
+
+test("ttsSegments reads the same prose blocks as the pacer, including h4 and definition lists", () => {
+  const tree = h("main",
+    h("h4", "Judul kecil"),
+    h("dl", h("dt", "Latency"), h("dd", "Waktu satu ", h("em", "request"), ".")),
+  );
+  assert.deepEqual(texts(tree), ["Judul kecil", "Latency", "Waktu satu request."]);
+});
+
+test("ttsSegments reads bare text directly inside a div as its own segment, then its blocks", () => {
+  const tree = h("main",
+    h("div.kicker", { ref: "k" }, "Lesson 0002 · Node.js"),
+    h("div.win", h("strong", "Target:"), " Anda bisa menyebut fase.", h("p", "Paragraf")),
+    h("div", "  "),
+    h("div.arrow", "→"),
+  );
+  assert.deepEqual(texts(tree), ["Lesson 0002 · Node.js", "Target: Anda bisa menyebut fase.", "Paragraf"]);
+  assert.equal(reader.ttsSegments(tree)[0].ref, "k");
 });
