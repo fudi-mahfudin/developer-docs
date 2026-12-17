@@ -148,6 +148,7 @@ cust = env['res.partner'].create({'name': "Toko Cahaya"})
 Req = env['sinar.service.request']
 mine = Req.create({'subject': "Genset mati", 'partner_id': cust.id, 'user_id': budi.id})
 other = Req.create({'subject': "Panel trip", 'partner_id': cust.id, 'user_id': env.user.id})
+env.cr.commit()               # simpan data untuk lab 0024
 env.invalidate_all()          # kosongkan cache: nilai yang sudah di cache tidak dibaca ulang
 as_budi = Req.with_user(budi)
 as_budi.search([('id', 'in', (mine | other).ids)]).mapped('subject')
