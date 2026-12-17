@@ -27,7 +27,7 @@
 
 - **"Di lapangan"**: jebakan nyata yang sering muncul di proyek (mis. lupa `-u` setelah mengubah XML, `sudo()` yang membocorkan data antar-company). Minimal satu per modul teknis, hanya di lesson yang relevan. Kasusnya fiktif tapi representatif dan ditandai fiktif; fakta teknisnya wajib bersumber.
 - **"Di Odoo 20: …"**: perubahan yang akan ditemui saat pindah ke 20 (mis. ACL + record rule → `ir.access`, Binary → `BinaryValue`, `request` dilarang di kode model). Hanya kalau relevan dengan topik lesson.
-- **"Di versi ≤ 17: …"**: API lama yang masih banyak di kode warisan dan tutorial lama (mis. `attrs`/`states` ditolak sejak 17, `name_get` → `display_name`, `_sql_constraints` → `models.Constraint` sejak 18.1, `read_group` → `_read_group`/`formatted_read_group` sejak 18.2, `type='json'` → `jsonrpc`, `record._cr/_context/_uid` deprecated di 19). Sumber: ORM changelog 19.0.
+- **"Di versi ≤ 17: …"**: API lama yang masih banyak di kode warisan dan tutorial lama (mis. `attrs`/`states` ditolak sejak 17, `name_get` → `display_name`, `_sql_constraints` → `models.Constraint` sejak 18.1, `read_group` → `_read_group`/`formatted_read_group` sejak 18.2, `type='json'` → `jsonrpc`, `record._cr/_context/_uid` deprecated di 19). Sumber: ORM changelog 19.0. Angka di label mengikuti versi terakhir yang masih memakai API lama: `Di versi ≤ 16` untuk `attrs`/`states` (ditolak sejak 17.0), `Di versi ≤ 16.3 (termasuk 16.0)` untuk `name_get` (deprecated sejak 16.4), `Di versi ≤ 17 (dan 18)` untuk `_cr`/`_uid`/`_context` (deprecated sejak 19.0).
 - Ketiga kotak memakai sitasi seperti klaim lain.
 
 ## Penulisan lesson

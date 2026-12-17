@@ -205,8 +205,9 @@ test("0016 lab: write calls super() and blocks a process rule with UserError; de
   assert.deepEqual(guards[0][1].raises, ["UserError"]);
 });
 
-test("0016 has a Di versi ≤ 17 box about record._context and force_company", () => {
-  assert.match(od.readLesson("0016"), /<strong>Di versi ≤ 17[^<]*<\/strong>[\s\S]{0,900}_context[\s\S]{0,900}force_company/);
+// Label sama dengan kotak _cr/_uid/_context di 0003: API itu baru deprecated di 19.0, jadi 18 juga "versi lama".
+test("0016 has a Di versi ≤ 17 (dan 18) box about record._context and force_company", () => {
+  assert.match(od.readLesson("0016"), /<strong>Di versi ≤ 17 \(dan 18\):<\/strong>[\s\S]{0,900}_context[\s\S]{0,900}force_company/);
 });
 
 test("0013 links the m04 model files it discusses", () => {

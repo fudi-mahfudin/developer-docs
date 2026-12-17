@@ -282,8 +282,9 @@ test("0020 quotes the 19.0 button validation messages with a cite to ir_ui_view.
   cites("0020", "is not a valid action on", "odoo/addons/base/models/ir_ui_view\\.py");
 });
 
-test("0020 has a Di versi ≤ 17 box about attrs/states", () => {
-  assert.match(od.readLesson("0020"), /<strong>Di versi ≤ 17[^<]*<\/strong>[\s\S]{0,900}attrs[\s\S]{0,400}ir_ui_view\.py/);
+// attrs/states ditolak sejak 17.0, jadi kode yang memakainya berasal dari versi ≤ 16.
+test("0020 has a Di versi ≤ 16 box about attrs/states", () => {
+  assert.match(od.readLesson("0020"), /<strong>Di versi ≤ 16:<\/strong>[\s\S]{0,900}attrs[\s\S]{0,400}ir_ui_view\.py/);
 });
 
 test("0021 quotes the inheritance errors with cites to the 19.0 source", () => {

@@ -161,6 +161,11 @@ test("0009 quotes the missing access rules warning with a cite to odoo/modules/l
   assert.match(html, /have no access rules[\s\S]{0,600}<sup class="cite"><a href="https:\/\/github\.com\/odoo\/odoo\/blob\/19\.0\/odoo\/modules\/loading\.py#L\d+/);
 });
 
+// Kotak versi lama (NOTES): name_get deprecated sejak 16.4, jadi labelnya versi sampai 16.3.
+test("0009 has a Di versi ≤ 16.3 box about name_get", () => {
+  assert.match(od.readLesson("0009"), /<strong>Di versi ≤ 16\.3 \(termasuk 16\.0\):<\/strong>[\s\S]{0,300}name_get[\s\S]{0,300}Sejak 16\.4/);
+});
+
 // Kotak versi lama (NOTES): read_group → _read_group/formatted_read_group sejak 18.2.
 test("0012 has a Di versi ≤ 17 box about read_group", () => {
   const html = od.readLesson("0012");

@@ -55,7 +55,7 @@ class ServiceRequest(models.Model):
 <p>Selain field yang Anda tulis, setiap model mendapat field otomatis: <code>id</code>, <code>display_name</code>, dan empat field log akses <code>create_date</code>, <code>create_uid</code>, <code>write_date</code>, <code>write_uid</code> (selama <code>_log_access</code> aktif, defaultnya mengikuti <code>_auto</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L391-L441">[9]</a></sup></p>
 
 <aside class="note">
-  <strong>Di versi ≤ 17 (sampai 16.3):</strong> label record dibuat dengan meng-override <code>name_get()</code>. Sejak 16.4 <code>name_get</code> deprecated dan diganti field <code>display_name</code>; di 19.0 yang di-override adalah <code>_compute_display_name</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L105-L110">[10]</a></sup> Kalau tutorial lama menulis <code>def name_get(self)</code>, terjemahkan ke <code>_rec_name</code> atau <code>_compute_display_name</code>.
+  <strong>Di versi ≤ 16.3 (termasuk 16.0):</strong> label record dibuat dengan meng-override <code>name_get()</code>. Sejak 16.4 <code>name_get</code> deprecated dan diganti field <code>display_name</code>; di 19.0 yang di-override adalah <code>_compute_display_name</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L105-L110">[10]</a></sup> Kalau tutorial lama menulis <code>def name_get(self)</code>, terjemahkan ke <code>_rec_name</code> atau <code>_compute_display_name</code>.
 </aside>
 
 <h2>3. Field dasar dan atribut umumnya</h2>

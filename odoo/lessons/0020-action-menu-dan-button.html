@@ -77,7 +77,7 @@
 </aside>
 
 <aside class="note">
-  <strong>Di versi ≤ 17:</strong> kode lama menulis <code>attrs="{'invisible': [('state', '!=', 'draft')]}"</code> (domain) dan <code>states="draft"</code> pada tombol. Sejak 17.0 keduanya ditolak saat view divalidasi: <code>ValidationError</code> "Since 17.0, the "attrs" and "states" attributes are no longer used."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L495-L497">[17]</a></sup> Terjemahkan ke ekspresi Python: <code>invisible="state != 'draft'"</code>.
+  <strong>Di versi ≤ 16:</strong> kode lama menulis <code>attrs="{'invisible': [('state', '!=', 'draft')]}"</code> (domain) dan <code>states="draft"</code> pada tombol. Sejak 17.0 keduanya ditolak saat view divalidasi: <code>ValidationError</code> "Since 17.0, the "attrs" and "states" attributes are no longer used."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L495-L497">[17]</a></sup> Terjemahkan ke ekspresi Python: <code>invisible="state != 'draft'"</code>.
 </aside>
 
 <section class="exercise">
