@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batas diskon di form perusahaan. Anchor currency_id dicek di odoo/addons/base/views/res_company_views.xml 19.0
+     (field itu muncul sekali di form). -->
+<odoo>
+    <record id="view_company_form_discount_limit" model="ir.ui.view">
+        <field name="name">res.company.form.sinar.discount.limit</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='currency_id']" position="after">
+                <field name="sinar_discount_limit"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

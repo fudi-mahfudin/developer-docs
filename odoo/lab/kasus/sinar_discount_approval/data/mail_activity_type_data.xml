@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tipe activity sendiri, supaya activity_feedback hanya menutup activity approval diskon (bukan semua To-Do).
+     noupdate: admin boleh mengubah nama/ikon tanpa ditimpa saat -u. Field: addons/mail/models/mail_activity_type.py 19.0. -->
+<odoo noupdate="1">
+    <record id="mail_activity_type_discount_approval" model="mail.activity.type">
+        <field name="name">Approval diskon</field>
+        <field name="summary">Setujui diskon di atas batas</field>
+        <field name="icon">fa-percent</field>
+        <field name="res_model">sale.order</field>
+    </record>
+</odoo>

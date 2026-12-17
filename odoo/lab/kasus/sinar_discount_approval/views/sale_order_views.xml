@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tombol dan status approval di form sales order. Anchor dicek di addons/sale/views/sale_order_views.xml 19.0:
+     header/field state (statusbar, satu-satunya field langsung di header) dan group order_details.
+     groups= di tombol hanya menyembunyikan tombol; pemeriksaan sungguhan ada di method (lesson 0024). -->
+<odoo>
+    <record id="view_order_form_discount_approval" model="ir.ui.view">
+        <field name="name">sale.order.form.sinar.discount.approval</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='state']" position="before">
+                <button name="action_sinar_request_approval" type="object" string="Minta approval diskon"
+                        invisible="sinar_discount_state != 'to_approve' or state not in ('draft', 'sent')"/>
+                <button name="action_sinar_approve_discount" type="object" string="Setujui diskon" class="btn-primary"
+                        groups="sales_team.group_sale_manager"
+                        invisible="sinar_discount_state != 'to_approve' or state not in ('draft', 'sent')"/>
+            </xpath>
+            <xpath expr="//group[@name='order_details']" position="inside">
+                <field name="sinar_discount_state" widget="badge"
+                       decoration-warning="sinar_discount_state == 'to_approve'"
+                       decoration-success="sinar_discount_state == 'approved'"
+                       invisible="sinar_discount_state == 'not_needed'"/>
+                <field name="sinar_approved_by_id" invisible="not sinar_approved_by_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

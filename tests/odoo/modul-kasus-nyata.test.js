@@ -1,0 +1,278 @@
+// Run from repo root: node --test
+// Track Odoo, modul Kasus nyata (0046–0049): satu kasus klien fiktif per lesson dengan format tetap
+// permintaan klien → analisis → pilihan desain (alasan menolak alternatif) → solusi → "Di lapangan", dan satu addon
+// kecil per kasus di odoo/lab/kasus/<addon>/ beserta test-nya (ditulis, tidak dijalankan). Semua addon kasus hanya
+// bergantung pada addon standar, jadi SNAPSHOT=kasus cukup untuk me-mount semuanya (keputusan tiket 13).
+// Odoo tidak dijalankan: Python dibaca dengan ast, XML dengan ElementTree, dan isinya dicocokkan dengan perilaku 19.0
+// yang dicek ke source saat menulis (tiket 13) dan disitasi di lesson.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { ROOT } = require("../helpers.js");
+const { od, moduleTests, labLinks } = require("./_module.js");
+
+// --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
+const MODULE = "Kasus nyata";
+const GLOSSARY_SECTION = "## Kasus nyata";
+const PREFIX = "kasus-";
+const LESSONS = {
+  "0046": { file: "0046-kasus-approval-diskon.html", topics: ["kasus-approval-diskon", "kasus-hook-konfirmasi"], addon: "sinar_discount_approval" },
+};
+// 0046 datang dari 0045 (modul Produksi); sesudah 0049 adalah Review 6 (0050).
+const PREV_FILE = "0045-owl-asset-dan-patch.html";
+const NEXT_FILE = null;
+// Kata kunci dicari di HTML mentah.
+const KEYWORDS = {
+  "0046": ["fiktif", "discount", "_confirmation_error_message", "action_confirm", "_validate_order", "UserError",
+    "AccessError", "has_group", "sales_team.group_sale_manager", "activity_schedule", "mail.activity.type",
+    "res.company", "@api.depends", "store=True", "write", "selection_add", "groups=", "team_id.user_id",
+    "SNAPSHOT=kasus", "-i sinar_discount_approval", "--test-tags"],
+};
+// -----------------------------------------------------------------------------------------------------------------
+
+moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, KEYWORDS });
+
+const NUMS = Object.keys(LESSONS);
+const KASUS = path.join(ROOT, "odoo", "lab", "kasus");
+const hasPython = !spawnSync("python3", ["--version"]).error;
+const skip = !hasPython && "python3 tidak ada";
+const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
+const between = (html, from, to) => {
+  const a = html.indexOf(from);
+  const b = to ? html.indexOf(to, a + 1) : html.length;
+  return a < 0 || b < 0 ? "" : html.slice(a, b);
+};
+
+// Spec, modul 12: format permintaan klien → analisis → pilihan desain (dengan alasan menolak alternatif) → solusi →
+// "Di lapangan". Kasus fiktif tapi representatif, dan ditandai fiktif.
+test("kasus: every lesson follows permintaan → analisis → pilihan desain → solusi → Di lapangan", () => {
+  const heads = ["<h2>1. Permintaan klien", "<h2>2. Analisis", "<h2>3. Pilihan desain", "<h2>4. Solusi", "<h2>5. Di lapangan"];
+  NUMS.forEach(n => {
+    const html = od.readLesson(n);
+    const at = heads.map(h => html.indexOf(h));
+    at.forEach((i, k) => assert.ok(i > 0, `${n}: butuh ${heads[k]}`));
+    assert.deepEqual([...at].sort((a, b) => a - b), at, `${n}: urutan bagian harus ${heads.join(" → ")}`);
+    assert.ok(at[4] < html.search(/<section class="exercise">/), `${n}: lima bagian kasus sebelum latihan`);
+    assert.match(between(html, heads[0], heads[1]), /fiktif/, `${n}: permintaan klien ditandai fiktif`);
+    const design = between(html, heads[2], heads[3]);
+    assert.ok((design.match(/<strong>Ditolak:/g) || []).length >= 2, `${n}: pilihan desain menolak >= 2 alternatif dengan alasan`);
+    assert.match(design, /<strong>Dipilih:/, `${n}: pilihan desain menyebut yang dipilih`);
+    assert.match(between(html, heads[4], '<section class="exercise">'), /<strong>Di lapangan/, `${n}: bagian 5 berisi kotak Di lapangan`);
+  });
+});
+
+test("kasus: each lesson links its own addon under ../lab/kasus/", () => {
+  NUMS.forEach(n => {
+    const links = labLinks(od.readLesson(n));
+    assert.ok(links.some(l => l.startsWith(`../lab/kasus/${LESSONS[n].addon}/`)), `${n}: tautan ke lab/kasus/${LESSONS[n].addon}/`);
+  });
+});
+
+// Baca addon tanpa Odoo: manifest, kelas Python di semua folder (field, method dengan decorator/panggilan/source),
+// record dan <template> XML (arch sebagai string, tanda kutip dikembalikan), dan tests/__init__.py.
+const PARSE = `
+import ast, json, sys, pathlib
+import xml.etree.ElementTree as ET
+addon = pathlib.Path(sys.argv[1])
+def lit(x):
+    try: return ast.literal_eval(x)
+    except Exception: return "<expr>"
+manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
+classes = []
+for f in sorted(addon.rglob("*.py")):
+    if f.name == "__manifest__.py":
+        continue
+    src = f.read_text()
+    for node in ast.parse(src).body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+        attrs, flds, methods = {}, {}, {}
+        for st in node.body:
+            if isinstance(st, ast.FunctionDef):
+                methods[st.name] = {
+                    "decorators": [ast.unparse(d) for d in st.decorator_list],
+                    "calls": [ast.unparse(n.func) for n in ast.walk(st) if isinstance(n, ast.Call)],
+                    "src": ast.get_source_segment(src, st),
+                }
+            elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+                name, v = st.targets[0].id, st.value
+                if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
+                    flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
+                                  "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
+                elif isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "models":
+                    attrs[name] = {"call": v.func.attr, "args": [lit(a) for a in v.args]}
+                elif name.startswith("_"):
+                    attrs[name] = lit(v)
+        attrs.update(fields=flds, methods=methods, file=str(f.relative_to(addon)), cls=node.name,
+                     bases=[ast.unparse(b) for b in node.bases],
+                     decorators=[ast.unparse(d) for d in node.decorator_list])
+        classes.append(attrs)
+data = []
+for rel in manifest.get("data", []):
+    p = addon / rel
+    entry = {"file": rel, "exists": p.exists()}
+    if p.exists() and rel.endswith(".xml"):
+        root = ET.parse(p).getroot()
+        recs, tpls = [], []
+        for el in root.iter("record"):
+            fields_ = {}
+            for fld in el.findall("field"):
+                if fld.get("name") == "arch":
+                    fields_["arch"] = "".join(ET.tostring(c, encoding="unicode") for c in fld)
+                else:
+                    fields_[fld.get("name")] = fld.get("ref") or fld.get("eval") or (fld.text or "").strip()
+            recs.append({"id": el.get("id"), "model": el.get("model"), "fields": fields_})
+        for el in root.iter("template"):
+            tpls.append({"id": el.get("id"), "inherit_id": el.get("inherit_id"),
+                         "arch": "".join(ET.tostring(c, encoding="unicode") for c in el)})
+        entry.update(records=recs, templates=tpls, noupdate=root.get("noupdate"))
+    data.append(entry)
+tests_init = addon / "tests" / "__init__.py"
+tests = sorted(p.name for p in (addon / "tests").glob("test_*.py")) if (addon / "tests").exists() else []
+print(json.dumps({"manifest": manifest, "classes": classes, "data": data, "tests": tests,
+                  "tests_init": tests_init.read_text() if tests_init.exists() else None}))
+`;
+const cache = {};
+const addon = name => {
+  if (!cache[name]) {
+    const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(KASUS, name)], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    cache[name] = JSON.parse(r.stdout);
+  }
+  return cache[name];
+};
+const byName = (a, name, file) => {
+  const c = addon(a).classes.find(x => (x._name === name || x._inherit === name) && (!file || x.file === file));
+  assert.ok(c, `${a}: kelas ${name} belum ada`);
+  return c;
+};
+const unquote = s => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+const records = a => addon(a).data.flatMap(d => (d.records || []).map(r => ({ ...r, file: d.file, noupdate: d.noupdate })));
+const rec = (a, id) => { const r = records(a).find(x => x.id === id); assert.ok(r, `${a}: record ${id} belum ada`); return { ...r, arch: unquote(r.fields.arch || "") }; };
+const tpl = (a, id) => {
+  const t = addon(a).data.flatMap(d => d.templates || []).find(x => x.id === id);
+  assert.ok(t, `${a}: template ${id} belum ada`);
+  return { ...t, arch: unquote(t.arch) };
+};
+const testSrc = a => addon(a).classes.filter(c => c.file.startsWith("tests/"));
+
+// Spec, struktur lab + keputusan tiket 13: satu addon per kasus di kasus/, hanya bergantung pada addon standar
+// (tanpa sinar_*), supaya SNAPSHOT=kasus di compose.yaml lab cukup untuk me-mount semuanya.
+test("kasus/: one addon per case, each depending only on standard addons", { skip }, () => {
+  assert.deepEqual(fs.readdirSync(KASUS).filter(f => !f.startsWith(".")).sort(),
+    [...new Set(NUMS.map(n => LESSONS[n].addon))].sort());
+  NUMS.forEach(n => {
+    const { manifest, data } = addon(LESSONS[n].addon);
+    assert.equal(manifest.version, "19.0.1.0.0", `${LESSONS[n].addon}: versi awal`);
+    assert.equal(manifest.license, "LGPL-3");
+    assert.ok(manifest.depends.length >= 1);
+    manifest.depends.forEach(d => assert.doesNotMatch(d, /^sinar_/, `${LESSONS[n].addon}: depends ${d} bukan addon standar`));
+    data.forEach(d => assert.ok(d.exists, `${LESSONS[n].addon}: ${d.file} ada di manifest tapi file-nya tidak ada`));
+  });
+});
+
+// Spec: setiap addon kasus punya file test (ditulis, tidak dijalankan). Pola tiket 11: cek struktur saja.
+test("kasus/: every addon has tests imported from tests/__init__.py, without commit or rollback", { skip }, () => {
+  NUMS.forEach(n => {
+    const a = LESSONS[n].addon;
+    const { tests, tests_init } = addon(a);
+    assert.ok(tests.length >= 1, `${a}: butuh tests/test_*.py`);
+    tests.forEach(t => assert.match(tests_init || "", new RegExp(`from \\. import ${t.replace(/\.py$/, "")}\\b`), `${a}: tests/__init__.py belum mengimpor ${t}`));
+    const classes = testSrc(a);
+    assert.ok(classes.length >= 1, `${a}: tidak ada kelas test`);
+    classes.forEach(c => {
+      assert.ok(c.bases.some(b => /TransactionCase|Common$/.test(b)), `${a}: ${c.cls} harus turunan TransactionCase/…Common`);
+      const tests_ = Object.keys(c.methods).filter(m => m.startsWith("test_"));
+      assert.ok(tests_.length >= 3, `${a}: ${c.cls} butuh >= 3 test`);
+      Object.values(c.methods).forEach(m => assert.doesNotMatch(m.src, /\.commit\(|\.rollback\(/, `${a}: test tidak boleh commit/rollback`));
+    });
+  });
+});
+
+test("lab README documents kasus/ and SNAPSHOT=kasus with every case addon", () => {
+  const readme = read(ROOT, "odoo", "lab", "README.md");
+  const row = readme.split("\n").find(l => l.startsWith("| `kasus/"));
+  assert.ok(row, "README: baris tabel kasus/");
+  assert.match(row, /SNAPSHOT=kasus/);
+  NUMS.forEach(n => assert.ok(row.includes(LESSONS[n].addon), `README kasus/: ${LESSONS[n].addon}`));
+});
+
+// --- 0046: approval diskon ----------------------------------------------------------------------------------------
+const DISC = "sinar_discount_approval";
+
+test("0046 sinar_discount_approval: limit on res.company, approval state computed and stored on sale.order", { skip }, () => {
+  assert.deepEqual(addon(DISC).manifest.depends, ["sale"]);
+  const company = byName(DISC, "res.company");
+  assert.equal(company.fields.sinar_discount_limit.type, "Float");
+  assert.ok("default" in company.fields.sinar_discount_limit.kwargs, "batas punya default");
+  const so = byName(DISC, "sale.order");
+  const st = so.fields.sinar_discount_state;
+  assert.equal(st.type, "Selection");
+  assert.equal(st.kwargs.store, true, "state disimpan supaya bisa difilter dan dilacak");
+  const compute = so.methods[st.kwargs.compute];
+  assert.ok(compute, "compute state ada");
+  const dep = compute.decorators.find(d => d.startsWith("api.depends"));
+  ["order_line.discount", "company_id.sinar_discount_limit", "sinar_approved_discount"].forEach(f =>
+    assert.ok(dep.includes(`'${f}'`), `depends ${f}`));
+  ["sinar_approved_by_id", "sinar_approved_discount"].forEach(f => {
+    assert.ok(so.fields[f], `field ${f}`);
+    assert.equal(so.fields[f].kwargs.copy, false, `${f}: copy=False (duplikat penawaran tidak membawa approval)`);
+    assert.equal(so.fields[f].kwargs.readonly, true);
+  });
+  assert.ok(!("selection_add" in (so.fields.state || { kwargs: {} }).kwargs), "tidak menambah state sale.order (ditolak di lesson)");
+});
+
+test("0046 sinar_discount_approval: confirmation is blocked through _confirmation_error_message, not the button", { skip }, () => {
+  const so = byName(DISC, "sale.order");
+  const m = so.methods._confirmation_error_message;
+  assert.ok(m, "override _confirmation_error_message");
+  assert.match(m.src, /super\(\)\._confirmation_error_message\(\)/);
+  assert.match(m.src, /'to_approve'/);
+  assert.ok(!so.methods.action_confirm, "action_confirm tidak di-override: hook error message dipakai semua jalur");
+});
+
+test("0046 sinar_discount_approval: approving checks the manager group server-side and approval fields cannot be written by others", { skip }, () => {
+  const so = byName(DISC, "sale.order");
+  const approve = so.methods.action_sinar_approve_discount;
+  assert.ok(approve);
+  assert.match(approve.src, /has_group\('sales_team\.group_sale_manager'\)/);
+  assert.match(approve.src, /raise AccessError/);
+  assert.match(approve.src, /activity_feedback\(\[/);
+  const request = so.methods.action_sinar_request_approval;
+  assert.ok(request);
+  assert.match(request.src, /activity_schedule\(\s*'sinar_discount_approval\.mail_activity_type_discount_approval'/);
+  assert.match(request.src, /team_id\.user_id/);
+  const write = so.methods.write;
+  assert.ok(write, "write di-override untuk melindungi field approval dari RPC");
+  assert.match(write.src, /self\.env\.su/);
+  assert.match(write.src, /has_group\('sales_team\.group_sale_manager'\)/);
+  assert.match(write.src, /super\(\)\.write\(vals\)/);
+  const type = rec(DISC, "mail_activity_type_discount_approval");
+  assert.equal(type.model, "mail.activity.type");
+  assert.equal(type.fields.res_model, "sale.order");
+});
+
+// XPath yang dicek ke source 19.0 (addons/sale/views/sale_order_views.xml, odoo/addons/base/views/res_company_views.xml).
+test("0046 sinar_discount_approval: views extend the sale order and company forms at verified anchors", { skip }, () => {
+  const v = rec(DISC, "view_order_form_discount_approval");
+  assert.equal(v.fields.inherit_id, "sale.view_order_form");
+  assert.match(v.arch, /<xpath expr="\/\/header\/field\[@name='state'\]" position="before">/);
+  assert.match(v.arch, /name="action_sinar_approve_discount"[^>]*groups="sales_team\.group_sale_manager"/);
+  assert.match(v.arch, /name="action_sinar_request_approval"/);
+  assert.match(v.arch, /<xpath expr="\/\/group\[@name='order_details'\]" position="inside">/);
+  const c = rec(DISC, "view_company_form_discount_limit");
+  assert.equal(c.fields.inherit_id, "base.view_company_form");
+  assert.match(c.arch, /<xpath expr="\/\/field\[@name='currency_id'\]" position="after">/);
+  assert.match(c.arch, /<field name="sinar_discount_limit"/);
+});
+
+test("0046 sinar_discount_approval: tests cover block, approve, salesman refused, re-approval after raising the discount", { skip }, () => {
+  const src = testSrc(DISC).map(c => Object.values(c.methods).map(m => m.src).join("\n")).join("\n");
+  assert.match(src, /assertRaises\(UserError\)[\s\S]*action_confirm\(\)/);
+  assert.match(src, /assertRaises\(AccessError\)/);
+  assert.match(src, /with_user\(/);
+  assert.match(src, /action_sinar_approve_discount\(\)/);
+  assert.match(src, /'to_approve'/);
+});

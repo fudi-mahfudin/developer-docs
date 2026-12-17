@@ -502,3 +502,17 @@ Kumpulan file JS/CSS/XML yang dimuat bersama, didefinisikan di kunci `'assets'` 
 
 **`patch`**:
 `patch(objToPatch, extension)` dari `@web/core/utils/patch` mengubah objek/kelas di tempat; method ekstensi memanggil aslinya dengan `super`. Method instance → patch `Kelas.prototype`. Berlaku global, jadi batasi dengan syarat; kalau view milik sendiri, subclass + entri registry + `widget=` lebih sempit. ≤ 16: `patch(obj, "nama", {...})` + `this._super` (lesson 0045).
+
+## Kasus nyata
+
+Slug topik bank soal modul ini: `kasus-approval-diskon` (0046), `kasus-hook-konfirmasi` (0046).
+
+**Format kasus**:
+Setiap lesson modul ini: permintaan klien (fiktif) → analisis (pertanyaan yang dijawab dari source) → pilihan desain (yang dipilih + alternatif yang ditolak beserta alasannya) → solusi (satu addon kecil di `odoo/lab/kasus/<addon>/`) → "Di lapangan". Addon kasus hanya bergantung pada addon standar, jadi bisa di-mount dengan `SNAPSHOT=kasus` (lesson 0046).
+
+**`_confirmation_error_message`**:
+Hook `sale.order` yang dipanggil `action_confirm` untuk setiap order sebelum menulis apa pun; kalau mengembalikan pesan, `action_confirm` menaikkan `UserError`. Semua jalur konfirmasi (tombol, RPC, portal lewat `_validate_order`) melewatinya, jadi ini tempat aturan "belum boleh dikonfirmasi" (lesson 0046).
+_Avoid_: state baru lewat `selection_add` di `sale.order.state`; menyembunyikan tombol Confirm dengan `groups=` sebagai satu-satunya pengaman
+
+**Approval diskon**:
+Status compute tersimpan (`not_needed`/`to_approve`/`approved`) dari diskon baris tertinggi, batas di `res.company`, dan diskon yang terakhir disetujui. Approval = siapa + diskon yang disetujui (`copy=False`); kenaikan diskon membuat status kembali `to_approve`. Hak approval diperiksa di server (`has_group`), dan `write` menjaga field approval karena `readonly` hanya berlaku di UI (lesson 0046).

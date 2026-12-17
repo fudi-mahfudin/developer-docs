@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0046 · Kasus: diskon di atas batas butuh approval manajer</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0046 · Odoo · Modul Kasus nyata · ±20 menit + lab baca</div>
+  <h1>Kasus: diskon di atas batas butuh approval manajer</h1>
+  <p class="subtitle">Modul ini berbeda dari modul sebelumnya. Tidak ada API baru. Setiap lesson berangkat dari satu permintaan klien, lalu menelusuri jalan dari permintaan itu sampai menjadi addon kecil: analisis, pilihan desain beserta alasan menolak alternatifnya, solusi, dan jebakan di lapangan. Kasus pertama adalah approval diskon, permintaan yang muncul di hampir setiap implementasi Sales.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menerjemahkan aturan "diskon di atas X% butuh approval" menjadi field compute tersimpan dan override <code>_confirmation_error_message</code>, menjelaskan kenapa hook itu lebih aman daripada state baru atau tombol yang disembunyikan, dan memeriksa hak approval di server, bukan hanya di view.
+</div>
+
+<p>Sebelumnya, di <a href="0045-owl-asset-dan-patch.html">lesson 0045</a>: modul Produksi selesai. Modul Kasus nyata memakai semua modul sebelumnya. Yang paling sering muncul di sini: override method Sales (0031), compute (0013), dan cek akses sebelum <code>sudo</code> (0024).</p>
+
+<h2>1. Permintaan klien</h2>
+<aside class="note">
+  <strong>Kasus fiktif.</strong> CV Sinar Teknik dan permintaannya rekaan, tetapi pola permintaannya umum. Semua fakta teknis Odoo di bawah bersumber dari source atau docs 19.0.
+</aside>
+<blockquote>"Sales kami sering memberi diskon besar supaya cepat closing. Mulai bulan depan, diskon di atas 10% per baris harus disetujui manajer sales dulu sebelum penawaran jadi sales order. Manajer perlu tahu ada yang menunggu persetujuan. Kalau sesudah disetujui sales menaikkan diskon lagi, harus minta persetujuan ulang. Cabang Surabaya mungkin pakai batas lain." (Kepala Penjualan, fiktif)</blockquote>
+
+<h2>2. Analisis</h2>
+<p>Pecah permintaan menjadi pertanyaan yang bisa dijawab dari source:</p>
+<ul>
+  <li><strong>Di mana diskon disimpan?</strong> Di baris, <code>sale.order.line.discount</code>: Float compute (dari pricelist) yang tersimpan dan boleh diedit (<code>store=True, readonly=False</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L185-L189">[1]</a></sup> Aturannya berlaku per baris, jadi yang dibandingkan dengan batas adalah diskon tertinggi di order.</li>
+  <li><strong>Apa arti "jadi sales order"?</strong> State <code>draft</code>/<code>sent</code> berubah menjadi <code>sale</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L26-L31">[2]</a></sup> Perubahan itu dilakukan <code>action_confirm</code>, yang lebih dulu memanggil <code>_confirmation_error_message()</code> untuk setiap order. Kalau hook itu mengembalikan pesan, <code>action_confirm</code> menaikkan <code>UserError</code> sebelum menulis apa pun.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1181-L1211">[3]</a></sup></li>
+  <li><strong>Lewat jalur mana saja konfirmasi terjadi?</strong> Tombol Confirm di form, RPC dari sistem lain, dan portal. Pelanggan yang menandatangani penawaran online memicu <code>_validate_order()</code> dalam <code>sudo</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/controllers/portal.py#L318-L345">[4]</a></sup> dan method itu juga memanggil <code>action_confirm</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1313-L1318">[5]</a></sup></li>
+  <li><strong>Siapa "manajer sales"?</strong> Grup <code>sales_team.group_sale_manager</code> (Administrator di app Sales).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/security/sales_team_security.xml#L24-L31">[6]</a></sup> Siapa yang diberi tahu? Kandidat paling alami adalah Team Leader tim sales order itu, <code>team_id.user_id</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/models/crm_team.py#L94">[7]</a></sup></li>
+  <li><strong>"Cabang lain pakai batas lain"</strong> berarti batasnya disimpan per perusahaan (<code>res.company</code>), bukan sebagai satu angka global.</li>
+</ul>
+
+<h2>3. Pilihan desain</h2>
+<p><strong>Dipilih:</strong> status approval sebagai field compute tersimpan (<code>not_needed</code>/<code>to_approve</code>/<code>approved</code>), dihitung dari diskon tertinggi, batas perusahaan, dan diskon yang terakhir disetujui. Blokir konfirmasi dengan override <code>_confirmation_error_message</code>. Hook itu dipanggil <code>action_confirm</code>, sehingga semua jalur di atas ikut terblokir tanpa kode tambahan. Approval disimpan sebagai dua field (siapa yang menyetujui, dan diskon berapa yang disetujui), sehingga kenaikan diskon sesudahnya otomatis membuat status kembali <code>to_approve</code>. Pemberitahuan ke manajer memakai activity dengan tipe sendiri.</p>
+<p><strong>Ditolak:</strong> menambah state <code>to_approve</code> ke <code>sale.order.state</code> dengan <code>selection_add</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_selection.py#L28-L41">[8]</a></sup> Banyak kode standar memeriksa <code>state in ('draft', 'sent')</code>, misalnya hook konfirmasi itu sendiri dan <code>_has_to_be_signed</code> di portal.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1914-L1931">[9]</a></sup> Order dengan state baru akan lolos dari semua pemeriksaan itu: tidak bisa ditandatangani, tidak bisa dikonfirmasi, dan menghilang dari filter standar. Addon lain yang membaca state juga perlu disesuaikan.</p>
+<p><strong>Ditolak:</strong> override <code>action_confirm</code> atau menyembunyikan tombol Confirm dengan <code>groups=</code>. Atribut <code>groups</code> di view hanya membuang elemen dari arch untuk non-anggota,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1339-L1366">[10]</a></sup> sedangkan portal dan RPC tidak lewat tombol. Override <code>action_confirm</code> memang bisa jalan, tetapi hook pesan error sudah disediakan untuk pemeriksaan seperti ini dan dipanggil sebelum ada yang ditulis.</p>
+<p><strong>Ditolak:</strong> <code>@api.constrains</code> pada diskon. Constraint memblokir <em>penyimpanan</em> penawaran, padahal klien hanya ingin memblokir <em>konfirmasi</em>. Constraint juga tidak memberi jalan bagi manajer untuk membuat pengecualian.</p>
+<div class="flow">
+  <span class="box">diskon baris &gt; batas</span><span class="arrow">→</span>
+  <span class="box">to_approve: Confirm ditolak</span><span class="arrow">→</span>
+  <span class="box">activity ke Team Leader</span><span class="arrow">→</span>
+  <span class="box">manajer menyetujui: approved</span><span class="arrow">→</span>
+  <span class="box">action_confirm</span>
+</div>
+
+<h2>4. Solusi</h2>
+<p>Addon <a href="../lab/kasus/sinar_discount_approval/__manifest__.py"><code>sinar_discount_approval</code></a> hanya bergantung pada <code>sale</code>. Batasnya berupa field <code>sinar_discount_limit</code> di <code>res.company</code> (default 10), ditampilkan di form perusahaan sesudah field mata uang.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_company_views.xml#L44">[11]</a></sup> Compute <code>@api.depends</code> menyebut semua masukannya, termasuk field approval, sehingga status dihitung ulang saat salah satunya berubah.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[12]</a></sup> Karena <code>store=True</code>, status bisa difilter di list view dan dilacak di chatter.</p>
+<pre><code>@api.depends('order_line.discount', 'company_id.sinar_discount_limit',
+             'sinar_approved_discount', 'sinar_approved_by_id')
+def _compute_sinar_discount_state(self):
+    for order in self:
+        max_discount = max(order.order_line.mapped('discount'), default=0.0)
+        order.sinar_max_discount = max_discount
+        if max_discount &lt;= order.company_id.sinar_discount_limit:
+            order.sinar_discount_state = 'not_needed'
+        elif order.sinar_approved_by_id and max_discount &lt;= order.sinar_approved_discount:
+            order.sinar_discount_state = 'approved'
+        else:
+            order.sinar_discount_state = 'to_approve'
+
+def _confirmation_error_message(self):
+    error = super()._confirmation_error_message()
+    if not error and self.sinar_discount_state == 'to_approve':
+        return _("Diskon %(discount)s%% di atas batas %(limit)s%%. ...",
+                 discount=self.sinar_max_discount, limit=self.company_id.sinar_discount_limit)
+    return error</code></pre>
+<p><code>super()</code> dipanggil lebih dulu. Pesan standar (state salah, baris tanpa produk) tetap diutamakan, dan hook ini memakai <code>self</code> sebagai satu record, sama seperti aslinya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1218-L1231">[13]</a></sup> Tombol "Minta approval diskon" memanggil <code>activity_schedule</code> dengan XML ID tipe activity milik addon dan <code>user_id</code> Team Leader. Tombol "Setujui diskon" menulis approval lalu menutup activity itu dengan <code>activity_feedback</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_mixin.py#L373-L425">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_mixin.py#L475-L489">[15]</a></sup> Tipe activity (<code>mail.activity.type</code> dengan <code>res_model</code> <code>sale.order</code>) dibuat di data XML.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_type.py#L27-L50">[16]</a></sup> Dengan tipe sendiri, <code>activity_feedback</code> hanya menutup activity approval, bukan semua To-Do otomatis di order itu.</p>
+<pre><code>def write(self, vals):
+    if (any(f in vals for f in APPROVAL_FIELDS) and not self.env.su
+            and not self.env.user.has_group('sales_team.group_sale_manager')):
+        raise AccessError(_("Hanya manajer sales yang boleh mengubah approval diskon."))
+    return super().write(vals)
+
+def action_sinar_approve_discount(self):
+    if not self.env.user.has_group('sales_team.group_sale_manager'):
+        raise AccessError(_("Hanya manajer sales yang boleh menyetujui diskon."))
+    for order in self:
+        order.write({'sinar_approved_by_id': self.env.uid,
+                     'sinar_approved_discount': order.sinar_max_discount})
+    self.activity_feedback(['sinar_discount_approval.mail_activity_type_discount_approval'],
+                           feedback=_("Diskon disetujui"))</code></pre>
+<p><code>has_group</code> menerima XML ID lengkap grup.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L1082-L1099">[17]</a></sup> Override <code>write</code> diperlukan karena <code>readonly=True</code> pada field hanya berpengaruh di UI. Docs field menyebut assignment dari kode tetap berhasil untuk field tersimpan,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L102-L105">[18]</a></sup> dan RPC <code>write</code> dari salesman juga lolos. Kedua field approval memakai <code>copy=False</code>, jadi penawaran yang diduplikasi harus disetujui ulang. View turunan menaruh tombol sebelum statusbar (<code>//header/field[@name='state']</code>) dan status di grup <code>order_details</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L257-L451">[19]</a></sup> File lengkap: <a href="../lab/kasus/sinar_discount_approval/models/sale_order.py">models/sale_order.py</a>, <a href="../lab/kasus/sinar_discount_approval/views/sale_order_views.xml">views/sale_order_views.xml</a>, <a href="../lab/kasus/sinar_discount_approval/data/mail_activity_type_data.xml">data/mail_activity_type_data.xml</a>.</p>
+
+<h2>5. Di lapangan</h2>
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> seminggu setelah go-live, pelanggan mengeluh tidak bisa menandatangani penawaran online. Ternyata penawaran itu diberi diskon 15% dan dikirim sebelum disetujui. Tanda tangan di portal memanggil <code>_validate_order</code>, lalu hook Anda menolak konfirmasi, dan pelanggan melihat pesan error yang ditujukan untuk sales. Hook bekerja dengan benar, tetapi prosesnya belum lengkap. Ada dua pilihan yang bisa dibicarakan dengan klien: memblokir juga <em>pengiriman</em> penawaran yang masih <code>to_approve</code>, atau membiarkan pelanggan menandatangani dan meminta manajer menyetujui sesudahnya. Pilihan apa pun harus diputuskan bersama klien, bukan diam-diam di kode.
+</aside>
+<aside class="note">
+  <strong>Di lapangan:</strong> dua jebakan lain. (1) Team Leader belum tentu anggota <code>group_sale_manager</code>. Dia menerima activity, tetapi tombol Setujui tidak tampil baginya, dan kalaupun dipanggil lewat RPC akan ditolak. Cek konfigurasi user saat UAT. (2) Diskon juga bisa diturunkan lewat harga satuan, bukan kolom diskon. Tanyakan ke klien apakah aturan ini untuk "kolom diskon" atau "harga di bawah daftar harga". Yang kedua membutuhkan perbandingan dengan pricelist, dan itu kasus yang berbeda.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Approval diskon</h2>
+  <div class="quiz" data-bank-lesson="0046" data-bank-topic="kasus-approval-diskon" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Hook konfirmasi</h2>
+  <div class="quiz" data-bank-lesson="0046" data-bank-topic="kasus-hook-konfirmasi" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: blokir konfirmasi sampai disetujui</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan akan dipakai lagi di capstone 0051.</p>
+  <blockquote>"Tulis kode: <code>sale.order</code> sudah punya field compute tersimpan <code>sinar_discount_state</code>. Blokir konfirmasi order yang statusnya <code>to_approve</code> dari semua jalur (tombol, portal, RPC) dengan pesan yang jelas." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>from odoo import _, models
+
+
+class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    def _confirmation_error_message(self):
+        error = super()._confirmation_error_message()
+        if not error and self.sinar_discount_state == 'to_approve':
+            return _("Diskon %(discount)s%% di atas batas %(limit)s%%. Minta approval manajer.",
+                     discount=self.sinar_max_discount,
+                     limit=self.company_id.sinar_discount_limit)
+        return error</code></pre>
+    <p>"Saya tidak menyentuh tombol. Saya override hook <code>_confirmation_error_message</code>, yang dipanggil <code>action_confirm</code> untuk setiap order sebelum menulis apa pun. Tombol, RPC, dan portal lewat <code>_validate_order</code> semuanya memanggil <code>action_confirm</code>, jadi semuanya terblokir. Saya panggil <code>super()</code> dulu supaya pesan standar tetap diutamakan, lalu mengembalikan pesan, bukan <code>raise</code>, karena <code>action_confirm</code> sendiri yang menaikkan <code>UserError</code>. Hook ini bekerja per record, sama seperti aslinya."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>_inherit = 'sale.order'</code> dan override <code>_confirmation_error_message</code>?</li>
+      <li>memanggil <code>super()</code> dan mempertahankan pesan standar?</li>
+      <li>mengembalikan pesan (bukan <code>raise</code>) karena <code>action_confirm</code> yang menaikkan <code>UserError</code>?</li>
+      <li>syarat <code>sinar_discount_state == 'to_approve'</code>?</li>
+      <li>semua jalur lewat <code>action_confirm</code> (tombol, RPC, portal <code>_validate_order</code>)?</li>
+      <li>pesan memakai <code>_()</code> dengan angka diskon dan batas?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Membela desain di depan klien</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Developer lain mengusulkan state baru 'Menunggu approval' di sales order karena lebih kelihatan di statusbar. Jelaskan kenapa Anda memilih field status terpisah dan hook konfirmasi, dan bagaimana approval tetap aman dari salesman." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"State sale order dipakai banyak kode standar: konfirmasi hanya menerima <code>draft</code> atau <code>sent</code>, portal hanya meminta tanda tangan untuk dua state itu, dan filter serta addon lain membacanya. State baru lewat <code>selection_add</code> akan lolos dari semua pemeriksaan itu, sehingga perlu menambal banyak tempat. Field status terpisah tidak mengganggu alur standar dan tetap terlihat sebagai badge di form serta bisa difilter karena tersimpan. Pemblokiran ada di hook <code>_confirmation_error_message</code>, jadi semua jalur konfirmasi kena. Approval disimpan sebagai siapa yang menyetujui dan diskon berapa; kalau diskon naik, status kembali menunggu. Keamanannya ada di server: method approve memeriksa <code>has_group</code> manajer, dan <code>write</code> menolak perubahan field approval dari non-manajer, karena readonly di view tidak melindungi RPC. <code>groups</code> di tombol hanya kenyamanan UI."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>kode standar memeriksa <code>state in ('draft', 'sent')</code> (konfirmasi, portal)?</li>
+      <li>state baru (<code>selection_add</code>) lolos dari pemeriksaan itu dan butuh banyak tambalan?</li>
+      <li>field status tersimpan: terlihat, bisa difilter, tidak mengubah alur?</li>
+      <li>blokir di <code>_confirmation_error_message</code> untuk semua jalur?</li>
+      <li>approval = siapa + diskon yang disetujui, kenaikan diskon butuh approval ulang?</li>
+      <li>cek <code>has_group</code> di server dan <code>write</code> dijaga (readonly/<code>groups</code> hanya UI)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Memasang addon kasus dan menelusuri approval</h2>
+<p>Semua addon kasus di <a href="../lab/kasus/sinar_discount_approval/__manifest__.py">odoo/lab/kasus/</a> hanya bergantung pada addon standar. Karena itu, folder <code>kasus</code> bisa di-mount sendiri: tulis <code>SNAPSHOT=kasus</code> di <code>.env</code> (lesson 0043), lalu buat database baru supaya data lab modul sebelumnya tidak tercampur.</p>
+<pre><code>docker compose run --rm odoo -- -d kasus -i sale_management,sinar_discount_approval --with-demo --stop-after-init
+docker compose up -d
+docker compose exec odoo odoo shell -d kasus</code></pre>
+<p>Di shell, ambil satu penawaran demo, beri diskon 15% di satu baris, lalu coba konfirmasi:</p>
+<pre><code>order = env['sale.order'].search([('state', '=', 'draft')], limit=1)
+order.order_line[:1].discount = 15
+order.sinar_max_discount, order.company_id.sinar_discount_limit, order.sinar_discount_state
+order.action_confirm()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nilai tuple diturunkan dari compute dan default batas 10; pesan error dari <code>_confirmation_error_message</code> addon)</p>
+<pre class="output"><code>(15.0, 10.0, 'to_approve')
+odoo.exceptions.UserError: Diskon 15.0% di atas batas 10.0%. Minta approval manajer sales sebelum konfirmasi.</code></pre>
+<p>Shell berjalan sebagai superuser. User <code>admin</code> di database baru juga anggota <code>group_sale_manager</code> (data grup memasukkan <code>base.user_admin</code>),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/security/sales_team_security.xml#L24-L31">[6]</a></sup> jadi persetujuan bisa dicoba sebagai admin:</p>
+<pre><code>admin = env.ref('base.user_admin')
+order.with_user(admin).action_sinar_approve_discount()
+order.sinar_discount_state, order.sinar_approved_by_id.login
+order.action_confirm()
+order.state</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; diturunkan dari kode addon)</p>
+<pre class="output"><code>True
+('approved', 'admin')
+True
+'sale'</code></pre>
+<p>Shell tidak meng-commit apa pun kecuali Anda memanggil <code>env.cr.commit()</code>. Keluar tanpa commit, dan data tetap seperti semula. Test addon (<a href="../lab/kasus/sinar_discount_approval/tests/test_discount_approval.py">tests/test_discount_approval.py</a>, ditulis tetapi belum dijalankan) memakai <code>SaleCommon</code> yang menyiapkan <code>sale_user</code>, <code>sale_manager</code>, dan <code>sale_team</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/tests/common.py#L9-L42">[20]</a></sup> Test ditandai <code>post_install</code> seperti test Sales sendiri (lesson 0040), dan dijalankan di database terpisah:</p>
+<pre><code>docker compose run --rm odoo -- -d kasus_test -i sinar_discount_approval --test-tags /sinar_discount_approval --stop-after-init</code></pre>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1181-L1250">Source Odoo 19.0, sale_order.py: action_confirm sampai _action_confirm</a>. ±10 menit. Opsional, tidak dihitung dalam durasi. Baca urutannya: hook pesan error, nilai konfirmasi, <code>_action_confirm</code>, lalu lock.
+</div>
+
+<p>Berikutnya, <a href="0047-kasus-stok-negatif-per-gudang.html">lesson 0047</a>: gudang tertentu tidak boleh punya stok negatif. Masalah ini tidak bisa diselesaikan dari tombol, karena stok berubah dari banyak tempat.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kasus nyata") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L185-L189">[1] Odoo 19.0 source: sale_order_line.py, field discount</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L26-L31">[2] Odoo 19.0 source: sale_order.py, SALE_ORDER_STATE</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1181-L1211">[3] Odoo 19.0 source: sale_order.py, action_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/controllers/portal.py#L318-L345">[4] Odoo 19.0 source: sale/controllers/portal.py, portal_quote_accept</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1313-L1318">[5] Odoo 19.0 source: sale_order.py, _validate_order</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/security/sales_team_security.xml#L24-L31">[6] Odoo 19.0 source: sales_team_security.xml, group_sale_manager</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/models/crm_team.py#L94">[7] Odoo 19.0 source: crm_team.py, user_id Team Leader</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_selection.py#L28-L41">[8] Odoo 19.0 source: fields_selection.py, selection_add</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1914-L1931">[9] Odoo 19.0 source: sale_order.py, _has_to_be_signed</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1339-L1366">[10] Odoo 19.0 source: ir_ui_view.py, _postprocess_access_rights</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_company_views.xml#L44">[11] Odoo 19.0 source: res_company_views.xml, currency_id di form perusahaan</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[12] Odoo 19.0 source: decorators.py, api.depends</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1218-L1231">[13] Odoo 19.0 source: sale_order.py, _confirmation_error_message</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_mixin.py#L373-L425">[14] Odoo 19.0 source: mail_activity_mixin.py, activity_schedule</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_mixin.py#L475-L489">[15] Odoo 19.0 source: mail_activity_mixin.py, activity_feedback</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_type.py#L27-L50">[16] Odoo 19.0 source: mail_activity_type.py, field</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L1082-L1099">[17] Odoo 19.0 source: res_users.py, has_group</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L102-L105">[18] Odoo 19.0 source: fields.py, parameter readonly</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L257-L451">[19] Odoo 19.0 source: sale_order_views.xml, header dan order_details</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/tests/common.py#L9-L42">[20] Odoo 19.0 source: sales_team/tests/common.py, SalesTeamCommon</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0045-owl-asset-dan-patch.html" rel="prev">← 0045 · Mengenal OWL: asset bundle dan patch widget sederhana</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0047 · Kasus: larangan stok negatif per gudang (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0046.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

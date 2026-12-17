@@ -23,9 +23,9 @@ const LESSONS = {
   "0044": { file: "0044-migration-upgrade-backup.html", topics: ["prod-migration", "prod-backup-restore"] },
   "0045": { file: "0045-owl-asset-dan-patch.html", topics: ["prod-asset-bundle", "prod-owl-patch"] },
 };
-// 0043 datang dari Review 5 (0042); 0046 (modul Kasus nyata) belum ada, jadi 0045 memakai slot disabled.
+// 0043 datang dari Review 5 (0042); 0045 berlanjut ke 0046 (modul Kasus nyata, tiket 13).
 const PREV_FILE = "0042-review-kustomisasi-workflow.html";
-const NEXT_FILE = null;
+const NEXT_FILE = "0046-kasus-approval-diskon.html";
 // Kata kunci dicari di HTML mentah.
 const KEYWORDS = {
   "0043": ["compose.prod.yaml", "--workers", "workers = ", "proxy_mode", "X-Forwarded-Host", "X-Forwarded-For",
