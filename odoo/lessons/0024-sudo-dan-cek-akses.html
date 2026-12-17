@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0024 · Jebakan sudo, field groups, dan cek akses di method</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0024 · Odoo · Modul Security · ±20 menit + lab baca</div>
+  <h1>Jebakan sudo, field groups, dan cek akses di method</h1>
+  <p class="subtitle">Teknisi di lab m06 hanya punya ACL baca atas permintaan servis, tetapi harus bisa menekan "Mulai kerjakan" dan "Selesai". Jalan pintasnya <code>sudo()</code>, dan di situlah sebagian besar kebocoran data di addon kustom berawal. Lesson ini menutup modul Security: kapan <code>sudo()</code> aman, cara membatasi field, dan cara memeriksa akses sendiri di method.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menjelaskan apa yang dilewati <code>sudo()</code> dan jebakannya, membatasi field dengan <code>groups=</code> dan membedakannya dari <code>groups</code> di view atau menu, serta menulis method publik yang memeriksa akses (<code>check_access</code>, <code>has_group</code>) sebelum memakai <code>sudo()</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0023-record-rule-dan-multi-company.html">lesson 0023</a>: record rule dan multi-company. Di <a href="0016-override-crud-dan-context.html">lesson 0016</a> Anda sudah bertemu <code>sudo()</code>, <code>with_user()</code>, dan <code>with_company()</code> sebagai cara mengganti environment.</p>
+
+<h2>1. Apa yang dilakukan <code>sudo()</code></h2>
+<p><code>sudo()</code> mengembalikan recordset yang sama dalam environment baru dengan <code>env.su = True</code>. User-nya <strong>tidak berganti</strong>; yang berubah hanya pemeriksaan akses yang dilewati.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5973-L5997">[1]</a></sup> Dalam mode ini ACL langsung lolos dan record rule tidak diambil sama sekali (lesson 0022, 0023). Tutorial 19.0 menyebut satu pengecualian: pemeriksaan group atau user yang ditulis langsung di kode tetap berlaku.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L291-L310">[2]</a></sup> Sebaliknya, <code>with_user(user)</code> menjalankan kode sebagai user lain <em>tanpa</em> superuser, jadi semua lapis tetap diperiksa untuk user itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5999-L6007">[3]</a></sup></p>
+<p>Empat jebakan yang paling sering:</p>
+<ul>
+  <li><strong>Menembus batas company.</strong> Docstring <code>sudo</code> sendiri memperingatkan bahwa akses bisa melewati record rule dan mencampur record yang seharusnya terpisah, mis. antar-company.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5973-L5997">[1]</a></sup> <code>search</code> dalam <code>sudo()</code> mengembalikan record semua company.</li>
+  <li><strong><code>self.env.company</code> tanpa pemeriksaan.</strong> Biasanya <code>allowed_company_ids</code> yang tidak dimiliki user ditolak dengan <code>AccessError</code>; dalam mode sudo pemeriksaan itu dilewati.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L214-L243">[4]</a></sup> Gabungan <code>sudo()</code> dan <code>with_company()</code> dari context yang dikirim client bisa menulis ke company mana saja.</li>
+  <li><strong>Sudo "menular".</strong> Environment ikut dibawa recordset: relasi yang dibaca dari record sudo juga sudo, dan recordset sudo yang dikembalikan ke pemanggil tetap sudo. Batasi <code>sudo()</code> ke satu ekspresi sesempit mungkin (<code>self.sudo().write(...)</code>), jangan simpan ke variabel yang dipakai jauh di bawah.</li>
+  <li><strong>Compute tersimpan jalan sebagai superuser.</strong> Default <code>compute_sudo</code> = nilai <code>store</code>: compute tersimpan membaca data tanpa ACL dan rule, compute tak tersimpan jalan sebagai user.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[5]</a></sup> Total biaya yang menjumlah semua baris memang benar begitu, tetapi jangan menyimpan hasil compute yang membocorkan isi record lain.</li>
+</ul>
+
+<h2>2. Field <code>groups</code>: keamanan, bukan tampilan</h2>
+<p>Atribut <code>groups</code> pada field Python berisi daftar external ID group dipisah koma.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L124-L125">[6]</a></sup> User di luar group itu tidak bisa membaca atau menulis field tersebut lewat ORM maupun RPC: field dihapus dari view yang diminta dan dari <code>fields_get</code>, dan akses eksplisit melempar <code>AccessError</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L168-L189">[7]</a></sup> Di source, pemeriksaannya ada di <code>_has_field_access</code> (superuser selalu lolos) dan pesannya diawali "You do not have enough rights to access the field".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3374-L3434">[8]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3349-L3372">[9]</a></sup> Contoh resmi: <code>tag_ids</code> di <code>sale.order</code> hanya untuk <code>sales_team.group_sale_salesman</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L288-L293">[10]</a></sup></p>
+<pre><code>manager_note = fields.Text(string="Catatan manajer",
+                           groups='sinar_service.group_sinar_service_manager')</code></pre>
+<p>Bandingkan dengan atribut <code>groups</code> pada elemen view (tombol, page, field di XML) dan pada menu atau action. Itu fitur <strong>visibilitas</strong>: elemen tidak tampil, tetapi user tetap bisa mengakses model atau method-nya lewat bagian UI lain atau RPC.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L455-L497">[11]</a></sup> Lab m06 memberi tombol "Batalkan" <code>groups="sinar_service.group_sinar_service_manager"</code> supaya teknisi tidak melihatnya, dan method <code>action_cancel</code> tetap memeriksa group di server.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> setelah ACL m05 diganti ACL per group, staf Sales yang membuka form kontak mendapat <code>AccessError</code> tentang permintaan servis, padahal mereka tidak pernah membuka menu Servis. Penyebabnya view turunan lesson 0021: form kontak membaca <code>service_request_count</code> dan <code>service_request_ids</code>, keduanya mengakses <code>sinar.service.request</code>, dan staf Sales tidak punya baris ACL untuk model itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2177-L2191">[12]</a></sup> Menyembunyikan tab dengan <code>groups</code> di view saja tidak cukup kalau field-nya tetap dibaca. Perbaikan di lab: kedua field di <code>res.partner</code> diberi <code>groups='sinar_service.group_sinar_service_technician'</code>, sehingga field itu dihapus dari form bagi user lain; tombol dan tab juga diberi <code>groups</code> agar tidak tampil kosong.
+</aside>
+
+<h2>3. Cek akses di method publik</h2>
+<p>Setiap method publik model bisa dipanggil lewat RPC dengan argumen dan id record pilihan pemanggil; hanya method berawalan <code>_</code> atau ber-<code>@api.private</code> yang ditolak, dengan pesan "Private methods (such as '%s') cannot be called remotely.".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L71">[13]</a></sup> Docs menyebut ini <em>Unsafe Public Methods</em>: record dan parameter method publik tidak bisa dipercaya, dan ACL hanya diperiksa saat operasi CRUD.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L202-L224">[14]</a></sup> Jadi sebelum memakai <code>sudo()</code> atau efek samping lain, periksa akses secara eksplisit:<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L313-L366">[15]</a></sup></p>
+<ul>
+  <li><code>self.env.user.has_group('addon.group_x')</code>, atau <code>has_groups('a,b,!c')</code> untuk spesifikasi dengan negasi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L1050-L1099">[16]</a></sup></li>
+  <li><code>records.check_access('write')</code>: ACL lalu record rule untuk setiap record, melempar <code>AccessError</code>; <code>has_access</code> versi boolean; <code>_filtered_access</code> mengembalikan subset yang boleh. <code>check_access</code> sendiri ber-<code>@api.private</code>, jadi hanya bisa dipanggil dari Python.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4106-L4139">[17]</a></sup></li>
+</ul>
+<pre><code>def _check_can_act(self):
+    # privat: tidak bisa dipanggil lewat RPC
+    self.check_access('read')       # ACL + rule: teknisi hanya tugasnya sendiri
+
+def action_done(self):
+    self._check_can_act()
+    for rec in self:
+        if not rec.user_id:
+            raise UserError(_("Permintaan %(subject)s belum punya teknisi.", subject=rec.subject))
+    self.sudo().write({'state': 'done'})   # teknisi tidak punya ACL write
+    return True
+
+def action_cancel(self):
+    if not self.env.user.has_group('sinar_service.group_sinar_service_manager'):
+        raise AccessError(_("Hanya Manajer Servis yang boleh membatalkan permintaan."))
+    ...</code></pre>
+<p>Polanya sama dengan contoh docs: method publik memeriksa, lalu menulis dengan <code>sudo()</code> pada recordset yang sudah diperiksa.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L212-L221">[18]</a></sup> Tanpa <code>_check_can_act()</code>, teknisi bisa memanggil <code>action_done</code> lewat RPC dengan id tugas teknisi lain, bahkan id dari company lain, dan <code>sudo().write</code> akan menuruti.</p>
+
+<aside class="note">
+  <strong>Di versi ≤ 17:</strong> kode lama memakai <code>check_access_rights('write')</code> lalu <code>check_access_rule('write')</code>, dan <code>_filter_access_rules</code>. Sejak 18.0 ketiganya digantikan <code>check_access</code>, <code>has_access</code>, dan <code>_filtered_access</code> yang memeriksa ACL dan rule sekaligus; versi lama masih ada di 19.0 tetapi ber-<code>@api.deprecated</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L56-L64">[19]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4166-L4198">[20]</a></sup>
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Jebakan sudo</h2>
+  <div class="quiz" data-bank-lesson="0024" data-bank-topic="sec-sudo" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Field groups dan cek akses</h2>
+  <div class="quiz" data-bank-lesson="0024" data-bank-topic="sec-field-groups-check" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: tombol ambil tugas</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0034.</p>
+  <blockquote>"Tulis kode: tombol 'Ambil tugas' (<code>action_take</code>) yang mengisi <code>user_id</code> dengan user saat ini pada permintaan yang belum punya teknisi. Teknisi hanya punya ACL baca, dan rule 'tugas sendiri' membuatnya tidak bisa melihat permintaan tanpa teknisi. Bagaimana Anda menulisnya dengan aman?" (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>def action_take(self):
+    if not self.env.user.has_group('sinar_service.group_sinar_service_technician'):
+        raise AccessError(_("Hanya Teknisi yang boleh mengambil tugas."))
+    requests = self.sudo()
+    if requests.filtered(lambda r: r.user_id or r.state != 'draft'
+                         or r.company_id not in self.env.companies):
+        raise UserError(_("Hanya permintaan Baru tanpa teknisi di company aktif."))
+    requests.write({'user_id': self.env.user.id})
+    return True</code></pre>
+    <p>"Method publik, jadi id-nya tidak bisa dipercaya. Pertama cek group di server, karena <code>groups</code> pada tombol hanya visibilitas. Rule menyembunyikan record tanpa teknisi, jadi pembacaan butuh <code>sudo()</code>, dan karena sudo melewati rule multi-company, saya periksa sendiri <code>company_id</code> terhadap <code>self.env.companies</code>, plus syarat bisnisnya. Baru tulis dengan sudo, hanya field <code>user_id</code>, nilainya dari <code>self.env.user</code>, bukan dari argumen."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>method publik bisa dipanggil lewat RPC dengan id apa pun?</li>
+      <li>cek <code>has_group</code> di server (bukan hanya <code>groups</code> di tombol)?</li>
+      <li><code>sudo()</code> karena ACL/rule menolak?</li>
+      <li>cek company sendiri karena sudo melewati rule multi-company?</li>
+      <li>cek syarat bisnis (tanpa teknisi, status Baru) sebelum menulis?</li>
+      <li>nilai dari <code>self.env.user</code>, sudo sesempit mungkin?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Visibilitas atau keamanan?</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Klien minta: teknisi tidak boleh melihat catatan manajer, tidak boleh membatalkan permintaan, dan tidak perlu melihat menu Konfigurasi. Untuk setiap permintaan, jelaskan mekanisme yang Anda pakai dan apakah itu visibilitas atau keamanan." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Catatan manajer: field Python dengan <code>groups='...manager'</code>. Itu keamanan: field dihapus dari view dan <code>fields_get</code>, baca atau tulis lewat RPC melempar AccessError. Membatalkan: tombol diberi <code>groups</code> supaya tidak tampil, tapi itu visibilitas; keamanannya ada di <code>action_cancel</code> yang memeriksa <code>has_group</code> dan melempar AccessError, ditambah ACL teknisi yang tidak punya write. Menu Konfigurasi: <code>groups</code> di menuitem, visibilitas saja; yang menjaga model label adalah ACL teknisi 1,0,0,0. Superuser dan <code>sudo()</code> melewati field groups."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>field Python <code>groups=</code> = keamanan?</li>
+      <li>field dihapus dari view/<code>fields_get</code>, akses eksplisit AccessError?</li>
+      <li><code>groups</code> pada tombol = visibilitas?</li>
+      <li>cek <code>has_group</code> di method untuk membatalkan?</li>
+      <li><code>groups</code> pada menu = visibilitas, ACL yang menjaga model?</li>
+      <li>superuser / <code>sudo()</code> melewati field groups?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Tombol status yang aman</h2>
+<p>File lengkap: <a href="../lab/m06-security/sinar_service/models/service_request.py">models/service_request.py</a> (<code>_check_can_act</code>, <code>action_*</code>, <code>manager_note</code>), <a href="../lab/m06-security/sinar_service/views/service_request_views.xml">views/service_request_views.xml</a> (tombol manajer, <code>company_id</code>, tab Catatan manajer), <a href="../lab/m06-security/sinar_service/views/sinar_service_menus.xml">views/sinar_service_menus.xml</a> (menu ber-<code>groups</code>), dan <a href="../lab/m06-security/sinar_service/models/res_partner.py">models/res_partner.py</a> (field ber-<code>groups</code>). Ini akhir modul Security: bandingkan dengan <code>diff -ru m05-view m06-security</code>. Lanjutkan dari lab 0023 di <code>odoo shell</code>:</p>
+<pre><code>Req = env['sinar.service.request']
+budi = env['res.users'].search([('login', '=', 'budi')])
+mine = Req.search([('subject', '=', "Genset mati")])
+other = Req.search([('subject', '=', "Panel trip")])
+mine.with_user(budi).action_start()
+other.with_user(budi).action_start()
+mine.with_user(budi).write({'state': 'draft'})
+mine.with_user(budi).manager_note
+'manager_note' in Req.with_user(budi).fields_get(), 'manager_note' in Req.fields_get()
+env.cr.rollback()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari kode lab dan source 19.0; setiap baris error ditulis terpisah, teksnya dipotong)</p>
+<pre class="output"><code>True
+odoo.exceptions.AccessError: Uh-oh! Looks like you have stumbled upon some top-secret records. ...
+odoo.exceptions.AccessError: You are not allowed to modify 'Permintaan Servis' (sinar.service.request) records. ...
+odoo.exceptions.AccessError: You do not have enough rights to access the field "manager_note" on Permintaan Servis (sinar.service.request). ...
+(False, True)</code></pre>
+<p>Baris kedua: <code>_check_can_act</code> menolak tugas milik admin sebelum <code>sudo()</code> sempat menulis. Baris ketiga: <code>write</code> langsung ditolak ACL teknisi (1,0,0,0), jadi satu-satunya jalan mengubah status adalah tombol. Di shell, pengecualian menghentikan baris itu saja; di UI atau RPC, seluruh transaksi dibatalkan. <code>env.cr.rollback()</code> membuang perubahan lab ini. Di UI, login sebagai Budi (beri password di Settings → Users): menu Konfigurasi, tombol Batalkan, dan tab Catatan manajer tidak tampil, dan form kontak tidak memunculkan tab Servis bagi user tanpa group Servis.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst">Dokumentasi Odoo 19.0, Security in Odoo</a>, bagian "Field Access" dan "Security Pitfalls". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0025-review-logic-view.html">Review 3 (0025)</a>: modul Logic ORM dan View &amp; UI diuji bersama. Modul Security ini diuji di Review 4 (0034), bersama modul Alur bisnis.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Security") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5973-L5997">[1] Odoo 19.0 source: models.py, sudo</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L291-L310">[2] Odoo 19.0 docs: Restrict access to data, Bypassing Security</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5999-L6007">[3] Odoo 19.0 source: models.py, with_user</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L214-L243">[4] Odoo 19.0 source: environments.py, company (tanpa pemeriksaan dalam sudo)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[5] Odoo 19.0 source: fields.py, compute_sudo default</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L124-L125">[6] Odoo 19.0 source: fields.py, parameter groups</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L168-L189">[7] Odoo 19.0 docs: Security in Odoo, Field Access</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3374-L3434">[8] Odoo 19.0 source: models.py, _has_field_access dan _check_field_access</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3349-L3372">[9] Odoo 19.0 source: models.py, fields_get</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L288-L293">[10] Odoo 19.0 source: sale_order.py, tag_ids dengan groups</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L455-L497">[11] Odoo 19.0 docs: Restrict access to data, Visibility != security</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2177-L2191">[12] Odoo 19.0 source: ir_model.py, IrModelAccess.check</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L71">[13] Odoo 19.0 source: service/model.py, get_public_method</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L202-L224">[14] Odoo 19.0 docs: Security in Odoo, Unsafe Public Methods</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L313-L366">[15] Odoo 19.0 docs: Restrict access to data, Programmatically checking security</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L1050-L1099">[16] Odoo 19.0 source: res_users.py, has_groups dan has_group</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4106-L4139">[17] Odoo 19.0 source: models.py, check_access, has_access, _filtered_access</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L212-L221">[18] Odoo 19.0 docs: Security in Odoo, contoh method publik dan privat</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L56-L64">[19] Odoo 19.0 docs: ORM changelog, 18.0</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4166-L4198">[20] Odoo 19.0 source: models.py, check_access_rights dkk. (deprecated)</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0023-record-rule-dan-multi-company.html" rel="prev">← 0023 · Record rule dan multi-company (company_id, check_company)</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0025-review-logic-view.html" rel="next">0025 · Review 3: Logic ORM + View &amp; UI →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0024.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0023 · Record rule dan multi-company (company_id, check_company)</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0023 · Odoo · Modul Security · ±20 menit + lab baca</div>
+  <h1>Record rule dan multi-company (company_id, check_company)</h1>
+  <p class="subtitle">ACL dari lesson 0022 menjawab "boleh membaca model ini?", tetapi belum "record yang mana?". Budi sebagai Teknisi kini bisa membaca semua permintaan servis, termasuk tugas teknisi lain dan, kalau CV Sinar Teknik membuka cabang, data cabang itu. Record rule membatasinya per record.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis record rule (<code>domain_force</code> dengan <code>user</code> dan <code>company_ids</code>), memprediksi hasil gabungan rule global dan rule group, dan menyiapkan model untuk multi-company dengan <code>company_id</code>, <code>_check_company_auto</code>, dan <code>check_company=True</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0022-groups-dan-acl.html">lesson 0022</a>: group Teknisi dan Manajer Servis, dan ACL per group. Ingat urutannya: ACL dulu (model), baru record rule (record).</p>
+
+<h2>1. Record rule: <code>ir.rule</code></h2>
+<p>Record rule adalah syarat yang harus dipenuhi sebuah record agar operasi diizinkan, dievaluasi sesudah ACL. Kalau tidak ada rule untuk model dan operasi itu, akses diberikan (<em>default-allow</em>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L82-L90">[1]</a></sup> Field-nya: <code>model_id</code>, <code>groups</code>, <code>domain_force</code> (domain sebagai teks Python), dan <code>perm_read/write/create/unlink</code> yang semuanya default <code>True</code>. Rule tanpa <code>groups</code> otomatis <code>global</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L15-L35">[2]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L52-L56">[3]</a></sup></p>
+<pre><code>&lt;data noupdate="1"&gt;
+    &lt;record id="sinar_service_request_technician_rule" model="ir.rule"&gt;
+        &lt;field name="name"&gt;Permintaan servis: tugas sendiri&lt;/field&gt;
+        &lt;field name="model_id" ref="model_sinar_service_request"/&gt;
+        &lt;field name="domain_force"&gt;[('user_id', '=', user.id)]&lt;/field&gt;
+        &lt;field name="groups" eval="[Command.link(ref('group_sinar_service_technician'))]"/&gt;
+    &lt;/record&gt;
+    &lt;record id="sinar_service_request_manager_rule" model="ir.rule"&gt;
+        &lt;field name="name"&gt;Permintaan servis: semua&lt;/field&gt;
+        &lt;field name="model_id" ref="model_sinar_service_request"/&gt;
+        &lt;field name="domain_force"&gt;[(1, '=', 1)]&lt;/field&gt;
+        &lt;field name="groups" eval="[Command.link(ref('group_sinar_service_manager'))]"/&gt;
+    &lt;/record&gt;
+&lt;/data&gt;</code></pre>
+<p><code>domain_force</code> dievaluasi dengan variabel <code>user</code> (recordset user saat ini), <code>company_id</code> (id company aktif), <code>company_ids</code> (id semua company yang sedang diaktifkan user), dan modul <code>time</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L37-L50">[4]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L113-L144">[5]</a></sup> Perhatikan arti <code>perm_*</code> yang berbeda dari ACL: di rule, <code>perm_read</code> = <code>False</code> berarti rule ini <em>tidak diperiksa</em> untuk baca, bukan "baca dilarang". Polanya persis Sales: "Personal Orders" untuk <code>group_sale_salesman</code> dan "All Orders" <code>[(1,'=',1)]</code> untuk group di atasnya. <code>noupdate="1"</code> mencegah rule yang diubah admin ditimpa saat <code>-u</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/security/ir_rules.xml#L42-L55">[6]</a></sup></p>
+
+<h2>2. Cara rule digabung</h2>
+<p>Untuk satu model dan operasi, Odoo mengumpulkan rule aktif yang global atau milik group user, lalu menggabungkan domainnya:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L141-L173">[7]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L146-L166">[8]</a></sup></p>
+<pre><code>domain akhir = Domain.AND([global_1, global_2, ..., Domain.OR([group_1, group_2, ...])])
+# global  : SEMUA harus terpenuhi, menambah rule global selalu mempersempit
+# group   : SALAH SATU cukup, menambah rule group bisa memperluas (di dalam batas global)</code></pre>
+<p>Manajer Servis meng-imply Teknisi, jadi rule "tugas sendiri" juga berlaku untuknya. Tanpa rule "semua" untuk group manajer, manajer hanya melihat tugasnya sendiri. Dengan rule itu, OR kedua domain = semua record. Rule multi-company di bagian 3 bersifat global, jadi tetap membatasi manajer.</p>
+<p>Akibat di ORM berbeda menurut operasi. <code>search</code> menambahkan domain rule ke query, sehingga record yang dilarang <strong>diam-diam tidak muncul</strong>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5370-L5396">[9]</a></sup> Membaca atau menulis record terlarang secara langsung (mis. <code>browse(id)</code> lalu membaca field) memeriksa rule dan melempar <code>AccessError</code> yang dibuka dengan kalimat "Uh-oh! Looks like you have stumbled upon some top-secret records."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4141-L4166">[10]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L208-L222">[11]</a></sup> Dalam mode superuser tidak ada rule yang diambil sama sekali.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L113-L122">[12]</a></sup></p>
+
+<h2>3. Multi-company</h2>
+<p>Satu database Odoo bisa berisi beberapa company, dan user yang punya akses ke beberapa company bisa mengaktifkan beberapa sekaligus di pemilih company.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L13-L28">[13]</a></sup> Pilihan itu dibawa web client sebagai context <code>allowed_company_ids</code>: <code>self.env.company</code> = elemen pertama, <code>self.env.companies</code> = semuanya, dan nilai <code>company_ids</code> di rule diambil dari <code>env.companies</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L214-L280">[14]</a></sup> Model yang datanya milik satu company butuh tiga hal:</p>
+<ol>
+  <li><strong>Field <code>company_id</code></strong>, wajib, default fungsi <code>lambda self: self.env.company</code>, seperti <code>sale.order</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L61-L64">[15]</a></sup> Di view, tampilkan dengan <code>groups="base.group_multi_company"</code> supaya user satu company tidak melihatnya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L143-L190">[16]</a></sup></li>
+  <li><strong>Rule global</strong> <code>[('company_id', 'in', company_ids)]</code>, pola <code>sale_order_comp_rule</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/security/ir_rules.xml#L4-L9">[17]</a></sup> Untuk record yang boleh dipakai bersama, tambahkan <code>('company_id', '=', False)</code> dengan OR.</li>
+  <li><strong>Konsistensi relasi</strong>: <code>_check_company_auto = True</code> di model dan <code>check_company=True</code> di field relasional. Setiap <code>create</code>/<code>write</code> lalu memanggil <code>_check_company()</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L451-L455">[18]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4522-L4523">[19]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4749-L4750">[20]</a></sup></li>
+</ol>
+<pre><code>class ServiceRequest(models.Model):
+    _name = 'sinar.service.request'
+    _check_company_auto = True
+
+    company_id = fields.Many2one('res.company', string="Company", required=True, index=True,
+                                 default=lambda self: self.env.company)
+    partner_id = fields.Many2one('res.partner', string="Pelanggan", required=True,
+                                 ondelete='restrict', check_company=True)
+    product_id = fields.Many2one('product.product', ondelete='restrict', check_company=True)
+    user_id = fields.Many2one('res.users', string="Teknisi", check_company=True)</code></pre>
+<p><code>check_company=True</code> juga menambahkan domain otomatis di dropdown, sehingga hanya record company yang sama atau tanpa company yang ditawarkan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L130-L160">[21]</a></sup> Kalau tetap ada relasi lintas company (lewat kode atau impor), <code>_check_company</code> melempar <code>UserError</code> yang dibuka dengan "Uh-oh! You’ve got some company inconsistencies here:".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4015-L4104">[22]</a></sup> Arti "company yang sama" bisa di-override per model: <code>res.users</code> memeriksa <code>company_ids</code> user, dan <code>res.partner</code> juga menerima kontak milik company induk.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L169-L173">[23]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_partner.py#L190-L192">[24]</a></sup> Docs mengingatkan: <code>company_id</code> sendiri tidak diberi <code>check_company</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L100-L139">[25]</a></sup></p>
+<p>Baris suku cadang tidak punya company sendiri. Lab memberinya <code>company_id = fields.Many2one(related='request_id.company_id', store=True)</code>, pola <code>sale.order.line</code>, supaya rule multi-company baris cukup memakai kolomnya sendiri.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L42-L44">[26]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> sebuah addon menulis rule multi-company dengan <code>groups</code> = <code>base.group_user</code>, "supaya hanya berlaku untuk karyawan". Belakangan addon lain menambah rule group "lihat semua" <code>[(1,'=',1)]</code> untuk supervisor. Karena keduanya rule group, domainnya di-OR, dan supervisor tiba-tiba melihat data semua cabang. Tutorial 19.0 memperingatkan hal ini: rule multi-company sebaiknya global, kalau tidak rule lain bisa melewatinya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L432-L436">[27]</a></sup> Perbaikannya: hapus <code>groups</code> dari rule company.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Record rule</h2>
+  <div class="quiz" data-bank-lesson="0023" data-bank-topic="sec-record-rule" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Multi-company</h2>
+  <div class="quiz" data-bank-lesson="0023" data-bank-topic="sec-multi-company" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: rule untuk jadwal kunjungan</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0034.</p>
+  <blockquote>"Tulis kode: model <code>sinar.service.visit</code> punya <code>technician_id</code> (Many2one <code>res.users</code>) dan <code>company_id</code>. Teknisi hanya boleh melihat dan mengubah kunjungan miliknya; Manajer Servis melihat semua; tidak ada yang boleh melihat data company yang tidak aktif. Tulis record rule-nya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>&lt;data noupdate="1"&gt;
+    &lt;record id="sinar_service_visit_comp_rule" model="ir.rule"&gt;
+        &lt;field name="name"&gt;Kunjungan: multi-company&lt;/field&gt;
+        &lt;field name="model_id" ref="model_sinar_service_visit"/&gt;
+        &lt;field name="domain_force"&gt;[('company_id', 'in', company_ids)]&lt;/field&gt;
+    &lt;/record&gt;
+    &lt;record id="sinar_service_visit_technician_rule" model="ir.rule"&gt;
+        &lt;field name="name"&gt;Kunjungan: milik sendiri&lt;/field&gt;
+        &lt;field name="model_id" ref="model_sinar_service_visit"/&gt;
+        &lt;field name="domain_force"&gt;[('technician_id', '=', user.id)]&lt;/field&gt;
+        &lt;field name="groups" eval="[Command.link(ref('group_sinar_service_technician'))]"/&gt;
+    &lt;/record&gt;
+    &lt;record id="sinar_service_visit_manager_rule" model="ir.rule"&gt;
+        &lt;field name="name"&gt;Kunjungan: semua&lt;/field&gt;
+        &lt;field name="model_id" ref="model_sinar_service_visit"/&gt;
+        &lt;field name="domain_force"&gt;[(1, '=', 1)]&lt;/field&gt;
+        &lt;field name="groups" eval="[Command.link(ref('group_sinar_service_manager'))]"/&gt;
+    &lt;/record&gt;
+&lt;/data&gt;</code></pre>
+    <p>"Rule company global, tanpa <code>groups</code>, sehingga di-AND dengan semua rule lain. Rule teknisi memakai variabel <code>user</code>. Manajer meng-imply teknisi, jadi butuh rule group <code>[(1,'=',1)]</code>; rule group di-OR, hasilnya semua record, tapi tetap dibatasi rule company. Semua di <code>noupdate</code>. ACL tetap harus ada; rule hanya mempersempit."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>rule company tanpa <code>groups</code> (global) dengan <code>company_ids</code>?</li>
+      <li>rule teknisi <code>[('technician_id', '=', user.id)]</code> dengan <code>groups</code> Teknisi?</li>
+      <li>rule manajer <code>[(1, '=', 1)]</code> karena manajer juga Teknisi?</li>
+      <li>global di-AND, group di-OR?</li>
+      <li><code>noupdate="1"</code>?</li>
+      <li>rule tidak menggantikan ACL (ACL tetap diperlukan)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Data cabang tercampur</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Admin yang mengaktifkan company Jakarta dan Surabaya sekaligus membuat permintaan servis Jakarta, lalu memilih pelanggan milik Surabaya. Apa yang mencegah ini di lab m06, dan apa yang membuat teknisi Jakarta tidak melihat permintaan Surabaya?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Dua mekanisme berbeda. Konsistensi relasi: model punya <code>_check_company_auto = True</code> dan <code>partner_id</code> ber-<code>check_company=True</code>. Dropdown sudah menyaring ke company record atau tanpa company, dan kalau tetap dipaksa, <code>create</code>/<code>write</code> memanggil <code>_check_company</code> yang melempar UserError 'company inconsistencies'. Visibilitas: rule global <code>[('company_id', 'in', company_ids)]</code>; <code>company_ids</code> berasal dari company yang diaktifkan user (<code>allowed_company_ids</code>), jadi teknisi yang hanya punya Jakarta tidak melihat record Surabaya. Default <code>company_id</code> = <code>self.env.company</code>, company pertama yang aktif."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>_check_company_auto = True</code>?</li>
+      <li><code>check_company=True</code> pada <code>partner_id</code> (dan domain dropdown)?</li>
+      <li>UserError dari <code>_check_company</code> saat create/write?</li>
+      <li>rule global <code>company_id in company_ids</code>?</li>
+      <li><code>company_ids</code> = company yang diaktifkan (<code>allowed_company_ids</code>)?</li>
+      <li>default <code>company_id</code> dari <code>self.env.company</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Teknisi hanya melihat tugasnya</h2>
+<p>File lengkap: <a href="../lab/m06-security/sinar_service/security/sinar_service_security.xml">security/sinar_service_security.xml</a> (enam rule di blok <code>noupdate</code>), <a href="../lab/m06-security/sinar_service/models/service_request.py">models/service_request.py</a> (<code>company_id</code>, <code>_check_company_auto</code>, <code>check_company</code>), dan <a href="../lab/m06-security/sinar_service/models/service_line.py">models/service_line.py</a> (<code>company_id</code> related). Saat <code>-u</code> menambah kolom wajib <code>company_id</code>, baris lama diisi nilai default, yaitu company utama.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3143-L3166">[28]</a></sup> Lanjutkan dari lab 0022 (user Budi sudah ada) di <code>odoo shell</code>:</p>
+<pre><code>budi = env['res.users'].search([('login', '=', 'budi')])
+cust = env['res.partner'].create({'name': "Toko Cahaya"})
+Req = env['sinar.service.request']
+mine = Req.create({'subject': "Genset mati", 'partner_id': cust.id, 'user_id': budi.id})
+other = Req.create({'subject': "Panel trip", 'partner_id': cust.id, 'user_id': env.user.id})
+env.invalidate_all()          # kosongkan cache: nilai yang sudah di cache tidak dibaca ulang
+as_budi = Req.with_user(budi)
+as_budi.search([('id', 'in', (mine | other).ids)]).mapped('subject')
+other.with_user(budi).has_access('read'), mine.with_user(budi).has_access('read')
+cust.with_user(budi).service_request_count
+other.with_user(budi).subject</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari rule lab dan ir_rule.py 19.0; teks error dipotong)</p>
+<pre class="output"><code>['Genset mati']
+(False, True)
+1
+odoo.exceptions.AccessError: Uh-oh! Looks like you have stumbled upon some top-secret records.
+...</code></pre>
+<p><code>search</code> menyaring diam-diam; <code>has_access</code> memeriksa ACL lalu rule pada record itu; membaca field record terlarang melempar <code>AccessError</code>. Pemeriksaan itu terjadi saat nilai diambil dari database; field yang sudah ada di cache (mis. karena record baru saja dibuat sebagai superuser) tidak diambil ulang, karena itu lab memanggil <code>env.invalidate_all()</code> dulu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3793-L3824">[31]</a></sup> <code>service_request_count</code> di kontak juga hanya menghitung tugas Budi, karena compute tak tersimpan jalan sebagai user dan <code>_read_group</code> menerapkan rule.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[29]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1906-L1910">[30]</a></sup> Untuk mencoba multi-company di UI: buat company kedua di Settings → Companies, beri admin akses ke keduanya, lalu buat permintaan sambil berganti company di pemilih kanan atas.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst">Dokumentasi Odoo 19.0, Multi-company Guidelines</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0024-sudo-dan-cek-akses.html">lesson 0024</a>: jebakan <code>sudo()</code>, field <code>groups</code>, dan cek akses di method, termasuk kenapa tombol status lab memakai <code>sudo()</code> dengan aman.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Security") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L82-L90">[1] Odoo 19.0 docs: Security in Odoo, Record Rules</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L15-L35">[2] Odoo 19.0 source: ir_rule.py, field ir.rule</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L52-L56">[3] Odoo 19.0 source: ir_rule.py, _compute_global</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L37-L50">[4] Odoo 19.0 source: ir_rule.py, _eval_context</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L113-L144">[5] Odoo 19.0 docs: Security in Odoo, domain_force dan perm_*</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/security/ir_rules.xml#L42-L55">[6] Odoo 19.0 source: sale ir_rules.xml, Personal Orders dan All Orders</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L141-L173">[7] Odoo 19.0 source: ir_rule.py, _compute_domain</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L146-L166">[8] Odoo 19.0 docs: Security in Odoo, Global rules versus group rules</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5370-L5396">[9] Odoo 19.0 source: models.py, _search dan domain rule</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4141-L4166">[10] Odoo 19.0 source: models.py, _check_access</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L208-L222">[11] Odoo 19.0 source: ir_rule.py, _make_access_error</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_rule.py#L113-L122">[12] Odoo 19.0 source: ir_rule.py, _get_rules (superuser)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L13-L28">[13] Odoo 19.0 docs: Multi-company Guidelines, pengantar</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L214-L280">[14] Odoo 19.0 source: environments.py, company dan companies</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L61-L64">[15] Odoo 19.0 source: sale_order.py, company_id</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L143-L190">[16] Odoo 19.0 docs: Multi-company Guidelines, Default company dan Views</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/security/ir_rules.xml#L4-L9">[17] Odoo 19.0 source: sale ir_rules.xml, sale_order_comp_rule</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L451-L455">[18] Odoo 19.0 source: models.py, _check_company_auto</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4522-L4523">[19] Odoo 19.0 source: models.py, write memanggil _check_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4749-L4750">[20] Odoo 19.0 source: models.py, create memanggil _check_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L130-L160">[21] Odoo 19.0 source: fields_relational.py, domain check_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4015-L4104">[22] Odoo 19.0 source: models.py, _check_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L169-L173">[23] Odoo 19.0 source: res_users.py, _check_company_domain</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_partner.py#L190-L192">[24] Odoo 19.0 source: res_partner.py, check_company_domain_parent_of</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L100-L139">[25] Odoo 19.0 docs: Multi-company Guidelines, Multi-company consistency</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L42-L44">[26] Odoo 19.0 source: sale_order_line.py, company_id related</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L432-L436">[27] Odoo 19.0 docs: Restrict access to data, Multi-company security</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3143-L3166">[28] Odoo 19.0 source: models.py, _init_column</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[29] Odoo 19.0 source: fields.py, compute_sudo default</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1906-L1910">[30] Odoo 19.0 source: models.py, _read_group memeriksa akses</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3793-L3824">[31] Odoo 19.0 source: models.py, fetch</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0022-groups-dan-acl.html" rel="prev">← 0022 · res.groups dan ir.model.access.csv</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0024-sudo-dan-cek-akses.html" rel="next">0024 · Jebakan sudo, field groups, dan cek akses di method →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0023.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -258,3 +258,29 @@ Operasi spec: `inside` (default), `after`, `before`, `replace` (`$0` = elemen as
 
 **`mode` (`extension` / `primary`) dan priority view turunan**:
 `extension` (default kalau ada `inherit_id`) mengubah view induk saat diminta; `primary` membuat view dasar baru dari induk. Turunan dari induk yang sama diterapkan berurutan menurut `priority`, lalu id (lesson 0021).
+
+## Security
+
+Slug topik bank soal modul ini: `sec-groups` (0022), `sec-acl` (0022), `sec-record-rule` (0023), `sec-multi-company` (0023), `sec-sudo` (0024), `sec-field-groups-check` (0024).
+
+**Group (`res.groups`)**:
+Peran user. Field penting di 19.0: `user_ids` (anggota langsung), `implied_ids` (group lain yang ikut dimiliki anggota), dan `privilege_id` ke `res.groups.privilege` (pengelompokan per aplikasi di form user). Di 18.0 masih `users` dan `category_id` (lesson 0022).
+
+**ACL (`ir.model.access.csv`)**:
+Baris `ir.model.access` yang memberi satu group hak `perm_read/write/create/unlink` atas satu model. Additive: hak user = gabungan semua barisnya, tidak ada baris yang mencabut hak. `group_id` kosong = semua user, termasuk portal/public; model tanpa ACL hanya bisa diakses superuser (lesson 0022).
+_Avoid_: baris ACL tanpa group "sementara"
+
+**Record rule (`ir.rule`)**:
+Domain (`domain_force`, dengan variabel `user`, `company_id`, `company_ids`) yang harus dipenuhi record agar operasi diizinkan, dievaluasi sesudah ACL. Rule global (tanpa `groups`) di-AND; rule group di-OR, lalu di-AND dengan rule global. `search` menyaring diam-diam; akses langsung ke record terlarang melempar `AccessError` (lesson 0023).
+
+**Multi-company (`company_id`, `_check_company_auto`, `check_company`)**:
+Model milik satu company punya `company_id` wajib (default `self.env.company`), rule global `[('company_id', 'in', company_ids)]`, dan `_check_company_auto = True` + `check_company=True` pada field relasional supaya `create`/`write` menolak relasi lintas company. `company_ids` = company yang diaktifkan user (`allowed_company_ids`) (lesson 0023).
+
+**`sudo()` / `env.su`**:
+Mode superuser: ACL, record rule, dan field `groups` dilewati, user tetap sama. Menembus batas company, menular lewat recordset, dan melewati pemeriksaan `env.company`. Pakai sesempit mungkin dan hanya sesudah memeriksa akses sendiri (lesson 0024).
+
+**Field `groups` vs `groups` di view/menu**:
+`groups=` pada field Python adalah keamanan: field dihapus dari view dan `fields_get`, akses eksplisit melempar `AccessError`. `groups` pada elemen view, menu, atau action hanya visibilitas (lesson 0024).
+
+**Cek akses di method (`check_access`, `has_group`)**:
+Method publik bisa dipanggil lewat RPC dengan id apa pun. Sebelum `sudo()` atau efek samping lain, periksa `self.env.user.has_group(...)` dan/atau `records.check_access(operation)` (ACL + rule; `has_access` dan `_filtered_access` versi boolean dan subset). Pengganti `check_access_rights`/`check_access_rule` sejak 18.0 (lesson 0024).

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0022 · res.groups dan ir.model.access.csv</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0022 · Odoo · Modul Security · ±20 menit + lab baca</div>
+  <h1>res.groups dan ir.model.access.csv</h1>
+  <p class="subtitle">Sampai snapshot m05, setiap user internal boleh membaca, mengubah, membuat, dan menghapus permintaan servis. CV Sinar Teknik butuh dua peran: teknisi yang mengerjakan tugas dan manajer yang mengatur semuanya. Di Odoo, peran adalah group, dan hak atas model diberikan ke group lewat ACL.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mendefinisikan group dengan <code>privilege_id</code> dan <code>implied_ids</code>, menulis <code>ir.model.access.csv</code> per group tanpa celah, menaruh file security di urutan <code>'data'</code> yang benar, dan menjelaskan kenapa ACL bersifat additive.
+</div>
+
+<p>Sebelumnya, di <a href="0021-view-inheritance.html">lesson 0021</a>: view turunan form kontak. Snapshot m05 memakai ACL sementara: satu baris per model untuk <code>base.group_user</code> dengan hak 1,1,1,1 (lesson 0018). Modul ini menggantinya dengan security sungguhan.</p>
+
+<h2>1. Empat lapis pemeriksaan</h2>
+<p>Setiap operasi ORM sebagai user biasa melewati beberapa lapis. Lesson ini membahas lapis pertama; record rule di lesson 0023, field <code>groups</code> dan cek di method di lesson 0024.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L8-L13">[1]</a></sup></p>
+<div class="flow">
+  <span class="box">ACL (model + operasi)</span><span class="arrow">→</span>
+  <span class="box">record rule (record mana)</span><span class="arrow">→</span>
+  <span class="box">field groups (field mana)</span><span class="arrow">→</span>
+  <span class="box">cek eksplisit di method</span>
+</div>
+<p>Semua lapis dilewati kalau environment dalam mode superuser (<code>env.su</code>, mis. hasil <code>sudo()</code>): <code>ir.model.access.check</code> langsung mengembalikan <code>True</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2177-L2191">[2]</a></sup> Itu sebabnya <code>odoo shell</code>, yang memakai superuser, tidak pernah kena error akses (lesson 0007).</p>
+
+<h2>2. Group: <code>res.groups</code></h2>
+<p>Group adalah record biasa model <code>res.groups</code>, biasanya didefinisikan di XML addon. Field yang penting di 19.0: <code>name</code>, <code>user_ids</code> (user yang dimasukkan langsung), <code>implied_ids</code> (group lain yang ikut dimiliki anggota), dan <code>privilege_id</code> ke <code>res.groups.privilege</code>, yang mengelompokkan group satu aplikasi di form user.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_groups.py#L9-L37">[3]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_groups.py#L66-L67">[4]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_groups_privilege.py#L4-L14">[5]</a></sup> Polanya sama dengan Sales: privilege "Sales", lalu group bertingkat yang masing-masing meng-<em>imply</em> tingkat di bawahnya, dan tingkat terbawah meng-imply <code>base.group_user</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/security/sales_team_security.xml#L3-L33">[6]</a></sup></p>
+<pre><code>&lt;record id="res_groups_privilege_sinar_service" model="res.groups.privilege"&gt;
+    &lt;field name="name"&gt;Servis&lt;/field&gt;
+    &lt;field name="category_id" ref="base.module_category_services"/&gt;
+&lt;/record&gt;
+&lt;record id="group_sinar_service_technician" model="res.groups"&gt;
+    &lt;field name="name"&gt;Teknisi&lt;/field&gt;
+    &lt;field name="privilege_id" ref="res_groups_privilege_sinar_service"/&gt;
+    &lt;field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/&gt;
+&lt;/record&gt;
+&lt;record id="group_sinar_service_manager" model="res.groups"&gt;
+    &lt;field name="name"&gt;Manajer Servis&lt;/field&gt;
+    &lt;field name="privilege_id" ref="res_groups_privilege_sinar_service"/&gt;
+    &lt;field name="implied_ids" eval="[Command.link(ref('group_sinar_service_technician'))]"/&gt;
+    &lt;field name="user_ids" eval="[Command.link(ref('base.user_admin'))]"/&gt;
+&lt;/record&gt;</code></pre>
+<p><code>Command</code> dan <code>ref</code> tersedia di dalam <code>eval</code> file data.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L44-L50">[7]</a></sup> Akibat <code>implied_ids</code>: Manajer Servis otomatis juga Teknisi dan user internal, sehingga semua hak Teknisi ikut dimiliki manajer. Tutorial 19.0 memakai pola yang sama (privilege, group user, group manager yang meng-imply group user).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L84-L106">[8]</a></sup></p>
+<p class="note">Halaman referensi <em>Security in Odoo</em> 19.0 masih menyebut atribut <code>category_id</code> pada <code>res.groups</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L15-L40">[9]</a></sup> Di source 19.0 field itu sudah tidak ada di <code>res.groups</code>; kategorinya pindah ke <code>res.groups.privilege</code>. Di 18.0, <code>res.groups</code> masih punya <code>users</code> dan <code>category_id</code>, jadi kode lama yang menulis <code>&lt;field name="users"&gt;</code> perlu diganti <code>user_ids</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/18.0/odoo/addons/base/models/res_users.py#L176-L191">[10]</a></sup></p>
+
+<h2>3. ACL: <code>ir.model.access.csv</code></h2>
+<p>Satu baris ACL memberi satu group hak CRUD atas satu model. Tanpa baris yang cocok untuk operasi itu, user tidak punya akses.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L42-L78">[11]</a></sup> Kolom CSV mengikuti field <code>ir.model.access</code>: <code>model_id:id</code> memakai external ID model, yaitu <code>model_</code> plus <code>_name</code> dengan titik diganti garis bawah; <code>group_id:id</code> memakai external ID group (tanpa prefiks addon kalau group-nya milik addon ini).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/04_securityintro.rst#L88-L108">[12]</a></sup></p>
+<pre><code>id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sinar_service_request_technician,...,model_sinar_service_request,group_sinar_service_technician,1,0,0,0
+access_sinar_service_request_manager,...,model_sinar_service_request,group_sinar_service_manager,1,1,1,1
+access_sinar_service_line_technician,...,model_sinar_service_line,group_sinar_service_technician,1,1,1,1
+access_sinar_service_tag_technician,...,model_sinar_service_tag,group_sinar_service_technician,1,0,0,0
+access_sinar_service_tag_manager,...,model_sinar_service_tag,group_sinar_service_manager,1,1,1,1</code></pre>
+<p>Tiga aturan yang perlu diingat:</p>
+<ul>
+  <li><strong>ACL bersifat additive.</strong> Hak user = gabungan (union) hak dari semua group-nya. Tidak ada baris yang bisa <em>mencabut</em> hak.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L51-L54">[13]</a></sup> Teknisi hanya membaca permintaan (1,0,0,0); manajer mendapat 1,1,1,1 dari barisnya sendiri. Status permintaan diubah teknisi lewat tombol, bukan <code>write</code> bebas (lesson 0024).</li>
+  <li><strong><code>group_id</code> kosong = semua user</strong>, termasuk portal dan public. Query ACL memakai <code>a.group_id IS NULL OR a.group_id IN (group user)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2157-L2176">[14]</a></sup></li>
+  <li><strong>Model tanpa ACL sama sekali</strong> tidak bisa diakses siapa pun kecuali superuser, dan saat install/upgrade Odoo menulis warning "have no access rules" berikut contoh baris CSV.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L250-L264">[15]</a></sup></li>
+</ul>
+<p>Kalau ACL menolak, <code>AccessError</code> berisi kalimat dari source, mis. untuk baca: "You are not allowed to access '%(document_kind)s' (%(document_model)s) records.", diikuti daftar group yang punya hak itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L26-L34">[16]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> seorang developer menyalin baris ACL dan lupa mengisi kolom <code>group_id:id</code>. Di database uji semua tampak normal karena yang mencoba hanya admin. Setelah portal pelanggan diaktifkan, user portal bisa membaca model itu lewat RPC, karena baris tanpa group berlaku untuk <em>setiap</em> user.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L66-L70">[17]</a></sup> Cek cepat sebelum rilis: setiap baris CSV addon punya group, dan <code>base.group_user</code> hanya dipakai kalau memang semua karyawan boleh.
+</aside>
+
+<h2>4. Urutan file dan upgrade dari m05</h2>
+<p>File di <code>'data'</code> dimuat berurutan, jadi file yang mendefinisikan group harus ada sebelum CSV yang mereferensikannya. Snapshot m06 memuat <code>security/sinar_service_security.xml</code> dulu, lalu <code>security/ir.model.access.csv</code>, lalu view dan menu. Sales memuat CSV lebih dulu karena group yang dipakai CSV-nya (<code>sales_team.group_sale_salesman</code>, dst.) berasal dari addon <code>sales_team</code> yang sudah terpasang.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__manifest__.py#L16-L19">[18]</a></sup></p>
+<p>Baris ACL lama m05 (<code>access_sinar_service_request_user</code>, dst.) tidak lagi ada di file data. Di akhir upgrade, Odoo menghapus record ber-external ID milik addon yang tidak dimuat lagi (kecuali <code>noupdate</code>), jadi hak <code>base.group_user</code> hilang dengan sendirinya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2657-L2666">[19]</a></sup></p>
+
+<aside class="note">
+  <strong>Di Odoo 20:</strong> ACL dan record rule digabung menjadi satu model <code>ir.access</code> (masuk sejak Odoo Online 19.4): satu record punya <code>model_id</code>, <code>group_id</code>, <code>operation</code> (kombinasi huruf <code>c</code>, <code>r</code>, <code>u</code>, <code>d</code>), dan <code>domain</code> opsional.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/20.0/odoo/addons/base/models/ir_access.py#L64-L81">[20]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/20.0/content/developer/reference/backend/orm/changelog.rst#L23-L27">[21]</a></sup> File <code>ir.model.access.csv</code> dan record <code>ir.rule</code> di lesson ini perlu dimigrasi saat pindah versi. Konsep group, additive, dan domain per record tetap berlaku.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Group</h2>
+  <div class="quiz" data-bank-lesson="0022" data-bank-topic="sec-groups" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — ACL</h2>
+  <div class="quiz" data-bank-lesson="0022" data-bank-topic="sec-acl" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: ACL untuk model baru</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0034.</p>
+  <blockquote>"Tulis kode: addon menambah model <code>sinar.service.visit</code> (jadwal kunjungan). Teknisi boleh membaca dan mengubah, tidak boleh membuat atau menghapus; Manajer Servis boleh semuanya. Tulis baris <code>ir.model.access.csv</code>-nya dan sebutkan di mana file itu ditaruh di manifest." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sinar_service_visit_technician,sinar.service.visit.technician,model_sinar_service_visit,group_sinar_service_technician,1,1,0,0
+access_sinar_service_visit_manager,sinar.service.visit.manager,model_sinar_service_visit,group_sinar_service_manager,1,1,1,1</code></pre>
+    <p>"Header CSV mengikuti field <code>ir.model.access</code>. <code>model_id:id</code> = <code>model_sinar_service_visit</code>: titik di <code>_name</code> jadi garis bawah. Group addon sendiri ditulis tanpa prefiks. Teknisi 1,1,0,0; manajer 1,1,1,1. Karena manajer meng-imply teknisi, baris manajer cukup menambah hak create dan unlink, tapi saya tulis lengkap supaya jelas. Tidak ada baris tanpa group. File ada di <code>security/</code>, didaftarkan di <code>'data'</code> sesudah file XML group, lalu <code>-u</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>header delapan kolom dengan <code>model_id:id</code> dan <code>group_id:id</code>?</li>
+      <li><code>model_sinar_service_visit</code> (titik jadi garis bawah)?</li>
+      <li>teknisi 1,1,0,0 dan manajer 1,1,1,1?</li>
+      <li>setiap baris punya group (kosong = semua user)?</li>
+      <li>file di <code>'data'</code> sesudah file yang mendefinisikan group?</li>
+      <li>perlu <code>-u</code> supaya CSV dimuat?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Group dan sifat additive</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Manajer ingin seorang teknisi senior tidak bisa menghapus baris suku cadang, padahal grup Teknisi punya hak unlink. Bisakah Anda menambah group baru yang mencabut hak itu? Jelaskan cara kerja ACL, <code>implied_ids</code>, dan apa yang sebaiknya dilakukan." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Tidak bisa. ACL additive: hak user adalah gabungan semua baris dari semua group-nya, termasuk group yang di-imply, dan tidak ada baris yang mencabut hak. Selama si teknisi ada di group Teknisi yang punya unlink, ia bisa menghapus. Pilihannya: pecah hak, mis. group Teknisi tanpa unlink dan group lain yang memberi unlink ke yang memang perlu; atau batasi per record dengan record rule untuk operasi unlink (lesson 0023). Ingat juga superuser dan <code>sudo()</code> melewati semuanya."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>tidak bisa mencabut hak lewat group baru?</li>
+      <li>hak = union semua baris dari semua group?</li>
+      <li>group yang di-imply (<code>implied_ids</code>) ikut dihitung?</li>
+      <li>solusi: pecah group sehingga hak unlink hanya di group tertentu?</li>
+      <li>alternatif: record rule per operasi (lesson 0023)?</li>
+      <li>superuser / <code>sudo()</code> melewati ACL?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Group Teknisi dan Manajer Servis</h2>
+<p>File lengkap: <a href="../lab/m06-security/sinar_service/security/sinar_service_security.xml">security/sinar_service_security.xml</a> (privilege, dua group, dan record rule yang dibahas lesson 0023), <a href="../lab/m06-security/sinar_service/security/ir.model.access.csv">security/ir.model.access.csv</a>, dan <a href="../lab/m06-security/sinar_service/__manifest__.py">__manifest__.py</a> (versi <code>19.0.1.4.0</code>). Arahkan mount di <code>compose.yaml</code> ke <code>./m06-security</code>, lalu:</p>
+<pre><code>docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init
+docker compose exec odoo odoo shell -d sinar</code></pre>
+<p>Di shell (superuser), buat satu user teknisi dan periksa haknya dengan <code>with_user</code> (lesson 0016):</p>
+<pre><code>from odoo.fields import Command
+tech = env.ref('sinar_service.group_sinar_service_technician')
+budi = env['res.users'].create({'name': "Budi", 'login': "budi",
+                                'group_ids': [Command.link(tech.id)]})
+budi.has_group('base.group_user'), budi.has_group('sinar_service.group_sinar_service_manager')
+Req = env['sinar.service.request'].with_user(budi)
+[Req.has_access(op) for op in ('read', 'write', 'create', 'unlink')]
+env.user.has_group('sinar_service.group_sinar_service_manager')
+env.cr.commit()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari XML, CSV, dan aturan ACL 19.0)</p>
+<pre class="output"><code>(True, False)
+[True, False, False, False]
+True</code></pre>
+<p><code>group_ids</code> adalah field group di <code>res.users</code> 19.0; <code>all_group_ids</code> memuat juga group yang di-imply, dan itulah yang dipakai <code>has_group</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L267-L269">[22]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L1082-L1114">[23]</a></sup> <code>has_access</code> pada recordset kosong memeriksa hak atas model secara umum, yaitu ACL.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4106-L4128">[24]</a></sup> <code>env.user</code> di shell adalah admin (user 2), anggota Manajer Servis lewat <code>user_ids</code>. <code>env.cr.commit()</code> menyimpan user Budi untuk lab 0023. Di UI, buka Settings → Users: group Servis tampil sebagai satu pilihan di form user.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst">Dokumentasi Odoo 19.0, Restrict access to data</a>, bagian "Groups" dan "Access Rights". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0023-record-rule-dan-multi-company.html">lesson 0023</a>: record rule supaya teknisi hanya melihat tugasnya, dan aturan multi-company.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Security") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L8-L13">[1] Odoo 19.0 docs: Security in Odoo, pengantar</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2177-L2191">[2] Odoo 19.0 source: ir_model.py, IrModelAccess.check</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_groups.py#L9-L37">[3] Odoo 19.0 source: res_groups.py, field res.groups</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_groups.py#L66-L67">[4] Odoo 19.0 source: res_groups.py, implied_ids</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_groups_privilege.py#L4-L14">[5] Odoo 19.0 source: res_groups_privilege.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sales_team/security/sales_team_security.xml#L3-L33">[6] Odoo 19.0 source: sales_team_security.xml, privilege dan group Sales</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L44-L50">[7] Odoo 19.0 source: convert.py, eval context file data</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/restrict_data_access.rst#L84-L106">[8] Odoo 19.0 docs: Restrict access to data, Groups</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L15-L40">[9] Odoo 19.0 docs: Security in Odoo, res.groups</a> ·
+  <a href="https://github.com/odoo/odoo/blob/18.0/odoo/addons/base/models/res_users.py#L176-L191">[10] Odoo 18.0 source: res_users.py, res.groups (users, category_id)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L42-L78">[11] Odoo 19.0 docs: Security in Odoo, Access Rights</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/04_securityintro.rst#L88-L108">[12] Odoo 19.0 docs: Server framework 101, Chapter 4, Access Rights</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L51-L54">[13] Odoo 19.0 docs: Security in Odoo, ACL additive</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2157-L2176">[14] Odoo 19.0 source: ir_model.py, _get_allowed_models</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L250-L264">[15] Odoo 19.0 source: loading.py, warning model tanpa ACL</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L26-L34">[16] Odoo 19.0 source: ir_model.py, pesan AccessError ACL</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L66-L70">[17] Odoo 19.0 docs: Security in Odoo, group_id kosong</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__manifest__.py#L16-L19">[18] Odoo 19.0 source: sale __manifest__.py, urutan file security</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2657-L2666">[19] Odoo 19.0 source: ir_model.py, IrModelData._process_end</a> ·
+  <a href="https://github.com/odoo/odoo/blob/20.0/odoo/addons/base/models/ir_access.py#L64-L81">[20] Odoo 20.0 source: ir_access.py, model ir.access</a> ·
+  <a href="https://github.com/odoo/documentation/blob/20.0/content/developer/reference/backend/orm/changelog.rst#L23-L27">[21] Odoo 20.0 docs: ORM changelog, Odoo Online 19.4</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L267-L269">[22] Odoo 19.0 source: res_users.py, group_ids dan all_group_ids</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L1082-L1114">[23] Odoo 19.0 source: res_users.py, has_group</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4106-L4128">[24] Odoo 19.0 source: models.py, check_access dan has_access</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0021-view-inheritance.html" rel="prev">← 0021 · View inheritance: XPath, position, priority</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0023-record-rule-dan-multi-company.html" rel="next">0023 · Record rule dan multi-company (company_id, check_company) →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0022.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -22,9 +22,9 @@ const LESSONS = {
   "0020": { file: "0020-action-menu-dan-button.html", topics: ["view-action-menu", "view-button-expr"] },
   "0021": { file: "0021-view-inheritance.html", topics: ["view-inherit-xpath", "view-priority-mode"] },
 };
-// 0018 datang dari Review 2 (0017); 0021 lanjut ke 0022 (modul Security), yang belum ada.
+// 0018 datang dari Review 2 (0017); 0021 lanjut ke 0022 (modul Security).
 const PREV_FILE = "0017-review-setup-orm.html";
-const NEXT_FILE = null;
+const NEXT_FILE = "0022-groups-dan-acl.html";
 // Kata kunci dicari di HTML mentah, jadi tag XML ditulis ter-escape (&lt;form).
 const KEYWORDS = {
   "0018": ["ir.ui.view", "&lt;form", "&lt;sheet&gt;", "&lt;group&gt;", "&lt;notebook&gt;", "&lt;page", "&lt;list", "optional=", "decoration-",

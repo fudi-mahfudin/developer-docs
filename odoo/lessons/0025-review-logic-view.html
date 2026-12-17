@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0025 · Review 3: Logic ORM + View &amp; UI</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0025 · Odoo · Review · ±20 menit · seam penguasaan</div>
+  <h1>Review 3: Logic ORM + View &amp; UI</h1>
+  <p class="subtitle">Tanpa materi baru: soal kuis dan lisan dari modul Logic ORM dan View &amp; UI, ditambah dua topik Review 2 yang ditarik ulang, diacak bersama (interleaving).</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> keluar dengan daftar jujur topik Logic ORM (0013–0016) dan View &amp; UI (0018–0021) yang <em>benar-benar menempel</em>, plus cek ulang dua topik Setup dan ORM dasar dari Review 2, sebelum masuk modul Alur bisnis.
+</div>
+
+<p class="note">
+  Review ini <strong>sengaja tertunda satu modul</strong>: modul Logic ORM diuji setelah modul View &amp; UI, dan modul View &amp; UI diuji setelah Anda menyelesaikan Security (0022–0024). Jeda itu membuat skornya mengukur ingatan (retensi), bukan hafalan beberapa menit sebelumnya. Tanpa materi baru dan tanpa lab. Modul Security sendiri diuji di Review 4 (0034).
+</p>
+
+<h2>Aturan main</h2>
+<ol>
+  <li><strong>Jangan buka catatan, lesson, lab, reference, atau tab lain.</strong> Yang diuji adalah kemampuan menulis logika ORM dan view Odoo tanpa contekan. Kalau Anda mengintip, hasilnya tidak berarti.</li>
+  <li><strong>Soal kuis:</strong> pilih satu jawaban. Ada tepat satu soal kuis untuk setiap topik di pool: 8 topik Logic ORM, 8 topik View &amp; UI, dan 2 topik Review 2 (18 topik = 18 kuis), jadi setiap topik diuji minimal sekali.</li>
+  <li><strong>Soal lisan:</strong> jawab dengan suara keras (±60–90 detik, boleh direkam di ponsel) <em>sebelum</em> membuka checklist, lalu centang hanya poin yang benar-benar Anda sebut. Untuk soal "tulis kode", tulis jawabannya di kertas dulu, tanpa IDE dan tanpa <code>odoo shell</code>.</li>
+  <li><strong>Kriteria lulus per topik:</strong> soal kuis acak dijawab benar, dan soal lisan topik itu lulus (minimal 2/3 poin checklist dicentang, yaitu 4 dari 6). Satu kesalahan di topik itu = topik lemah.
+    Topik yang kuisnya benar tapi tidak mendapat soal lisan tampil sebagai <em>Kuis lulus, lisan belum diuji</em> dan belum dihitung lulus.</li>
+</ol>
+
+<p class="note">
+  Urutan soal mengikuti seed yang tampil di bawah. Tombol "Acak ulang" membuat set baru, tapi kerjakan <strong>set pertama</strong> sampai selesai sebelum mengacak ulang; hasil set pertama itulah yang dilaporkan.
+  Untuk mengulang set yang sama nanti, tambahkan <code>?seed=NNN</code> di URL. Hanya 3 soal lisan yang ditarik, jadi topik lain bisa diuji lewat <code>?seed=</code> berbeda di sesi berikutnya.
+</p>
+
+<h2>Topik yang ditarik ulang dari Review 2</h2>
+<p>
+  Aturan track: topik lemah review sebelumnya, ditambah beberapa topik yang sudah lulus dipilih acak, ikut lagi di review berikutnya lewat <code>data-topics</code>. Saat halaman ini ditulis, belum ada baris "Topik lemah Odoo 0017" di <code>odoo/NOTES.md</code>, jadi dua topik dipilih acak: <code>setup-install-upgrade</code> (kapan <code>-i</code>, kapan <code>-u</code>, kapan cukup restart; dipakai di setiap lab) dan <code>orm-domain</code> (domain dan objek <code>Domain</code>, dasar record rule di modul Security).
+  Kalau Anda sudah melaporkan hasil Review 2 dan ada topik lemah, minta agent mengganti isi <code>data-topics</code> di bawah dengan slug lemah itu (dan memuat bank soal asalnya) sebelum mengerjakan review ini.
+</p>
+
+<!--
+  Pengaturan review (cara agent mengubahnya):
+  - data-lessons = lesson modul yang diuji (semua topiknya ikut): modul 4 Logic ORM (0013–0016) dan modul 5 View & UI (0018–0021).
+  - data-topics = topik Review 2 yang ditarik ulang: slug dari baris "Topik lemah Odoo 0017" di odoo/NOTES.md, atau (kalau belum ada)
+    beberapa topik setup-/orm- acak. Bank asal setiap topik di sini juga harus dimuat sebagai <script> (sekarang 0006 dan 0012).
+  - data-mc = jumlah topik kuis di pool (sekarang 8 logic- + 8 view- + 2 tarikan = 18), supaya draw() menarik tepat satu kuis per topik.
+    Hitung ulang bila data-topics atau bank soal modul itu berubah; tests/odoo/review.test.js memeriksanya.
+  - data-oral = 3, supaya review muat ±20 menit.
+-->
+<div class="review" data-title="Review 3: Logic ORM + View &amp; UI" data-lessons="0013,0014,0015,0016,0018,0019,0020,0021"
+     data-topics="setup-install-upgrade,orm-domain" data-mc="18" data-oral="3"></div>
+
+<section class="exercise">
+  <h2>Setelah selesai: laporkan hasilnya ke agent</h2>
+  <ol>
+    <li>Setelah semua soal dijawab, ringkasan per topik muncul di bawah soal terakhir.</li>
+    <li>Tekan <strong>Salin</strong> (atau blok teks di kotak ringkasan), lalu <strong>tempel ke agent</strong> di terminal, misalnya:
+      <em>"Ini hasil review 0025 Odoo, tolong dicatat."</em></li>
+    <li>Agent menulis learning record "sudah dikuasai" di <code>odoo/learning-records/</code> <strong>hanya untuk topik yang lulus</strong> (kuis benar dan lisan lulus), dengan seed dan skor sebagai bukti.
+      Topik <em>Kuis lulus, lisan belum diuji</em> dicatat di NOTES saja, tanpa learning record.</li>
+    <li>Topik yang lemah dicatat sebagai baris "Topik lemah Odoo 0025: …" di <code>odoo/NOTES.md</code>, lalu dimasukkan ke <code>data-topics</code> Review 4 (0034) supaya diuji lagi bersama modul Security dan Alur bisnis.</li>
+  </ol>
+  <p class="note">Hanya hasil review 0008, 0017, 0025, 0034, 0042, dan 0050 yang dicatat sebagai bukti penguasaan Odoo. Skor kuis di lesson biasa tidak dihitung.</p>
+</section>
+
+<h2>Kalau ada topik lemah</h2>
+<p>
+  Jangan baca ulang seluruh modul. Buka hanya lesson yang sesuai: compute, <code>store</code>, <code>inverse</code>, dan <code>search</code> di <a href="0013-compute-field.html">0013</a>, default dan onchange di <a href="0014-default-dan-onchange.html">0014</a>, constraint dan error di <a href="0015-constraint-dan-error.html">0015</a>, override CRUD dan context di <a href="0016-override-crud-dan-context.html">0016</a>, form dan list di <a href="0018-form-dan-list-view.html">0018</a>, search view dan kanban di <a href="0019-search-view-dan-kanban.html">0019</a>, action, menu, dan tombol di <a href="0020-action-menu-dan-button.html">0020</a>, view inheritance di <a href="0021-view-inheritance.html">0021</a>. Untuk topik tarikan: <a href="0006-anatomi-addon.html">0006</a> dan <a href="0012-domain-dan-read-group.html">0012</a>.
+  Baca ulang bagian Lab (baca)-nya bersama snapshot <code>odoo/lab/m04-logic-orm/</code> atau <code>odoo/lab/m05-view/</code>, tutup, lalu jelaskan dengan suara keras. Ringkasan API ORM ada di <a href="../reference/orm-cheatsheet.html">ORM cheatsheet</a>, tapi buka hanya sesudah review selesai.
+</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Logic ORM", "View &amp; UI", "Setup &amp; anatomi addon", dan "ORM dasar") · Indeks: <a href="../index.html">semua lesson Odoo</a></p>
+
+<p class="ask">Ada yang belum jelas setelah review? Tanyakan ke agent di terminal, misalnya: "Kenapa onchange tidak jalan saat create dari kode?", "Buatkan soal latihan tambahan untuk topik view-inherit-xpath."</p>
+
+<nav class="lesson-nav">
+  <a href="0024-sudo-dan-cek-akses.html" rel="prev">← 0024 · Jebakan sudo, field groups, dan cek akses di method</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0026 · Quote-to-cash: dari quotation sampai invoice (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0006.js"></script>
+<script src="../assets/questions/0012.js"></script>
+<script src="../assets/questions/0013.js"></script>
+<script src="../assets/questions/0014.js"></script>
+<script src="../assets/questions/0015.js"></script>
+<script src="../assets/questions/0016.js"></script>
+<script src="../assets/questions/0018.js"></script>
+<script src="../assets/questions/0019.js"></script>
+<script src="../assets/questions/0020.js"></script>
+<script src="../assets/questions/0021.js"></script>
+<script src="../../assets/review.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>
