@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
-const { ROOT, TRACKS, pages } = require("../helpers");
+const { ROOT, TRACKS, pages, tersediaCount } = require("../helpers");
 const CRUMB = '<main>\n<nav class="crumb"><a href="../index.html">← Indeks</a></nav>\n';
 
 TRACKS.forEach(track => {
@@ -21,7 +21,7 @@ TRACKS.forEach(track => {
   const references = pages(track, "reference");
 
   test(`${track}: every lesson and reference opens with the crumb back to the track index`, () => {
-    assert.ok(lessons.length > 0, `${track}: tidak ada lesson`);
+    if (tersediaCount(track) > 0) assert.ok(lessons.length > 0, `${track}: index menandai lesson tersedia tapi tidak ada halaman lesson`);
     [...lessons, ...references].forEach(({ page, html }) =>
       assert.ok(html.includes(CRUMB), `${page}: crumb "← Indeks" harus tepat setelah <main>`));
   });

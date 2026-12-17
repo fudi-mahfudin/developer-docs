@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indeks lesson · Odoo development dengan Python</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  ol.lessons { list-style: none; padding: 0; margin: .4rem 0 0; }
+  ol.lessons li { display: flex; gap: .8rem; align-items: baseline; padding: .45rem 0; border-bottom: 1px solid var(--rule); }
+  ol.lessons .num { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .8rem; color: var(--muted); min-width: 2.6rem; }
+  ol.lessons .title { flex: 1; }
+  ol.lessons li::after { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+  ol.lessons li.tersedia::after { content: "tersedia"; color: var(--ok); }
+  ol.lessons li.segera::after { content: "segera"; color: var(--muted); }
+  ol.lessons li.segera .title { color: var(--muted); }
+  ol.lessons li.seam .title::after { content: " · seam penguasaan"; font-size: .8rem; color: var(--accent); font-style: italic; }
+</style>
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Semua track</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Indeks · 51 lesson · ±20 menit baca per lesson (+ lab baca) · self-paced</div>
+  <h1>Odoo development dengan Python</h1>
+  <p class="subtitle">Dari Python untuk Odoo sampai addon siap produksi di Odoo 19.0 Community: ORM, view, security, alur bisnis, kustomisasi Sales dan Inventory, report, dan test. Setiap lesson teknis diakhiri Lab (baca): walkthrough kode yang hanya untuk dibaca. Rencana: <a href="ROADMAP.md">ROADMAP</a> · Tujuan: <a href="MISSION.md">MISSION</a></p>
+</header>
+
+<p class="note">
+  Hanya hasil review 0008, 0017, 0025, 0034, 0042, dan 0050 yang dicatat sebagai bukti penguasaan. Kuis di lesson lain adalah feedback cepat.
+  Lab (baca) tidak dihitung dalam ±20 menit. Kode lengkap lab ada di folder <code>lab/</code>; cara membacanya (dan opsi menjalankannya di Docker) di <a href="lab/README.md">lab/README.md</a>.
+</p>
+
+<!--
+  Cara mengubah status: ganti SATU baris <li> lesson Anda saja.
+    segera   : <li class="segera"><span class="num">NNNN</span><span class="title">Judul</span></li>
+    tersedia : <li class="tersedia"><span class="num">NNNN</span><a class="title" href="lessons/NNNN-slug.html">Judul</a></li>
+  Pertahankan class "seam" untuk 0008, 0017, 0025, 0034, 0042, 0050. Biarkan baris kosong di antara <li> supaya branch paralel tidak bentrok saat merge.
+-->
+
+<h2>Modul 1 · Python untuk Odoo</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0001</span><span class="title">Class, atribut kelas vs instance, self, dan dunder dasar</span></li>
+
+<li class="segera"><span class="num">0002</span><span class="title">Inheritance, MRO, super() kooperatif, dan mixin</span></li>
+
+<li class="segera"><span class="num">0003</span><span class="title">Decorator, closure, @property, @classmethod, @staticmethod</span></li>
+
+<li class="segera"><span class="num">0004</span><span class="title">Comprehension, dict/set, datetime, exception, logging, dan package</span></li>
+
+</ol>
+
+<h2>Modul 2 · Setup &amp; anatomi addon</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0005</span><span class="title">Docker Compose (image resmi + PostgreSQL 16), odoo.conf, bind mount, --dev</span></li>
+
+<li class="segera"><span class="num">0006</span><span class="title">Anatomi addon: __manifest__.py, folder standar, addons_path, -i/-u, --dev</span></li>
+
+<li class="segera"><span class="num">0007</span><span class="title">Mode developer, odoo shell lewat docker compose exec, log, dan debugpy (opsional)</span></li>
+
+</ol>
+
+<h2>Review 1</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0008</span><span class="title">Review 1: Python untuk Odoo</span></li>
+
+</ol>
+
+<h2>Modul 3 · ORM dasar</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0009</span><span class="title">models.Model, _name, _order, _rec_name, dan field dasar</span></li>
+
+<li class="segera"><span class="num">0010</span><span class="title">Many2one, One2many, Many2many, dan ondelete</span></li>
+
+<li class="segera"><span class="num">0011</span><span class="title">Recordset dan CRUD: create, search, browse, write, unlink, env</span></li>
+
+<li class="segera"><span class="num">0012</span><span class="title">Domain dan Domain API, dot path, search_count, _read_group</span></li>
+
+</ol>
+
+<h2>Modul 4 · Logic ORM</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0013</span><span class="title">Compute field: @api.depends, store, inverse, search</span></li>
+
+<li class="segera"><span class="num">0014</span><span class="title">Default dan @api.onchange vs compute</span></li>
+
+<li class="segera"><span class="num">0015</span><span class="title">models.Constraint, @api.constrains, ValidationError vs UserError</span></li>
+
+<li class="segera"><span class="num">0016</span><span class="title">Override create/write/unlink, context, with_context, sudo, with_company</span></li>
+
+</ol>
+
+<h2>Review 2</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0017</span><span class="title">Review 2: Setup &amp; anatomi addon + ORM dasar</span></li>
+
+</ol>
+
+<h2>Modul 5 · View &amp; UI</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0018</span><span class="title">Form dan list view, widget</span></li>
+
+<li class="segera"><span class="num">0019</span><span class="title">Search view, filter, group by, dan kanban</span></li>
+
+<li class="segera"><span class="num">0020</span><span class="title">Action window, menu, button type="object", ekspresi invisible/readonly/required</span></li>
+
+<li class="segera"><span class="num">0021</span><span class="title">View inheritance: XPath, position, priority</span></li>
+
+</ol>
+
+<h2>Modul 6 · Security</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0022</span><span class="title">res.groups dan ir.model.access.csv</span></li>
+
+<li class="segera"><span class="num">0023</span><span class="title">Record rule dan multi-company (company_id, check_company)</span></li>
+
+<li class="segera"><span class="num">0024</span><span class="title">Jebakan sudo, field groups, dan cek akses di method</span></li>
+
+</ol>
+
+<h2>Review 3</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0025</span><span class="title">Review 3: Logic ORM + View &amp; UI</span></li>
+
+</ol>
+
+<h2>Modul 7 · Alur bisnis Odoo</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0026</span><span class="title">Quote-to-cash: dari quotation sampai invoice</span></li>
+
+<li class="segera"><span class="num">0027</span><span class="title">Procure-to-pay: dari RFQ sampai vendor bill</span></li>
+
+<li class="segera"><span class="num">0028</span><span class="title">Inventory: lokasi, gudang, picking, stock.move, reordering rule, route</span></li>
+
+<li class="segera"><span class="num">0029</span><span class="title">Accounting dari sisi developer: account.move, journal, pajak, payment, rekonsiliasi</span></li>
+
+</ol>
+
+<h2>Modul 8 · Kustomisasi app standar</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0030</span><span class="title">_inherit menambah field ke model standar, _inherits delegasi</span></li>
+
+<li class="segera"><span class="num">0031</span><span class="title">Override method bisnis Sales dengan super()</span></li>
+
+<li class="segera"><span class="num">0032</span><span class="title">Extend view standar: XPath ke form Sales dan Inventory</span></li>
+
+<li class="segera"><span class="num">0033</span><span class="title">Hook Inventory: picking, move, _action_done, metode _prepare_*</span></li>
+
+</ol>
+
+<h2>Review 4</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0034</span><span class="title">Review 4: Security + Alur bisnis Odoo</span></li>
+
+</ol>
+
+<h2>Modul 9 · Workflow &amp; integrasi</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0035</span><span class="title">Wizard dengan TransientModel</span></li>
+
+<li class="segera"><span class="num">0036</span><span class="title">Data XML, noupdate, demo, ir.sequence, dan cron</span></li>
+
+<li class="segera"><span class="num">0037</span><span class="title">mail.thread, tracking, activity, dan chatter</span></li>
+
+<li class="segera"><span class="num">0038</span><span class="title">Controller HTTP/jsonrpc dan XML-RPC/JSON-RPC eksternal</span></li>
+
+</ol>
+
+<h2>Modul 10 · Report &amp; testing</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0039</span><span class="title">QWeb PDF report dan extend report standar</span></li>
+
+<li class="segera"><span class="num">0040</span><span class="title">TransactionCase, Form, tagged, dan menjalankan test di container</span></li>
+
+<li class="segera"><span class="num">0041</span><span class="title">Debugging dan profiling: log SQL, profiler, N+1, prefetch</span></li>
+
+</ol>
+
+<h2>Review 5</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0042</span><span class="title">Review 5: Kustomisasi app standar + Workflow &amp; integrasi</span></li>
+
+</ol>
+
+<h2>Modul 11 · Produksi</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0043</span><span class="title">Compose dev vs produksi: --workers, proxy_mode, volume, secret, reverse proxy</span></li>
+
+<li class="segera"><span class="num">0044</span><span class="title">Versi manifest, migration script pre/post, upgrade, backup/restore</span></li>
+
+<li class="segera"><span class="num">0045</span><span class="title">Mengenal OWL: asset bundle dan patch widget sederhana</span></li>
+
+</ol>
+
+<h2>Modul 12 · Kasus nyata</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0046</span><span class="title">Kasus: diskon di atas batas butuh approval manajer</span></li>
+
+<li class="segera"><span class="num">0047</span><span class="title">Kasus: larangan stok negatif per gudang</span></li>
+
+<li class="segera"><span class="num">0048</span><span class="title">Kasus: nomor dokumen custom per cabang</span></li>
+
+<li class="segera"><span class="num">0049</span><span class="title">Kasus: field tambahan wajib muncul di PDF invoice</span></li>
+
+</ol>
+
+<h2>Review 6</h2>
+<ol class="lessons">
+
+<li class="segera seam"><span class="num">0050</span><span class="title">Review 6: Report &amp; testing + Produksi</span></li>
+
+</ol>
+
+<h2>Penutup · capstone</h2>
+<ol class="lessons">
+
+<li class="segera"><span class="num">0051</span><span class="title">Capstone: latihan desain addon untuk klien fiktif di kertas, lalu walkthrough solusi (pengecualian durasi)</span></li>
+
+</ol>
+
+<p class="note">Modul Kasus nyata tidak punya review terpisah: modul ini diuji lewat capstone 0051.</p>
+
+<p>Istilah: <a href="GLOSSARY.md">GLOSSARY.md</a> · Sumber: <a href="RESOURCES.md">RESOURCES.md</a></p>
+
+</main>
+</body>
+</html>

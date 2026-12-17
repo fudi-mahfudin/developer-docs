@@ -1,0 +1,42 @@
+# Lab (baca): addon CV Sinar Teknik untuk Odoo 19.0
+
+Folder ini berisi kode lengkap yang dibahas di bagian **Lab (baca)** setiap lesson teknis. Lab **hanya untuk dibaca**: lesson menampilkan potongan kode, dan file utuhnya ada di sini. Menjalankannya di Docker boleh, tetapi tidak wajib, dan durasinya tidak dihitung dalam ±20 menit lesson.
+
+**Kode di folder ini belum dijalankan** di Odoo sungguhan oleh penulis materi. Ketepatannya dijaga lewat sitasi ke dokumentasi dan source Odoo 19.0 di lesson, plus cek sintaks otomatis (`py_compile` untuk `.py`, parse untuk `.xml`). Contoh output di lesson berlabel "ilustrasi". Kalau hasil di mesin Anda berbeda, source 19.0 yang benar; laporkan ke agent.
+
+Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Addon utamanya `sinar_service` (permintaan servis/garansi); kustomisasi Sales dan Inventory ada di addon terpisah (`sinar_sale`, `sinar_stock`), satu kebutuhan satu addon.
+
+## Isi folder ini
+
+| Path | Isi |
+|---|---|
+| `compose.yaml` | service `odoo` (`odoo:19.0-20261215`) dan `db` (`postgres:16`), untuk yang ingin mencoba |
+| `odoo.conf` | config server, di-mount ke `/etc/odoo/odoo.conf` |
+| `m01-python/` | skrip Python kecil untuk modul 1 (dijalankan dengan `python3` biasa, tanpa Odoo) |
+| `m02-setup/`, `m03-orm-dasar/`, … | snapshot di **akhir** tiap modul teknis, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
+| `kasus/<addon>/` | satu addon kecil per kasus nyata (modul 12) |
+| `capstone-brief.md`, `capstone-solusi/` | brief capstone dan contoh solusinya (terpisah, buka setelah mencoba sendiri) |
+
+## Cara membaca snapshot
+
+1. Buka snapshot modul yang sedang dipelajari, mis. `m03-orm-dasar/`. Isinya **keadaan semua addon di akhir modul itu**, bukan hanya file yang berubah.
+2. Mulai dari `__manifest__.py` setiap addon: `depends` menunjukkan addon apa yang dibutuhkan, `data` menunjukkan urutan file XML/CSV dimuat.
+3. Lanjut ke `__init__.py` lalu `models/`, kemudian `security/`, `views/`, dan `tests/`.
+4. Untuk melihat apa yang berubah di satu modul, bandingkan dua snapshot berurutan, mis. `diff -ru m02-setup m03-orm-dasar`.
+
+## Opsional: menjalankannya di Docker
+
+Butuh Docker dengan Compose. Image `odoo:19.0-20261215` tersedia untuk amd64 dan arm64v8 (dicek di Docker Hub 2026-12-17), jadi juga jalan di Mac Apple Silicon. Sumber image: [Docker Hub `odoo`](https://hub.docker.com/_/odoo) dan [Dockerfile 19.0](https://github.com/odoo/docker/blob/master/19.0/Dockerfile).
+
+1. Di `compose.yaml`, arahkan bind mount `./m02-setup:/mnt/extra-addons` ke snapshot yang ingin dicoba.
+2. Jalankan dari folder ini: `docker compose up -d`, lalu buka `http://localhost:8069` dan buat database lewat database manager (centang "Demo data" kalau lab membutuhkannya; sejak 18.3 data demo tidak dimuat secara default).
+3. `command: ["--", "--dev=all"]` meneruskan `--dev=all` ke `odoo`: entrypoint image menjalankan `odoo` dengan argumen sesudah `--` ([entrypoint.sh](https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh)).
+
+| Perintah | Kegunaan |
+|---|---|
+| `docker compose run --rm odoo -- -d sinar -i sinar_service --with-demo --stop-after-init` | buat DB `sinar` dengan data demo dan pasang addon |
+| `docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init` | upgrade addon setelah mengubah kode atau XML |
+| `docker compose exec odoo odoo shell -d sinar` | REPL Python dengan `env` siap pakai |
+| `http://localhost:8069/odoo?debug=1` | buka UI dengan mode developer |
+
+Catatan: `--dev=reload` lewat bind mount di Docker Desktop macOS belum tentu andal mendeteksi perubahan file. Kalau tidak jalan, `docker compose restart odoo`.

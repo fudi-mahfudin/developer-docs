@@ -1,0 +1,31 @@
+# Lingkungan lab Odoo 19.0 (opsional, lihat README.md). Tidak dijalankan oleh penulis materi.
+# Tag bertanggal supaya bisa diulang: odoo:19.0-20261215 adalah tag terbaru per 2026-12-17 (amd64 dan arm64v8).
+# Ganti "./m02-setup" dengan snapshot modul yang ingin dicoba.
+services:
+  odoo:
+    image: odoo:19.0-20261215
+    depends_on:
+      - db
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo
+    volumes:
+      - ./m02-setup:/mnt/extra-addons
+      - ./odoo.conf:/etc/odoo/odoo.conf
+      - odoo-data:/var/lib/odoo
+    command: ["--", "--dev=all"]
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: postgres
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  odoo-data:
+  db-data:

@@ -8,7 +8,7 @@ const { createBank } = require("../assets/bank.js");
 
 const ROOT = path.join(__dirname, "..");
 // Every track folder. A new track is added here once, for all cross-track page tests.
-const TRACKS = ["sysdesign", "nodejs", "soledev"];
+const TRACKS = ["sysdesign", "nodejs", "soledev", "odoo"];
 
 // HTML pages of one track folder, e.g. pages("nodejs", "lessons") -> [{ page: "nodejs/lessons/x.html", html }].
 const pages = (track, sub) => {
@@ -19,6 +19,10 @@ const pages = (track, sub) => {
     html: fs.readFileSync(path.join(dir, f), "utf8"),
   }));
 };
+// Lessons a track index marks as tersedia. A new track starts with none, so the cross-track page tests only
+// demand lesson pages once its index lists one (a track index lists every lesson, tersedia or segera; comments may hold the <li> template).
+const tersediaCount = track =>
+  (fs.readFileSync(path.join(ROOT, track, "index.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "").match(/<li class="tersedia\b/g) || []).length;
 // Question files of a track live in <track>/assets/questions/NNNN.js. Tests reach them through
 // forTrack("<track>"); there is no default track.
 const questionFile = (n, track) => path.join(ROOT, track, "assets", "questions", `${n}.js`);
@@ -165,4 +169,4 @@ function forTrack(track) {
   };
 }
 
-module.exports = { ROOT, TRACKS, pages, forTrack, words, assertEqualOptionWords, assertAnswerPositionsVary, assertOralFormat, assertCitesNumbered };
+module.exports = { ROOT, TRACKS, pages, tersediaCount, forTrack, words, assertEqualOptionWords, assertAnswerPositionsVary, assertOralFormat, assertCitesNumbered };

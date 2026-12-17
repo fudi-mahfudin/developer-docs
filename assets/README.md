@@ -120,7 +120,7 @@ Satu baris `<li>` per lesson. Saat lesson selesai, ganti hanya baris lesson itu 
 ## Test
 
 ```sh
-node --test                          # dari root repo; menjalankan semua *.test.js di tests/{shared,sysdesign,nodejs,soledev}/, tanpa npm
+node --test                          # dari root repo; menjalankan semua *.test.js di tests/{shared,sysdesign,nodejs,soledev,odoo}/, tanpa npm
 node --test "tests/nodejs/*.test.js"  # satu track saja: pakai glob, bukan folder (node --test tests/nodejs/ memperlakukan folder sebagai file dan gagal)
 ```
 

@@ -10,7 +10,7 @@ Lima label bawaan (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-h
 
 ### Domain docs
 
-Multi-context: `GLOSSARY-MAP.md` di root menunjuk `sysdesign/GLOSSARY.md` (track system design), `nodejs/GLOSSARY.md` (track Node.js + NestJS), dan `soledev/GLOSSARY.md` (track sole developer di perusahaan non-tech). `docs/adr/` di root. Struktur: satu folder per track (`sysdesign/`, `nodejs/`, `soledev/`); komponen bersama di `assets/` (aturan halaman: `assets/README.md`), test di `tests/{shared,sysdesign,nodejs,soledev}/`. Konvensi track: `docs/adr/0001-konvensi-track.md`. See `docs/agents/domain.md`.
+Multi-context: `GLOSSARY-MAP.md` di root menunjuk `sysdesign/GLOSSARY.md` (track system design), `nodejs/GLOSSARY.md` (track Node.js + NestJS), `soledev/GLOSSARY.md` (track sole developer di perusahaan non-tech), dan `odoo/GLOSSARY.md` (track Odoo development dengan Python, dengan lab di `odoo/lab/`). `docs/adr/` di root. Struktur: satu folder per track (`sysdesign/`, `nodejs/`, `soledev/`, `odoo/`); komponen bersama di `assets/` (aturan halaman: `assets/README.md`), test di `tests/{shared,sysdesign,nodejs,soledev,odoo}/`. Konvensi track: `docs/adr/0001-konvensi-track.md`. See `docs/agents/domain.md`.
 
 ### PWA
 
