@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No. kontrak di form invoice. Anchor div name="due_date" dicek di addons/account/views/account_move_views.xml 19.0
+     (view_move_form, muncul sekali). readonly sesudah draft: PDF yang sudah dikirim tidak dibuat ulang otomatis. -->
+<odoo>
+    <record id="view_move_form_contract" model="ir.ui.view">
+        <field name="name">account.move.form.sinar.contract</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='due_date']" position="after">
+                <field name="sinar_contract_required" invisible="1"/>
+                <field name="sinar_contract_ref" readonly="state != 'draft'"
+                       invisible="move_type not in ('out_invoice', 'out_refund')"
+                       required="sinar_contract_required and move_type in ('out_invoice', 'out_refund')"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

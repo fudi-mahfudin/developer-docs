@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0050 · Review 6: Report &amp; testing + Produksi</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0050 · Odoo · Review · ±20 menit · seam penguasaan</div>
+  <h1>Review 6: Report &amp; testing + Produksi</h1>
+  <p class="subtitle">Tanpa materi baru: soal kuis dan lisan dari modul Report &amp; testing dan Produksi, ditambah dua topik Review 5 yang ditarik ulang, diacak bersama (interleaving). Ini review terakhir track Odoo.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> keluar dengan daftar jujur topik Report &amp; testing (0039–0041) dan Produksi (0043–0045) yang <em>benar-benar menempel</em>, plus cek ulang dua topik Kustomisasi dan Workflow dari Review 5, sebelum capstone 0051.
+</div>
+
+<p class="note">
+  Review ini <strong>sengaja tertunda satu modul</strong>: modul Report &amp; testing diuji setelah modul Produksi, dan modul Produksi diuji setelah Anda menyelesaikan Kasus nyata (0046–0049). Jeda itu membuat skornya mengukur ingatan (retensi), bukan hafalan beberapa menit sebelumnya. Tanpa materi baru dan tanpa lab. Modul Kasus nyata tidak punya review terpisah; keempat kasusnya diuji di capstone 0051. Ini review terakhir track Odoo.
+</p>
+
+<h2>Aturan main</h2>
+<ol>
+  <li><strong>Jangan buka catatan, lesson, lab, reference, atau tab lain.</strong> Yang diuji adalah kemampuan membuat report dan test, men-debug, dan membawa addon ke produksi tanpa contekan. Kalau Anda mengintip, hasilnya tidak berarti.</li>
+  <li><strong>Soal kuis:</strong> pilih satu jawaban. Ada tepat satu soal kuis untuk setiap topik di pool: 6 topik Report &amp; testing, 6 topik Produksi, dan 2 topik Review 5 (14 topik = 14 kuis), jadi setiap topik diuji minimal sekali.</li>
+  <li><strong>Soal lisan:</strong> jawab dengan suara keras (±60–90 detik, boleh direkam di ponsel) <em>sebelum</em> membuka checklist, lalu centang hanya poin yang benar-benar Anda sebut. Untuk soal "tulis kode", tulis jawabannya di kertas dulu, tanpa IDE dan tanpa <code>odoo shell</code>.</li>
+  <li><strong>Kriteria lulus per topik:</strong> soal kuis acak dijawab benar, dan soal lisan topik itu lulus (minimal 2/3 poin checklist dicentang, yaitu 4 dari 6). Satu kesalahan di topik itu = topik lemah.
+    Topik yang kuisnya benar tapi tidak mendapat soal lisan tampil sebagai <em>Kuis lulus, lisan belum diuji</em> dan belum dihitung lulus.</li>
+</ol>
+
+<p class="note">
+  Urutan soal mengikuti seed yang tampil di bawah. Tombol "Acak ulang" membuat set baru, tapi kerjakan <strong>set pertama</strong> sampai selesai sebelum mengacak ulang; hasil set pertama itulah yang dilaporkan.
+  Untuk mengulang set yang sama nanti, tambahkan <code>?seed=NNN</code> di URL. Hanya 3 soal lisan yang ditarik, jadi topik lain bisa diuji lewat <code>?seed=</code> berbeda di sesi berikutnya.
+</p>
+
+<h2>Topik yang ditarik ulang dari Review 5</h2>
+<p>
+  Aturan track: topik lemah review sebelumnya, ditambah beberapa topik yang sudah lulus dipilih acak, ikut lagi di review berikutnya lewat <code>data-topics</code>. Saat halaman ini ditulis, belum ada baris "Topik lemah Odoo 0042" di <code>odoo/NOTES.md</code>, jadi dua topik dipilih: <code>cust-view-xpath</code> (XPath ke view standar, dipakai lagi di report invoice turunan lesson 0049) dan <code>wf-sequence-cron</code> (<code>ir.sequence</code> dan cron, dasar nomor dokumen per cabang di lesson 0048).
+  Kalau Anda sudah melaporkan hasil Review 5 dan ada topik lemah, minta agent mengganti isi <code>data-topics</code> di bawah dengan slug lemah itu (dan memuat bank soal asalnya) sebelum mengerjakan review ini.
+</p>
+
+<!--
+  Pengaturan review (cara agent mengubahnya):
+  - data-lessons = lesson modul yang diuji (semua topiknya ikut): modul 10 Report &amp; testing (0039–0041) dan modul 11 Produksi (0043–0045).
+  - data-topics = topik Review 5 yang ditarik ulang: slug dari baris "Topik lemah Odoo 0042" di odoo/NOTES.md, atau (kalau belum ada)
+    beberapa topik cust-/wf- acak. Bank asal setiap topik di sini juga harus dimuat sebagai <script> (sekarang 0032 dan 0036).
+  - data-mc = jumlah topik kuis di pool (sekarang 6 rt- + 6 prod- + 2 tarikan = 14), supaya draw() menarik tepat satu kuis per topik.
+    Hitung ulang bila data-topics atau bank soal modul itu berubah; tests/odoo/review.test.js memeriksanya.
+  - data-oral = 3, supaya review muat ±20 menit.
+-->
+<div class="review" data-title="Review 6: Report &amp; testing + Produksi" data-lessons="0039,0040,0041,0043,0044,0045"
+     data-topics="cust-view-xpath,wf-sequence-cron" data-mc="14" data-oral="3"></div>
+
+<section class="exercise">
+  <h2>Setelah selesai: laporkan hasilnya ke agent</h2>
+  <ol>
+    <li>Setelah semua soal dijawab, ringkasan per topik muncul di bawah soal terakhir.</li>
+    <li>Tekan <strong>Salin</strong> (atau blok teks di kotak ringkasan), lalu <strong>tempel ke agent</strong> di terminal, misalnya:
+      <em>"Ini hasil review 0050 Odoo, tolong dicatat."</em></li>
+    <li>Agent menulis learning record "sudah dikuasai" di <code>odoo/learning-records/</code> <strong>hanya untuk topik yang lulus</strong> (kuis benar dan lisan lulus), dengan seed dan skor sebagai bukti.
+      Topik <em>Kuis lulus, lisan belum diuji</em> dicatat di NOTES saja, tanpa learning record.</li>
+    <li>Topik yang lemah dicatat sebagai baris "Topik lemah Odoo 0050: …" di <code>odoo/NOTES.md</code>. Karena ini review terakhir, tidak ada <code>data-topics</code> review berikutnya: minta agent membuat soal latihan tambahan untuk topik itu dan ulangi review ini dengan <code>?seed=</code> lain sebelum capstone 0051.</li>
+  </ol>
+  <p class="note">Hanya hasil review 0008, 0017, 0025, 0034, 0042, dan 0050 yang dicatat sebagai bukti penguasaan Odoo. Skor kuis di lesson biasa tidak dihitung.</p>
+</section>
+
+<h2>Kalau ada topik lemah</h2>
+<p>
+  Jangan baca ulang seluruh modul. Buka hanya lesson yang sesuai: report QWeb PDF di <a href="0039-qweb-pdf-report.html">0039</a>, <code>TransactionCase</code>, <code>Form</code>, dan menjalankan test di <a href="0040-transactioncase-dan-form.html">0040</a>, debugging dan profiling di <a href="0041-debugging-dan-profiling.html">0041</a>, compose produksi di <a href="0043-compose-dev-vs-produksi.html">0043</a>, migration script dan backup di <a href="0044-migration-upgrade-backup.html">0044</a>, OWL dan asset bundle di <a href="0045-owl-asset-dan-patch.html">0045</a>. Untuk topik tarikan: <a href="0032-extend-view-standar.html">0032</a> dan <a href="0036-data-xml-sequence-cron.html">0036</a>.
+  Baca ulang bagian Lab (baca)-nya bersama snapshot <code>odoo/lab/m10-report-testing/</code> atau <code>odoo/lab/m11-produksi/</code>, tutup, lalu jelaskan dengan suara keras. Perintah harian ada di <a href="../reference/setup-lab.html">reference setup lab</a>, tapi buka hanya sesudah review selesai.
+</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Report &amp; testing", "Produksi", "Kustomisasi app standar", dan "Workflow &amp; integrasi") · Indeks: <a href="../index.html">semua lesson Odoo</a></p>
+
+<p class="ask">Ada yang belum jelas setelah review? Tanyakan ke agent di terminal, misalnya: "Kenapa migration script post, bukan pre, untuk mengisi field baru?", "Buatkan soal latihan tambahan untuk topik rt-n-plus-one."</p>
+
+<nav class="lesson-nav">
+  <a href="0049-kasus-field-wajib-pdf-invoice.html" rel="prev">← 0049 · Kasus: field tambahan wajib muncul di PDF invoice</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0051 · Capstone: latihan desain addon untuk klien fiktif di kertas, lalu walkthrough solusi (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0032.js"></script>
+<script src="../assets/questions/0036.js"></script>
+<script src="../assets/questions/0039.js"></script>
+<script src="../assets/questions/0040.js"></script>
+<script src="../assets/questions/0041.js"></script>
+<script src="../assets/questions/0043.js"></script>
+<script src="../assets/questions/0044.js"></script>
+<script src="../assets/questions/0045.js"></script>
+<script src="../../assets/review.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

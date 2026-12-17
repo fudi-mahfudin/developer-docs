@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Penanda di tab Invoicing kontak. Anchor property_account_position_id dicek di addons/account/views/partner_view.xml
+     19.0 (view_partner_property_form: field itu muncul sekali, grup Fiscal Information). -->
+<odoo>
+    <record id="view_partner_property_form_contract" model="ir.ui.view">
+        <field name="name">res.partner.form.sinar.contract</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="account.view_partner_property_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='property_account_position_id']" position="after">
+                <field name="sinar_contract_required"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No. kontrak di baris informasi PDF invoice, sesudah kolom Reference. Anchor div name="reference" dicek di
+     addons/account/views/report_invoice.xml 19.0 (di dalam div#informations, yang tampil kalau invoice_date terisi;
+     _post mengisi invoice_date invoice penjualan yang kosong). -->
+<odoo>
+    <template id="report_invoice_document" inherit_id="account.report_invoice_document">
+        <xpath expr="//div[@name='reference']" position="after">
+            <div class="col" t-if="o.sinar_contract_ref" name="sinar_contract_ref">
+                <strong>No. Kontrak</strong>
+                <div t-field="o.sinar_contract_ref">K-2026-001</div>
+            </div>
+        </xpath>
+    </template>
+</odoo>

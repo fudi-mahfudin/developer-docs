@@ -25,6 +25,8 @@ const REVIEWS = [
 
   { num: "0042", title: "Review 5", sources: [...lessonRange(30, 33), ...lessonRange(35, 38)], prefixes: ["cust-", "wf-"], prev: "0041", next: "Review 6 (0050)" },
 
+  // Review terakhir: tidak ada review sesudahnya, topik lemah dilatih ulang sebelum capstone 0051 (tiket 13).
+  { num: "0050", title: "Review 6", sources: [...lessonRange(39, 41), ...lessonRange(43, 45)], prefixes: ["rt-", "prod-"], prev: "0049", next: null },
 ];
 
 REVIEWS.forEach(({ num, title, sources, prefixes, prev, next }) => {
@@ -87,7 +89,11 @@ REVIEWS.forEach(({ num, title, sources, prefixes, prev, next }) => {
     assert.match(html, /odoo\/learning-records\//);
     assert.match(html, /odoo\/NOTES\.md/);
     assert.match(html, new RegExp(`Topik lemah Odoo ${num}`));
-    assert.ok(html.includes(`data-topics</code> ${next}`), `topik lemah diteruskan ke data-topics ${next}`);
+    if (next) assert.ok(html.includes(`data-topics</code> ${next}`), `topik lemah diteruskan ke data-topics ${next}`);
+    else {
+      assert.match(html, /review terakhir/, "review terakhir menyebut dirinya review terakhir");
+      assert.match(html, /capstone 0051/, "topik lemah review terakhir dilatih ulang sebelum capstone 0051");
+    }
     assert.doesNotMatch(html, /<h2>Lab \(baca\)/, "review tidak punya lab");
   });
 
@@ -128,4 +134,12 @@ test("odoo review 0042 carries Review 4 topics in data-topics and explains why",
   const topics = ((html.match(/<div class="review"[^>]*data-topics="([^"]*)"/) || [])[1] || "").split(",").filter(Boolean);
   assert.ok(topics.length >= 2 && topics.every(t => /^(sec|flow)-/.test(t)), `data-topics 0042: ${topics}`);
   assert.match(html, /Topik lemah Odoo 0034/);
+});
+
+// Tiket 13: Review 6 menarik ulang topik Review 5 (lemah, atau acak cust-/wf- kalau belum ada hasil) lewat data-topics.
+test("odoo review 0050 carries Review 5 topics in data-topics and explains why", () => {
+  const html = fs.readFileSync(path.join(ROOT, TRACK, "lessons", lessonFile("0050")), "utf8");
+  const topics = ((html.match(/<div class="review"[^>]*data-topics="([^"]*)"/) || [])[1] || "").split(",").filter(Boolean);
+  assert.ok(topics.length >= 2 && topics.every(t => /^(cust|wf)-/.test(t)), `data-topics 0050: ${topics}`);
+  assert.match(html, /Topik lemah Odoo 0042/);
 });

@@ -21,10 +21,11 @@ const LESSONS = {
   "0046": { file: "0046-kasus-approval-diskon.html", topics: ["kasus-approval-diskon", "kasus-hook-konfirmasi"], addon: "sinar_discount_approval" },
   "0047": { file: "0047-kasus-stok-negatif-per-gudang.html", topics: ["kasus-stok-negatif", "kasus-constraint-quant"], addon: "sinar_stock_no_negative" },
   "0048": { file: "0048-kasus-nomor-dokumen-per-cabang.html", topics: ["kasus-sequence-cabang", "kasus-penomoran-dokumen"], addon: "sinar_branch_sequence" },
+  "0049": { file: "0049-kasus-field-wajib-pdf-invoice.html", topics: ["kasus-field-invoice", "kasus-pdf-invoice"], addon: "sinar_invoice_contract" },
 };
 // 0046 datang dari 0045 (modul Produksi); sesudah 0049 adalah Review 6 (0050).
 const PREV_FILE = "0045-owl-asset-dan-patch.html";
-const NEXT_FILE = null;
+const NEXT_FILE = "0050-review-report-testing-produksi.html";
 // Kata kunci dicari di HTML mentah.
 const KEYWORDS = {
   "0046": ["fiktif", "discount", "_confirmation_error_message", "action_confirm", "_validate_order", "UserError",
@@ -37,6 +38,11 @@ const KEYWORDS = {
   "0048": ["fiktif", "ir.sequence", "next_by_code", "with_company", "company_id", "parent_id", "Branches",
     "%(range_year)s", "use_date_range", "padding", "sale.order", "sequence.mixin", "journal", "WH/OUT", "sudo",
     "models.Constraint", "_(\"New\")", "noupdate", "-i sinar_branch_sequence"],
+  "0049": ["fiktif", "account.move", "_post", "is_sale_document", "commercial_partner_id", "UserError",
+    "account.report_invoice_document", "inherit_id", "//div[@name='reference']", "t-field", "t-if",
+    "id=\"informations\"", "invoice_date", "account.account_invoices", "invoice_pdf_report_file", "button_draft",
+    "_get_fields_to_detach", "invoice_template_pdf_report_id", "_get_name_invoice_report", "copy=", "_reverse_moves",
+    "readonly=\"state != 'draft'\"", "_render_qweb_html", "-i sinar_invoice_contract"],
 };
 // -----------------------------------------------------------------------------------------------------------------
 
@@ -360,4 +366,56 @@ test("0048 sinar_branch_sequence: tests cover the branch number, prefix update, 
   assert.match(src, /SO\/SBY\/2026\/0001/);
   assert.match(src, /assertRaises\(IntegrityError\)/);
   assert.match(src, /mute_logger\('odoo\.sql_db'\)/);
+});
+
+// --- 0049: field wajib di PDF invoice ----------------------------------------------------------------------------
+const INV = "sinar_invoice_contract";
+
+test("0049 sinar_invoice_contract: contract ref on account.move, required per customer at posting time", { skip }, () => {
+  assert.deepEqual(addon(INV).manifest.depends, ["account"]);
+  const partner = byName(INV, "res.partner");
+  assert.equal(partner.fields.sinar_contract_required.type, "Boolean");
+  const move = byName(INV, "account.move");
+  const ref = move.fields.sinar_contract_ref;
+  assert.equal(ref.type, "Char");
+  assert.notEqual(ref.kwargs.copy, false, "ikut disalin ke credit note (_reverse_moves memakai copy_data)");
+  assert.equal(move.fields.sinar_contract_required.kwargs.related, "commercial_partner_id.sinar_contract_required");
+  const post = move.methods._post;
+  assert.ok(post, "override _post");
+  assert.match(post.src, /def _post\(self, soft=True\)/);
+  assert.match(post.src, /is_sale_document\(\)/);
+  assert.match(post.src, /raise UserError/);
+  assert.match(post.src, /return super\(\)\._post\(soft\)/);
+  assert.ok(post.src.indexOf("raise UserError") < post.src.indexOf("super()._post"), "cek sebelum super: belum ada nomor yang terpakai");
+  assert.ok(!move.methods.action_post, "action_post tidak di-override: _post dipakai semua jalur posting");
+  assert.ok(!Object.values(move.fields).some(f => f.kwargs.required === true), "tidak required di ORM: draft tanpa nomor kontrak tetap boleh disimpan");
+});
+
+// Anchor dicek ke source 19.0: account/views/report_invoice.xml (div name="reference" di #informations),
+// account/views/account_move_views.xml (div name="due_date" sekali di view_move_form),
+// account/views/partner_view.xml (property_account_position_id sekali di view_partner_property_form).
+test("0049 sinar_invoice_contract: report and form extensions sit at verified anchors", { skip }, () => {
+  const t = tpl(INV, "report_invoice_document");
+  assert.equal(t.inherit_id, "account.report_invoice_document");
+  assert.match(t.arch, /<xpath expr="\/\/div\[@name='reference'\]" position="after">/);
+  assert.match(t.arch, /t-if="o\.sinar_contract_ref"/);
+  assert.match(t.arch, /t-field="o\.sinar_contract_ref"/);
+  assert.doesNotMatch(t.arch, /t-raw|t-esc/);
+  const f = rec(INV, "view_move_form_contract");
+  assert.equal(f.fields.inherit_id, "account.view_move_form");
+  assert.match(f.arch, /<xpath expr="\/\/div\[@name='due_date'\]" position="after">/);
+  assert.match(f.arch, /<field name="sinar_contract_ref"[^>]*readonly="state != 'draft'"/);
+  const p = rec(INV, "view_partner_property_form_contract");
+  assert.equal(p.fields.inherit_id, "account.view_partner_property_form");
+  assert.match(p.arch, /<xpath expr="\/\/field\[@name='property_account_position_id'\]" position="after">/);
+});
+
+test("0049 sinar_invoice_contract: tests cover blocked posting, vendor bills, credit notes and the rendered report", { skip }, () => {
+  const classes = testSrc(INV);
+  assert.ok(classes.some(c => c.bases.includes("AccountTestInvoicingCommon")));
+  const src = classes.map(c => Object.values(c.methods).map(m => m.src).join("\n")).join("\n");
+  assert.match(src, /assertRaises\(UserError\)[\s\S]*action_post\(\)/);
+  assert.match(src, /'in_invoice'/);
+  assert.match(src, /_reverse_moves\(/);
+  assert.match(src, /_render_qweb_html\(\s*'account\.account_invoices'/);
 });

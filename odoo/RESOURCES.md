@@ -64,6 +64,8 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0001 aturan 9): dokumentasi 
   Use for: contoh addon nyata, status port ke 19.0, konvensi kode komunitas.
 - [OCA maintainer-tools](https://github.com/OCA/maintainer-tools)
   Use for: panduan gaya dan struktur addon OCA (`CONTRIBUTING.md`).
+- [OCA stock-logistics-workflow 19.0: `stock_no_negative`](https://github.com/OCA/stock-logistics-workflow/tree/19.0/stock_no_negative)
+  Use for: pembanding kasus 0047 (larangan stok negatif lewat constraint di `stock.quant`, aturan per produk/kategori/lokasi). Baca aturannya sebelum memilih antara modul OCA dan addon sendiri.
 
 ## Bacaan
 

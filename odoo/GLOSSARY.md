@@ -505,7 +505,7 @@ Kumpulan file JS/CSS/XML yang dimuat bersama, didefinisikan di kunci `'assets'` 
 
 ## Kasus nyata
 
-Slug topik bank soal modul ini: `kasus-approval-diskon` (0046), `kasus-hook-konfirmasi` (0046), `kasus-stok-negatif` (0047), `kasus-constraint-quant` (0047), `kasus-sequence-cabang` (0048), `kasus-penomoran-dokumen` (0048).
+Slug topik bank soal modul ini: `kasus-approval-diskon` (0046), `kasus-hook-konfirmasi` (0046), `kasus-stok-negatif` (0047), `kasus-constraint-quant` (0047), `kasus-sequence-cabang` (0048), `kasus-penomoran-dokumen` (0048), `kasus-field-invoice` (0049), `kasus-pdf-invoice` (0049).
 
 **Format kasus**:
 Setiap lesson modul ini: permintaan klien (fiktif) → analisis (pertanyaan yang dijawab dari source) → pilihan desain (yang dipilih + alternatif yang ditolak beserta alasannya) → solusi (satu addon kecil di `odoo/lab/kasus/<addon>/`) → "Di lapangan". Addon kasus hanya bergantung pada addon standar, jadi bisa di-mount dengan `SNAPSHOT=kasus` (lesson 0046).
@@ -533,3 +533,12 @@ _Avoid_: override `create` yang merakit nomor dari hitungan + 1 (nomor ganda saa
 
 **Penomoran dokumen**:
 Sales order: `ir.sequence` code `sale.order`. Transfer: sequence tipe operasi per gudang (prefix kode gudang, mis. `WH/OUT/`). Invoice: `sequence.mixin` per journal, bukan `ir.sequence` (lesson 0048).
+
+**Wajib saat posting (`_post`)**:
+Field yang hanya wajib untuk dokumen resmi diperiksa di override `account.move._post(soft=True)` sebelum `super()` (belum ada nomor terpakai), bukan dengan `required=True` (yang juga menolak draft otomatis). `action_post` dan posting otomatis berakhir di `_post` (lesson 0049).
+
+**PDF invoice tersimpan**:
+Saat invoice dikirim, PDF dirender sekali dan disimpan di `invoice_pdf_report_file`; unduhan PDF portal untuk invoice terposting memakai lampiran itu. `button_draft` melepasnya (`_get_fields_to_detach`), jadi perbaikan = reset ke draft, perbaiki, posting, kirim ulang. Field yang tercetak sebaiknya readonly sesudah draft (lesson 0049).
+
+**`account.report_invoice_document`**:
+Dokumen invoice standar yang dipanggil `account.report_invoice` kalau `_get_name_invoice_report()` mengembalikan nama itu (lokalisasi bisa menggantinya). Template turunan menambah kolom di `div#informations`, mis. sesudah `//div[@name='reference']`. Template PDF kustom per pelanggan/journal (`invoice_template_pdf_report_id`) bisa melewatinya (lesson 0049).

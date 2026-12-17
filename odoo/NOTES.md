@@ -19,6 +19,7 @@
 - **Teks persis:** pesan error dan format log hanya ditulis persis kalau disalin dari source 19.0 dengan sitasi ke barisnya. Selain itu diparafrasekan.
 - **Cek murah tanpa Odoo:** `tests/odoo/lab.test.js` menjalankan `python3` untuk `py_compile` semua `.py` dan mem-parse semua `.xml` di `odoo/lab/`. Test di-skip kalau `python3` tidak ada. Ini hanya cek sintaks, bukan bukti addon terinstal.
 - **Test addon juga tidak dijalankan.** Test `TransactionCase`/`Form` di `lab/m10-report-testing/*/tests/` (modul Report & testing) ditulis dengan API yang dicek ke source 19.0, tetapi belum pernah dijalankan; karena itu test jumlah query membandingkan 1 dan N record, bukan angka `assertQueryCount` pasti. Perintah menjalankannya ada di lesson 0040.
+- **Addon kasus nyata juga belum dijalankan.** `lab/kasus/<addon>/` (modul Kasus nyata, 0046–0049) masing-masing punya test (`tests/`) yang ditulis dengan API yang dicek ke source 19.0 tetapi belum pernah dijalankan; test repo hanya memeriksa struktur (`ast`, ElementTree) dan anchor XPath yang dicek ke source 19.0. Addon kasus sengaja hanya bergantung pada addon standar (tanpa `sinar_*`), supaya `SNAPSHOT=kasus` cukup untuk me-mount semuanya.
 - **Lab produksi hanya untuk dibaca.** `lab/compose.prod.yaml` dan `lab/prod/` (modul Produksi) belum pernah dijalankan; secret dan sertifikat tidak di-commit. Migration script dan patch JS di `lab/m11-produksi/` juga belum dijalankan; test hanya memeriksa struktur (`ast`, regex) dan sintaks (`py_compile`, `node --check`).
 
 ## Kotak di lesson

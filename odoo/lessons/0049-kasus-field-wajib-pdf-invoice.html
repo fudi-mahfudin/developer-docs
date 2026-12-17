@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0049 · Kasus: field tambahan wajib muncul di PDF invoice</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0049 · Odoo · Modul Kasus nyata · ±20 menit + lab baca</div>
+  <h1>Kasus: field tambahan wajib muncul di PDF invoice</h1>
+  <p class="subtitle">"Tambahkan satu field di invoice" terdengar seperti pekerjaan sepuluh menit: field, view, dan XPath di report. Kata "wajib" mengubah ceritanya. Kapan field itu wajib diisi? PDF mana yang dicetak? Apa yang terjadi pada PDF yang sudah dikirim ke pelanggan? Kasus terakhir modul ini menggabungkan report (0039) dengan aturan posting.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mewajibkan field saat posting lewat override <code>_post</code>, mencetaknya dengan template turunan <code>account.report_invoice_document</code>, menjelaskan kapan PDF invoice disimpan dan tidak dibuat ulang, dan menyebut dua jalur yang membuat XPath Anda tidak terpakai.
+</div>
+
+<p>Sebelumnya, di <a href="0048-kasus-nomor-dokumen-per-cabang.html">lesson 0048</a>: solusi terbaik ternyata data yang benar. Di sini kode memang dibutuhkan, tetapi bagian tersulitnya adalah memahami siklus hidup invoice. Dasarnya ada di lesson 0029 (<code>account.move</code>, <code>_post</code>) dan 0039 (report QWeb turunan).</p>
+
+<h2>1. Permintaan klien</h2>
+<aside class="note">
+  <strong>Kasus fiktif.</strong> CV Sinar Teknik dan permintaannya rekaan. Fakta teknisnya bersumber dari source 19.0.
+</aside>
+<blockquote>"Beberapa pelanggan proyek, seperti PT Kontraktor Jaya, menolak membayar invoice yang tidak mencantumkan nomor kontrak mereka. Kami ingin ada isian No. Kontrak di invoice, dan invoice untuk pelanggan seperti itu tidak boleh terkirim tanpa nomor kontrak. Nomor itu harus tercetak di PDF." (Manajer Keuangan, fiktif)</blockquote>
+
+<h2>2. Analisis</h2>
+<ul>
+  <li><strong>Field standar dulu.</strong> <code>account.move.ref</code> sudah ada dan tercetak sebagai "Reference" di PDF. Tetapi field itu <code>copy=False</code>, dan di invoice penjualan biasanya dipakai untuk referensi pelanggan seperti nomor PO.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L117-L121">[1]</a></sup> Nomor kontrak berbeda dari nomor PO dan berlaku untuk banyak invoice, jadi field baru masuk akal. Tetap tanyakan ke klien. Kalau ternyata yang dimaksud adalah nomor PO, field <code>ref</code> sudah cukup.</li>
+  <li><strong>"Wajib" kapan?</strong> Bukan saat menyimpan draft, tetapi saat invoice menjadi resmi, yaitu saat posting. Docstring <code>_post</code> menyebut posting memeriksa kelengkapan dokumen, dan beberapa field memang hanya wajib saat posting.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5616-L5629">[2]</a></sup> <code>action_post</code> dan posting otomatis berakhir di <code>_post</code>. "Pelanggan seperti itu" berarti ada penanda per pelanggan. Bacanya dari <code>commercial_partner_id</code>, supaya invoice yang ditujukan ke kontak anak perusahaan ikut terkena. Invoice pelanggan dikenali dengan <code>is_sale_document()</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6646">[3]</a></sup></li>
+  <li><strong>PDF mana?</strong> Action <code>account.account_invoices</code> mencetak <code>account.report_invoice_with_payments</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_report.xml#L5-L18">[4]</a></sup> Template itu memanggil <code>account.report_invoice</code>, yang memanggil <code>account.report_invoice_document</code> hanya kalau <code>_get_name_invoice_report()</code> mengembalikan nama itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/report_invoice.xml#L670-L685">[5]</a></sup> Method itu sengaja disediakan untuk diganti oleh lokalisasi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L7440-L7444">[6]</a></sup> Di dokumen standar ada baris <code>div id="informations"</code> dengan kolom bernama, seperti <code>name="reference"</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/report_invoice.xml#L124-L157">[7]</a></sup></li>
+  <li><strong>Apakah PDF dibuat ulang setiap dicetak?</strong> Tidak selalu. Saat invoice dikirim, PDF-nya disimpan sebagai lampiran di field <code>invoice_pdf_report_file</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_send.py#L418-L493">[8]</a></sup> dan dokumen resmi invoice dibaca dari lampiran itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6958-L6975">[9]</a></sup> Lampiran itu baru dilepas saat invoice dikembalikan ke draft (<code>button_draft</code> → <code>_get_fields_to_detach</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6335-L6375">[10]</a></sup></li>
+</ul>
+
+<h2>3. Pilihan desain</h2>
+<p><strong>Dipilih:</strong> Char <code>sinar_contract_ref</code> di <code>account.move</code>, penanda <code>sinar_contract_required</code> di kontak, dan override <code>_post</code> yang menolak invoice atau credit note pelanggan bertanda tanpa nomor kontrak <em>sebelum</em> <code>super()</code>, sehingga belum ada nomor invoice yang terpakai. PDF diperluas dengan template turunan <code>account.report_invoice_document</code>, sebagai kolom baru sesudah <code>//div[@name='reference']</code>. Field dibuat <code>readonly="state != 'draft'"</code> di form, karena PDF yang sudah disimpan tidak akan berubah. Field dibiarkan <code>copy</code> (default), supaya credit note dari <code>_reverse_moves</code>, yang memakai <code>copy()</code>, membawa nomor yang sama.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5536-L5564">[11]</a></sup></p>
+<p><strong>Ditolak:</strong> <code>required=True</code> di field. Draft invoice yang dibuat otomatis, misalnya dari sales order atau import, akan gagal disimpan, padahal klien hanya mensyaratkan nomor itu untuk invoice yang dikirim. Ini juga berlaku untuk semua pelanggan, bukan hanya pelanggan kontrak.</p>
+<p><strong>Ditolak:</strong> menyalin dan mengubah <code>report_invoice_document</code> sebagai template baru, atau me-<code>replace</code> seluruh baris informasi. Upgrade Odoo dan modul lain yang memperluas template asli tidak akan sampai ke salinan itu. XPath sempit sesudah satu kolom bernama adalah perubahan terkecil.</p>
+<p><strong>Ditolak:</strong> memeriksa di <code>action_post</code> atau di tombol Send. Posting otomatis dan posting massal memanggil <code>_post</code>. Pemeriksaan di tombol Send tidak menghentikan invoice yang diposting lalu diunduh manual.</p>
+<div class="flow">
+  <span class="box">draft: No. kontrak boleh kosong</span><span class="arrow">→</span>
+  <span class="box">_post: pelanggan bertanda + kosong? UserError</span><span class="arrow">→</span>
+  <span class="box">posted: field readonly</span><span class="arrow">→</span>
+  <span class="box">kirim: PDF disimpan di invoice_pdf_report_file</span>
+</div>
+
+<h2>4. Solusi</h2>
+<p>Addon <a href="../lab/kasus/sinar_invoice_contract/__manifest__.py"><code>sinar_invoice_contract</code></a> hanya bergantung pada <code>account</code>:</p>
+<pre><code>class AccountMove(models.Model):
+    _inherit = 'account.move'
+
+    sinar_contract_ref = fields.Char(string="No. kontrak", tracking=True)
+    sinar_contract_required = fields.Boolean(related='commercial_partner_id.sinar_contract_required')
+
+    def _post(self, soft=True):
+        missing = self.filtered(lambda m: m.is_sale_document() and m.sinar_contract_required
+                                and not m.sinar_contract_ref)
+        if missing:
+            raise UserError(_("Isi No. kontrak sebelum memposting: %s",
+                              ", ".join(missing.mapped(lambda m: m.partner_id.display_name))))
+        return super()._post(soft)</code></pre>
+<p>Template turunan (lesson 0039) menambah satu kolom di baris informasi:<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L236-L265">[12]</a></sup></p>
+<pre><code>&lt;template id="report_invoice_document" inherit_id="account.report_invoice_document"&gt;
+    &lt;xpath expr="//div[@name='reference']" position="after"&gt;
+        &lt;div class="col" t-if="o.sinar_contract_ref" name="sinar_contract_ref"&gt;
+            &lt;strong&gt;No. Kontrak&lt;/strong&gt;
+            &lt;div t-field="o.sinar_contract_ref"&gt;K-2026-001&lt;/div&gt;
+        &lt;/div&gt;
+    &lt;/xpath&gt;
+&lt;/template&gt;</code></pre>
+<p><code>t-field</code> memformat dan meng-escape nilai field.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L427-L435">[13]</a></sup> <code>t-if</code> menyembunyikan kolom untuk pelanggan biasa. Untuk pelanggan kontrak, <code>_post</code> sudah menjamin nilainya terisi. Baris induk <code>div id="informations"</code> punya <code>t-if</code> sendiri yang tidak menyebut field Anda. Baris itu tetap tampil karena invoice yang terposting selalu punya <code>invoice_date</code>: <code>_post</code> mengisinya dengan tanggal hari ini untuk invoice penjualan yang kosong.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5689-L5698">[14]</a></sup> Di form, field ditaruh sesudah <code>div name="due_date"</code> dengan <code>required</code> dinamis sebagai pengingat di UI, sedangkan aturan sebenarnya tetap di <code>_post</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_move_views.xml#L1093-L1103">[15]</a></sup> Penanda pelanggan ada di tab Invoicing kontak, sesudah posisi fiskal.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/partner_view.xml#L193-L262">[16]</a></sup> File lengkap: <a href="../lab/kasus/sinar_invoice_contract/models/account_move.py">models/account_move.py</a>, <a href="../lab/kasus/sinar_invoice_contract/report/report_invoice.xml">report/report_invoice.xml</a>, <a href="../lab/kasus/sinar_invoice_contract/views/account_move_views.xml">views/account_move_views.xml</a>.</p>
+
+<h2>5. Di lapangan</h2>
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> admin memperbaiki nomor kontrak yang salah ketik di invoice yang sudah terkirim. Caranya lewat mode developer atau sebelum field dibuat readonly. Pelanggan lalu mengunduh ulang dari portal, tetapi nomor yang lama masih tercetak. Penyebabnya, PDF yang dikirim tersimpan di <code>invoice_pdf_report_file</code>, dan unduhan PDF di portal untuk invoice terposting mengambil lampiran resmi itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/controllers/portal.py#L154-L170">[17]</a></sup> Prosedur yang benar: reset invoice ke draft (lampiran dilepas oleh <code>_get_fields_to_detach</code>), perbaiki, posting ulang, lalu kirim ulang. Itulah sebabnya field dibuat readonly sesudah draft. Tulis prosedur ini di catatan serah terima untuk tim keuangan.
+</aside>
+<aside class="note">
+  <strong>Di lapangan:</strong> kalau kolomnya "tidak muncul" padahal template sudah terpasang, periksa dua jalur ini. (1) Template PDF bisa dipilih per pelanggan atau per journal (<code>invoice_template_pdf_report_id</code>). Template kustom yang tidak memanggil <code>report_invoice_document</code> tidak terkena XPath Anda.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_send.py#L50-L64">[18]</a></sup> (2) Lokalisasi bisa mengganti <code>_get_name_invoice_report</code>, sehingga dokumen lain yang dicetak. Cek di database klien, dengan lokalisasinya terpasang, bukan hanya di database kosong.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Field wajib saat posting</h2>
+  <div class="quiz" data-bank-lesson="0049" data-bank-topic="kasus-field-invoice" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — PDF invoice</h2>
+  <div class="quiz" data-bank-lesson="0049" data-bank-topic="kasus-pdf-invoice" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: nomor kontrak di PDF invoice</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan akan dipakai lagi di capstone 0051.</p>
+  <blockquote>"Tulis kode: <code>account.move</code> sudah punya Char <code>sinar_contract_ref</code>. Cetak nilainya di PDF invoice standar, di baris informasi sesudah kolom Reference, dan hanya kalau terisi." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>&lt;odoo&gt;
+    &lt;template id="report_invoice_document" inherit_id="account.report_invoice_document"&gt;
+        &lt;xpath expr="//div[@name='reference']" position="after"&gt;
+            &lt;div class="col" t-if="o.sinar_contract_ref" name="sinar_contract_ref"&gt;
+                &lt;strong&gt;No. Kontrak&lt;/strong&gt;
+                &lt;div t-field="o.sinar_contract_ref"/&gt;
+            &lt;/div&gt;
+        &lt;/xpath&gt;
+    &lt;/template&gt;
+&lt;/odoo&gt;
+# __manifest__.py: 'depends': ['account'], 'data': [..., 'report/report_invoice.xml']</code></pre>
+    <p>"Saya tidak menyalin template. Saya membuat template turunan <code>account.report_invoice_document</code>, yaitu dokumen yang dipanggil report invoice standar, lalu menaruh satu kolom sesudah <code>div name="reference"</code> di baris <code>informations</code>. Variabel dokumennya <code>o</code>. <code>t-field</code> memformat dan meng-escape nilai, dan <code>t-if</code> menyembunyikan kolom kalau kosong. File XML didaftarkan di <code>data</code> manifest dan addon bergantung pada <code>account</code>. Saya juga ingat bahwa template kustom per pelanggan atau journal, dan lokalisasi lewat <code>_get_name_invoice_report</code>, bisa mencetak dokumen lain."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>&lt;template inherit_id="account.report_invoice_document"&gt;</code>, bukan salinan template?</li>
+      <li>XPath <code>//div[@name='reference']</code> dengan <code>position="after"</code>?</li>
+      <li>kolom <code>div class="col"</code> dengan label dan <code>t-field="o.sinar_contract_ref"</code>?</li>
+      <li><code>t-if</code> supaya kolom hilang kalau kosong?</li>
+      <li>file di <code>data</code> manifest dan <code>depends</code> <code>account</code>?</li>
+      <li>template kustom pelanggan/journal atau lokalisasi bisa mencetak dokumen lain?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — "Nomornya salah di PDF yang sudah terkirim"</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Tim keuangan menelepon: nomor kontrak di invoice yang sudah dikirim salah. Mereka sudah mengganti nilainya, tetapi PDF di portal tetap menampilkan nomor lama. Jelaskan penyebabnya dan prosedur perbaikannya, serta apa yang Anda ubah di addon supaya tidak terulang." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Saat invoice dikirim, Odoo merender PDF sekali dan menyimpannya sebagai lampiran di field <code>invoice_pdf_report_file</code>. Unduhan PDF di portal mengambil dokumen resmi dari lampiran itu, bukan merender ulang, jadi perubahan field sesudahnya tidak terlihat. Prosedurnya: reset invoice ke draft. <code>button_draft</code> melepas lampiran lewat <code>_get_fields_to_detach</code>, dan lampiran lama tetap tersimpan dengan nama "detached". Perbaiki nomornya, posting ulang, lalu kirim ulang supaya PDF baru dibuat. Di addon, field dibuat readonly ketika state bukan draft, sehingga perubahan hanya bisa lewat draft, dan aturan wajib tetap di <code>_post</code> sehingga posting ulang juga diperiksa. Ini juga perlu ditulis di catatan serah terima untuk tim keuangan."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>PDF disimpan sekali saat dikirim (<code>invoice_pdf_report_file</code>)?</li>
+      <li>unduhan portal memakai lampiran tersimpan, bukan render ulang?</li>
+      <li>reset ke draft melepas lampiran (<code>button_draft</code>/<code>_get_fields_to_detach</code>)?</li>
+      <li>perbaiki, posting ulang, kirim ulang untuk PDF baru?</li>
+      <li>field <code>readonly</code> sesudah draft di addon?</li>
+      <li>aturan wajib di <code>_post</code> ikut memeriksa posting ulang, atau catatan serah terima?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Memposting dan merender invoice kontrak</h2>
+<p>Dengan <code>SNAPSHOT=kasus</code> di <code>.env</code> (lab 0046), pasang addon ke database <code>kasus</code>. Database itu sudah punya <code>account</code> karena <code>sale</code> bergantung padanya.</p>
+<pre><code>docker compose run --rm odoo -- -d kasus -i sinar_invoice_contract --stop-after-init
+docker compose exec odoo odoo shell -d kasus</code></pre>
+<pre><code>inv = env['account.move'].search([('move_type', '=', 'out_invoice'), ('state', '=', 'draft')], limit=1)
+inv.commercial_partner_id.sinar_contract_required = True
+inv.action_post()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Pesan dari override _post addon; nama pelanggan mengikuti data demo)</p>
+<pre class="output"><code>odoo.exceptions.UserError: Isi No. kontrak sebelum memposting: ...</code></pre>
+<pre><code>inv.sinar_contract_ref = 'K-2026-001'
+inv.action_post()
+html, report_type = env['ir.actions.report']._render_qweb_html('account.account_invoices', inv.ids)
+'No. Kontrak' in str(html), 'K-2026-001' in str(html)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; <code>action_post</code> mengembalikan <code>False</code> kalau tidak membuka wizard, nilai tuple diturunkan dari template turunan addon)</p>
+<pre class="output"><code>False
+(True, True)</code></pre>
+<p><code>_render_qweb_html</code> merender report sebagai HTML tanpa wkhtmltopdf. Cara ini cocok untuk memeriksa isi di shell dan di test.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1114-L1121">[19]</a></sup> Kalau database demo tidak punya invoice draft, buat dulu dari sales order demo (lab 0026). Keluar tanpa <code>env.cr.commit()</code>. Test addon (<a href="../lab/kasus/sinar_invoice_contract/tests/test_invoice_contract.py">tests/test_invoice_contract.py</a>, ditulis tetapi belum dijalankan) memakai <code>AccountTestInvoicingCommon</code> dan juga menguji vendor bill dan credit note:</p>
+<pre><code>docker compose run --rm odoo -- -d kasus_test -i sinar_invoice_contract --test-tags /sinar_invoice_contract --stop-after-init</code></pre>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/report_invoice.xml#L1-L160">Source Odoo 19.0, report_invoice.xml: awal report_invoice_document</a>. ±10 menit. Opsional, tidak dihitung dalam durasi. Cari elemen ber-<code>name</code> lain yang bisa menjadi anchor XPath.
+</div>
+
+<p>Berikutnya, <a href="0050-review-report-testing-produksi.html">Review 6 (0050)</a>: Report &amp; testing dan Produksi diuji dengan jeda. Modul Kasus nyata sendiri tidak punya review terpisah. Keempat kasus ini dipakai lagi di capstone 0051.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kasus nyata") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L117-L121">[1] Odoo 19.0 source: account_move.py, field ref</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5616-L5629">[2] Odoo 19.0 source: account_move.py, _post</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6646">[3] Odoo 19.0 source: account_move.py, is_sale_document</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_report.xml#L5-L18">[4] Odoo 19.0 source: account_report.xml, account_invoices</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/report_invoice.xml#L670-L685">[5] Odoo 19.0 source: report_invoice.xml, report_invoice dan report_invoice_with_payments</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L7440-L7444">[6] Odoo 19.0 source: account_move.py, _get_name_invoice_report</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/report_invoice.xml#L124-L157">[7] Odoo 19.0 source: report_invoice.xml, div informations</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_send.py#L418-L493">[8] Odoo 19.0 source: account_move_send.py, _prepare_invoice_pdf_report dan _link_invoice_documents</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6958-L6975">[9] Odoo 19.0 source: account_move.py, _get_invoice_legal_documents</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6335-L6375">[10] Odoo 19.0 source: account_move.py, button_draft dan _detach_attachments</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5536-L5564">[11] Odoo 19.0 source: account_move.py, _reverse_moves</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L236-L265">[12] Odoo 19.0 docs: Data files, template</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L427-L435">[13] Odoo 19.0 docs: QWeb, t-field</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5689-L5698">[14] Odoo 19.0 source: account_move.py, _post mengisi invoice_date</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_move_views.xml#L1093-L1103">[15] Odoo 19.0 source: account_move_views.xml, div due_date</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/partner_view.xml#L193-L262">[16] Odoo 19.0 source: partner_view.xml, view_partner_property_form</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/controllers/portal.py#L154-L170">[17] Odoo 19.0 source: account/controllers/portal.py, portal_my_invoice_detail</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_send.py#L50-L64">[18] Odoo 19.0 source: account_move_send.py, _get_default_pdf_report_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1114-L1121">[19] Odoo 19.0 source: ir_actions_report.py, _render_qweb_html</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0048-kasus-nomor-dokumen-per-cabang.html" rel="prev">← 0048 · Kasus: nomor dokumen custom per cabang</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0050-review-report-testing-produksi.html" rel="next">0050 · Review 6: Report &amp; testing + Produksi →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0049.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>
