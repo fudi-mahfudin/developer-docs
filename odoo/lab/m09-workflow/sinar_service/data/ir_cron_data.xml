@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scheduled action pengingat garansi habis (lesson 0036). Kode lab belum dijalankan di Odoo.
+     noupdate="1": admin boleh mengubah jadwal atau menonaktifkannya tanpa ditimpa -u.
+     Pola: addons/sale/data/ir_cron.xml (19.0). Docs 19.0: backend/actions.rst (Scheduled Actions). -->
+<odoo noupdate="1">
+    <record id="ir_cron_sinar_service_warranty_reminder" model="ir.cron">
+        <field name="name">Servis: pengingat garansi habis</field>
+        <field name="model_id" ref="model_sinar_service_request"/>
+        <field name="state">code</field>
+        <!-- model = env['sinar.service.request'] (recordset kosong) di konteks evaluasi server action. -->
+        <field name="code">model._cron_warranty_expiry_reminder()</field>
+        <!-- Dijalankan sebagai superuser teknis (OdooBot): tanpa ACL/record rule, lintas company. -->
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+</odoo>

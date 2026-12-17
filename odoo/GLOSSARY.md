@@ -357,3 +357,52 @@ Elemen view induk yang ditempeli XPath. Pilih elemen ber-`name`/`id` yang unik (
 **Hook sesudah aksi (`_action_done`)**:
 Method yang dijalankan setelah transisi status selesai, mis. `stock.picking._action_done` (move sudah `done`, `date_done` terisi). Kode setelah `super()`, saring jenis transfer (`picking_type_code`), dan buat idempoten karena backorder memanggilnya lagi (lesson 0033).
 _Avoid_: override `button_validate` untuk aturan "sesudah barang keluar" (bisa berhenti di wizard backorder)
+
+## Workflow & integrasi
+
+Slug topik bank soal modul ini: `wf-wizard-model` (0035), `wf-wizard-action` (0035), `wf-data-noupdate` (0036), `wf-sequence-cron` (0036), `wf-mail-tracking` (0037), `wf-activity` (0037), `wf-controller` (0038), `wf-external-rpc` (0038).
+
+**Wizard (`TransientModel`)**:
+Model sementara untuk dialog: record disimpan di tabel biasa lalu dihapus autovacuum (`_transient_vacuum`, default `transient_age_limit` 1 jam). ACL tetap wajib. Boleh Many2one/Many2many ke model biasa, tidak sebaliknya. Wizard mengumpulkan input; logika bisnis tetap di method (privat) model utama (lesson 0035).
+_Avoid_: menyimpan data yang harus bertahan di wizard; `sudo().write` langsung dari method wizard
+
+**`active_model` / `active_ids`**:
+Kunci context yang dibawa tombol `type="action"` dan menu Action: model dan id record asal. Default field wizard membacanya; periksa `active_model` dulu, karena id dari model lain hanyalah angka (lesson 0035).
+
+**Binding action**:
+`binding_model_id` + `binding_view_types` pada action menempelkannya ke menu Action (atau Print untuk report) model tertentu, mis. wizard yang bisa dijalankan atas banyak record terpilih di list (lesson 0035).
+
+**`noupdate`**:
+Bendera file/blok data XML (`<odoo noupdate="1">`, `<data noupdate="1">`): record dibuat saat install, dilewati saat `-u` kalau xmlid-nya ada, dibuat lagi kalau dihapus (kecuali `forcecreate="0"`). Untuk record yang boleh diubah admin: sequence, cron, record rule (lesson 0036).
+_Avoid_: noupdate pada view/action/menu/ACL; berharap perubahan XML record noupdate sampai lewat `-u`
+
+**Data demo**:
+File di kunci `demo` manifest, dimuat dengan noupdate hanya di database yang memasang demo (sejak 18.3 tidak default; `--with-demo`) (lesson 0036).
+
+**`ir.sequence`**:
+Penomoran dokumen (`code`, `prefix`/`suffix` dengan `%(year)s` dsb., `padding`, `company_id`, `implementation` `standard`/`no_gap`). Diambil di `create` sebelum `super()` dengan `with_company(...).next_by_code(code)` (lesson 0036).
+
+**Cron (`ir.cron`)**:
+Server action terjadwal (`model_id`, `code` `model._method()`, `user_id`, `interval_number`/`interval_type`), biasanya di data noupdate dan dijalankan sebagai `base.user_root`. Method-nya memproses satu batch lalu melapor lewat `env['ir.cron']._commit_progress(done, remaining=...)`; framework memanggil lagi selama ada sisa. Dijalankan manual dengan `method_direct_trigger`, bukan dipanggil langsung (lesson 0036).
+
+**`mail.thread`**:
+Mixin pesan/follower/tracking; dipakai lewat `_inherit = ['mail.thread', ...]` + `<chatter/>` di form, addon `mail` di `depends`. `create` mencatat pesan pembuatan dan menjadikan pembuat follower (lesson 0037).
+
+**Tracking**:
+Atribut field `tracking=True` (atau angka urutan): perubahan dicatat sebagai pesan di chatter. Pesan dibuat di hook precommit (saat `cr.flush()`/commit), satu per transaksi. `user_id` ke `res.users` ber-tracking menjadikan user baru follower (lesson 0037).
+
+**`_mail_post_access`**:
+Hak atas dokumen yang dibutuhkan untuk posting pesan atau membuat activity; default `'write'`, sering diubah ke `'read'` supaya user yang hanya bisa membaca tetap bisa berdiskusi (lesson 0037).
+_Avoid_: memberi ACL write hanya supaya user bisa menulis catatan
+
+**Activity (`mail.activity.mixin`)**:
+Tugas bertenggat di record (tipe, ringkasan, penanggung jawab), terpisah dari `mail.thread`. Dibuat dari kode dengan `activity_schedule('mail.mail_activity_data_todo', date_deadline=..., summary=..., user_id=...)` (lesson 0037).
+
+**Controller (`http.Controller`, `@http.route`)**:
+Kelas yang menyediakan URL. `type` `'http'`/`'jsonrpc'` (dulu `'json'`), `auth` `'user'`/`'bearer'`/`'public'`/`'none'`, `methods`, `csrf` (default aktif untuk `http`). Di route `auth='public'`, `sudo()` memindahkan kontrol akses ke kode: kunci yang sulit ditebak, `limit`, field minimal (lesson 0038).
+
+**XML-RPC / JSON-RPC eksternal**:
+API klasik: `/xmlrpc/2/common` (`authenticate` → uid) dan `/xmlrpc/2/object` (`execute_kw(db, uid, password, model, method, args, kwargs)`); hanya method publik. Deprecated sejak 19.0, dijadwalkan dihapus di Odoo 22 (lesson 0038).
+
+**JSON-2**:
+API eksternal baru di 19.0: `POST /json/2/<model>/<method>`, header `Authorization: bearer <API key>` (opsional `X-Odoo-Database`), satu panggilan satu transaksi; operasi berlangkah disediakan sebagai satu method publik (lesson 0038).

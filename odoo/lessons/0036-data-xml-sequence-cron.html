@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0036 · Data XML, noupdate, demo, ir.sequence, dan cron</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0036 · Odoo · Modul Workflow &amp; integrasi · ±20 menit + lab baca</div>
+  <h1>Data XML, noupdate, demo, ir.sequence, dan cron</h1>
+  <p class="subtitle">Nomor permintaan servis <code>SRV/00042</code> dari id (lesson 0016) melompat-lompat dan tidak menyebut tahun. Bagian administrasi minta <code>SRV/2026/00001</code>, dan tim servis minta diingatkan sebulan sebelum garansi pelanggan habis. Keduanya bukan kode Python murni, melainkan record yang dikirim addon sebagai data XML: satu <code>ir.sequence</code> dan satu <code>ir.cron</code>. Kuncinya adalah memahami kapan record data ditimpa saat upgrade.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa memilih antara data biasa, <code>noupdate</code>, dan demo untuk record XML addon, mengambil nomor dokumen dari <code>ir.sequence</code> dengan <code>next_by_code</code> di <code>create</code>, serta menulis cron dengan method batch yang melaporkan progres lewat <code>_commit_progress</code> dan menjalankannya dengan <code>method_direct_trigger</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0035-wizard-transientmodel.html">lesson 0035</a>: wizard tutup servis. File XML sudah Anda tulis sejak modul View & UI (view, action, menu) dan Security (group, record rule); lesson ini membahas aturan pemuatannya.</p>
+
+<h2>1. File data: dimuat berurutan, ditimpa saat <code>-u</code></h2>
+<p>Docs: file data berisi operasi di dalam root <code>&lt;odoo&gt;</code>; "Data files are executed sequentially, operations can only refer to the result of operations defined previously".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L13-L50">[1]</a></sup> Operasi utamanya <code>&lt;record&gt;</code> (buat atau perbarui record berdasarkan xmlid), <code>&lt;delete&gt;</code>, dan <code>&lt;function&gt;</code> (panggil method model dengan argumen dari <code>eval</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L147-L196">[2]</a></sup> Ekspresi <code>eval</code> dievaluasi dengan nama <code>Command</code>, <code>time</code>, <code>DateTime</code>/<code>datetime</code>, <code>timedelta</code>, <code>relativedelta</code>, <code>ref</code>, dan <code>obj</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L42-L55">[3]</a></sup></p>
+<p>Perilaku default: setiap <code>-u</code> memuat ulang file di kunci <code>data</code> manifest dan <strong>menimpa</strong> field record yang disebut di XML dengan nilai di file. Itu yang Anda mau untuk view dan action: perubahan XML harus sampai ke database. Tapi untuk record yang boleh diubah admin setelah install (prefix nomor, jadwal cron, record rule), menimpa berarti menghapus kerja admin setiap upgrade.</p>
+
+<h2>2. <code>noupdate</code> dan data demo</h2>
+<p>Docs: kalau isi file hanya boleh diterapkan sekali, tandai <code>noupdate="1"</code> di root, atau bungkus sebagian file dengan <code>&lt;data noupdate="1"&gt;</code>, yang dimuat "only when installing the module".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L33-L50">[4]</a></sup> Source-nya sedikit lebih rinci. Dalam mode update, record <code>noupdate</code> yang xmlid-nya sudah ada dilewati; kalau record itu sudah dihapus admin, ia <strong>dibuat lagi</strong>, kecuali <code>forcecreate="0"</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L355-L379">[5]</a></sup> Bendera <code>noupdate</code> disimpan di <code>ir.model.data</code> dan diperiksa lagi saat menulis record,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5170-L5190">[6]</a></sup> dan <code>&lt;function&gt;</code> di dalam blok <code>noupdate</code> tidak dijalankan lagi saat update.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L272-L276">[7]</a></sup></p>
+<p>Data demo ditulis di kunci <code>demo</code> manifest. Loader memuat file itu dengan <code>noupdate=True</code> (docstring: "noupdate is False, unless it is demo data"),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L43-L63">[8]</a></sup> hanya di database yang memasang demo. Sejak 18.3 demo tidak lagi dimuat secara default; buat database dengan <code>--with-demo</code> (lesson 0005).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L26-L35">[9]</a></sup> Kalau addon sudah terpasang dengan demo, <code>-u</code> ikut memuat file demo (record baru dibuat, yang lama tidak disentuh).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L218-L228">[10]</a></sup> <code>sinar_service</code> kini punya <a href="../lab/m09-workflow/sinar_service/demo/sinar_service_demo.xml">demo/sinar_service_demo.xml</a>: satu label dan satu permintaan servis berisi partner dan produk demo dari <code>base</code>/<code>product</code>.</p>
+<table>
+  <tr><th>Jenis record</th><th>Di mana</th><th>Alasan</th></tr>
+  <tr><td>view, action, menu, ACL</td><td><code>data</code>, tanpa noupdate</td><td>perubahan XML harus sampai lewat <code>-u</code></td></tr>
+  <tr><td>sequence, cron, record rule, nilai awal yang boleh diubah admin</td><td><code>data</code>, <code>noupdate="1"</code></td><td>dibuat sekali, perubahan admin bertahan</td></tr>
+  <tr><td>contoh untuk mencoba dan test</td><td><code>demo</code></td><td>tidak masuk database produksi</td></tr>
+</table>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> tiga bulan setelah go-live, developer membetulkan typo nama cron di XML yang <code>noupdate="1"</code>, menjalankan <code>-u</code>, dan heran nama di database tidak berubah. Itulah gunanya <code>noupdate</code>: record itu sekarang milik admin. Perubahan sengaja pada record <code>noupdate</code> dilakukan lewat skrip migrasi (modul Produksi) atau dengan mematikan bendera noupdate xmlid-nya dulu; <code>ir.model.data</code> punya method <code>toggle_noupdate</code> untuk itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2739-L2743">[11]</a></sup> Kasus sebaliknya lebih mahal: sequence tanpa <code>noupdate</code> akan ditulis ulang setiap upgrade, termasuk prefix yang sudah diubah admin.
+</aside>
+
+<h2>3. Nomor dokumen dengan <code>ir.sequence</code></h2>
+<p>Record <code>ir.sequence</code> punya <code>code</code>, <code>prefix</code>/<code>suffix</code>, <code>padding</code>, <code>number_next</code>, <code>number_increment</code>, <code>company_id</code>, dan <code>implementation</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L130-L152">[12]</a></sup> Prefix bisa memuat kunci tanggal seperti <code>%(year)s</code>, <code>%(month)s</code>, <code>%(y)s</code>, yang diisi saat nomor diambil.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L214-L245">[13]</a></sup> Data lab mengikuti pola <code>seq_sale_order</code> di Sales (prefix <code>S</code>, padding 5, <code>company_id</code> False):<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/ir_sequence_data.xml#L1-L12">[14]</a></sup></p>
+<pre><code>&lt;odoo noupdate="1"&gt;
+    &lt;record id="seq_sinar_service_request" model="ir.sequence"&gt;
+        &lt;field name="name"&gt;Permintaan Servis&lt;/field&gt;
+        &lt;field name="code"&gt;sinar.service.request&lt;/field&gt;
+        &lt;field name="prefix"&gt;SRV/%(year)s/&lt;/field&gt;
+        &lt;field name="padding"&gt;5&lt;/field&gt;
+        &lt;field name="company_id" eval="False"/&gt;
+    &lt;/record&gt;
+&lt;/odoo&gt;</code></pre>
+<p><code>next_by_code</code> mencari sequence dengan kode itu milik company aktif atau tanpa company, mengambil yang pertama (yang ber-company didahulukan), dan mengembalikan <code>False</code> kalau tidak ada.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L285-L299">[15]</a></sup> Karena "company aktif" berasal dari environment, <code>create</code> Sales memakai <code>with_company(vals.get('company_id'))</code> sebelum memanggilnya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[16]</a></sup> <code>create</code> permintaan servis kini sama:</p>
+<pre><code>    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            # ... normalisasi serial_number (lesson 0016)
+            if vals.get('name', NEW_NAME) == NEW_NAME:
+                vals['name'] = self.env['ir.sequence'].with_company(vals.get('company_id')).next_by_code(
+                    'sinar.service.request') or NEW_NAME
+        return super().create(vals_list)</code></pre>
+<p>Nomor diisi di dict nilai sebelum <code>super()</code>, jadi tidak perlu <code>write</code> kedua seperti versi lama yang memakai id. Implementasi <code>standard</code> memakai sequence PostgreSQL (<code>nextval</code>); <code>no_gap</code> mengunci baris sequence dengan <code>FOR UPDATE NOWAIT</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L53-L64">[17]</a></sup> Teks bantuan field-nya menjelaskan tukar-tambahnya: <code>no_gap</code> tidak melewatkan nomor tetapi lebih lambat.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L132-L136">[18]</a></sup> Dengan <code>standard</code>, nomor yang sudah diambil oleh transaksi yang kemudian gagal tidak kembali (sifat <code>nextval</code> PostgreSQL), jadi nomor servis bisa bolong. Untuk nomor servis itu wajar; untuk dokumen yang wajib berurutan, pertimbangkan <code>no_gap</code> dan biaya kuncinya.</p>
+
+<h2>4. Cron: <code>ir.cron</code> dan method batch</h2>
+<p><code>ir.cron</code> mewarisi <code>ir.actions.server</code> lewat <code>_inherits</code> (lesson 0030), jadi cron adalah server action dengan jadwal: <code>model_id</code>, <code>state</code> <code>code</code>, dan <code>code</code> berasal dari server action; <code>user_id</code>, <code>interval_number</code>, <code>interval_type</code> (<code>minutes</code> … <code>months</code>), <code>nextcall</code>, dan <code>priority</code> milik cron.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L91-L128">[19]</a></sup> Di dalam <code>code</code>, <code>model</code> adalah recordset kosong model tujuan.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L321-L334">[20]</a></sup> Pola XML-nya sama dengan cron Sales:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/ir_cron.xml#L15-L23">[21]</a></sup></p>
+<pre><code>&lt;odoo noupdate="1"&gt;
+    &lt;record id="ir_cron_sinar_service_warranty_reminder" model="ir.cron"&gt;
+        &lt;field name="name"&gt;Servis: pengingat garansi habis&lt;/field&gt;
+        &lt;field name="model_id" ref="model_sinar_service_request"/&gt;
+        &lt;field name="state"&gt;code&lt;/field&gt;
+        &lt;field name="code"&gt;model._cron_warranty_expiry_reminder()&lt;/field&gt;
+        &lt;field name="user_id" ref="base.user_root"/&gt;
+        &lt;field name="interval_number"&gt;1&lt;/field&gt;
+        &lt;field name="interval_type"&gt;days&lt;/field&gt;
+    &lt;/record&gt;
+&lt;/odoo&gt;</code></pre>
+<p><code>base.user_root</code> adalah superuser teknis (lesson 0016), jadi cron berjalan tanpa ACL dan record rule. Method-nya ditulis sebagai satu batch. Docs: satu batch sebaiknya hanya beberapa detik; framework meng-commit setelah setiap batch dan memanggil fungsi lagi selama masih ada sisa; "Do not reschedule yourself the job".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L447-L475">[22]</a></sup> Potongan lab (argumen <code>activity_schedule</code> dipangkas; activity dibahas di lesson 0037):</p>
+<pre><code>    @api.model
+    def _cron_warranty_expiry_reminder(self, days_before=30, batch_size=100):
+        today = fields.Date.context_today(self)
+        domain = [
+            ('state', '=', 'done'),
+            ('warranty_reminder_date', '=', False),
+            ('warranty_end', '&gt;=', today),
+            ('warranty_end', '&lt;=', fields.Date.add(today, days=days_before)),
+        ]
+        records = self.search(domain, limit=batch_size)
+        for rec in records:
+            rec.activity_schedule('mail.mail_activity_data_todo', date_deadline=today, ...)
+        records.write({'warranty_reminder_date': today})
+        remaining = self.search_count(domain)
+        self.env['ir.cron']._commit_progress(len(records), remaining=remaining)</code></pre>
+<p>Field <code>warranty_reminder_date</code> membuat record yang sudah diproses keluar dari domain, jadi <code>search_count</code> sesudah <code>write</code> adalah sisa yang sebenarnya, dan cron besok tidak mengulang. <code>_commit_progress</code> mencatat jumlah selesai dan sisa lalu commit; kalau dipanggil di luar cron, ia hanya commit.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L846-L888">[23]</a></sup> <code>_run_job</code> membuka cursor baru dan mengulang panggilan selama ada sisa, minimal 10 kali atau 10 detik (<code>MIN_RUNS_PER_JOB</code>, <code>MIN_TIME_PER_JOB</code>); kalau masih tersisa, cron dijadwalkan ulang secepatnya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L458-L569">[24]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L31-L37">[25]</a></sup></p>
+<p>Cara menjalankannya juga diatur. Docs: "You should not call cron functions directly." Pakai <code>method_direct_trigger</code> (menjalankan job seperti scheduler, di cursor baru) atau <code>_trigger</code> (menjadwalkan secepatnya atau pada waktu tertentu).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L514-L524">[26]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L150-L185">[27]</a></sup> Cron yang gagal lima kali berturut-turut dalam rentang minimal tujuh hari dinonaktifkan dan admin diberi tahu.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L526-L537">[28]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 18:</strong> <code>_commit_progress</code> belum ada. changelog mencatatnya di Odoo Online 18.3: "New cron API for notifying progress with batch commits".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L26-L35">[9]</a></sup> Rilis 18.0 punya <code>_notify_progress</code> tanpa commit otomatis,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/18.0/odoo/addons/base/models/ir_cron.py#L734">[29]</a></sup> dan 17.0 belum punya keduanya, sehingga method cron lama biasanya memproses semua record sekaligus atau memanggil <code>env.cr.commit()</code> sendiri. Saat mem-port addon lama ke 19.0, ubah loop besar seperti itu menjadi batch.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Data XML, noupdate, demo</h2>
+  <div class="quiz" data-bank-lesson="0036" data-bank-topic="wf-data-noupdate" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Sequence dan cron</h2>
+  <div class="quiz" data-bank-lesson="0036" data-bank-topic="wf-sequence-cron" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: cron batalkan draft basi</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: setiap malam, permintaan servis berstatus Baru yang tidak tersentuh 60 hari dibatalkan. Tulis method cron-nya (batch) dan record XML-nya, lalu jelaskan pilihan Anda." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>    @api.model
+    def _cron_cancel_stale_drafts(self, days=60, batch_size=200):
+        limit_date = fields.Datetime.subtract(fields.Datetime.now(), days=days)
+        domain = [('state', '=', 'draft'), ('write_date', '&lt;', limit_date)]
+        records = self.search(domain, limit=batch_size)
+        records.write({'state': 'cancel'})
+        self.env['ir.cron']._commit_progress(len(records), remaining=self.search_count(domain))
+
+&lt;odoo noupdate="1"&gt;
+  &lt;record id="ir_cron_cancel_stale_drafts" model="ir.cron"&gt;
+    &lt;field name="name"&gt;Servis: batalkan draft basi&lt;/field&gt;
+    &lt;field name="model_id" ref="model_sinar_service_request"/&gt;
+    &lt;field name="state"&gt;code&lt;/field&gt;
+    &lt;field name="code"&gt;model._cron_cancel_stale_drafts()&lt;/field&gt;
+    &lt;field name="user_id" ref="base.user_root"/&gt;
+    &lt;field name="interval_number"&gt;1&lt;/field&gt;
+    &lt;field name="interval_type"&gt;days&lt;/field&gt;
+  &lt;/record&gt;
+&lt;/odoo&gt;</code></pre>
+    <p>"Method privat (awalan <code>_</code>, tidak bisa dipanggil lewat RPC) dan <code>@api.model</code> karena dipanggil pada recordset kosong. Satu panggilan memproses satu batch dengan <code>limit</code>; record yang dibatalkan keluar dari domain, jadi <code>search_count</code> sesudahnya adalah sisa. <code>_commit_progress</code> melapor dan commit; framework memanggil lagi selama ada sisa, saya tidak menjadwalkan ulang sendiri. Saya menulis <code>state</code> langsung, bukan lewat <code>action_cancel</code>, karena method itu memeriksa group manajer untuk user manusia. XML-nya <code>noupdate</code> supaya jadwal yang diubah admin tidak ditimpa <code>-u</code>, dan dijalankan sebagai <code>base.user_root</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>method privat <code>@api.model</code> yang dipanggil dari <code>code</code> <code>model._...()</code>?</li>
+      <li>batch dengan <code>search(..., limit=...)</code>?</li>
+      <li><code>_commit_progress(len(records), remaining=...)</code>, tanpa menjadwalkan ulang sendiri?</li>
+      <li>domain yang mengeluarkan record yang sudah diproses (tidak diulang)?</li>
+      <li>record <code>ir.cron</code>: <code>model_id</code>, <code>state</code> code, <code>interval_*</code>, <code>user_id</code>?</li>
+      <li>file data <code>noupdate="1"</code> dan alasannya?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — noupdate</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan apa arti <code>noupdate="1"</code> pada file data, record mana di addon Anda yang memakainya dan mana yang tidak, dan apa yang terjadi kalau Anda kemudian mengubah record itu di XML." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Record di blok <code>noupdate</code> dibuat saat install, lalu dilewati saat <code>-u</code> kalau xmlid-nya sudah ada. Kalau admin menghapusnya, <code>-u</code> membuatnya lagi kecuali <code>forcecreate="0"</code>. Saya memakainya untuk sequence, cron, dan record rule, karena admin boleh mengubah prefix, jadwal, atau domain, dan upgrade tidak boleh menimpa itu. View, action, menu, dan ACL tidak <code>noupdate</code>, karena perubahan XML harus sampai lewat <code>-u</code>. Data demo otomatis diperlakukan noupdate. Kalau saya mengubah record <code>noupdate</code> di XML, database tidak berubah; perubahan sengaja dilakukan lewat skrip migrasi atau dengan mematikan bendera noupdate xmlid-nya dulu."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>dibuat saat install, dilewati saat <code>-u</code>?</li>
+      <li>record yang dihapus dibuat lagi (kecuali <code>forcecreate="0"</code>)?</li>
+      <li>contoh noupdate: sequence/cron/record rule (milik admin setelah install)?</li>
+      <li>view/action/menu/ACL tanpa noupdate (harus ikut <code>-u</code>)?</li>
+      <li>demo dimuat sebagai noupdate?</li>
+      <li>mengubah XML noupdate tidak berpengaruh; pakai migrasi/<code>toggle_noupdate</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Nomor servis dan cron pengingat garansi</h2>
+<p>File lengkap: <a href="../lab/m09-workflow/sinar_service/data/ir_sequence_data.xml">data/ir_sequence_data.xml</a>, <a href="../lab/m09-workflow/sinar_service/data/ir_cron_data.xml">data/ir_cron_data.xml</a>, <a href="../lab/m09-workflow/sinar_service/demo/sinar_service_demo.xml">demo/sinar_service_demo.xml</a>, <a href="../lab/m09-workflow/sinar_service/models/service_request.py">models/service_request.py</a> (<code>create</code> dan <code>_cron_warranty_expiry_reminder</code>), dan <a href="../lab/m09-workflow/sinar_service/__manifest__.py">__manifest__.py</a> (urutan <code>data</code>, kunci <code>demo</code>). Lanjutan dari lab 0035: <code>-u sinar_service</code> di database <code>sinar</code> (dibuat dengan <code>--with-demo</code>), lalu <code>docker compose exec odoo odoo shell -d sinar</code>.</p>
+<pre><code>from odoo import fields
+seq = env.ref('sinar_service.seq_sinar_service_request')
+seq.prefix, seq.padding, seq.implementation
+req = env.ref('sinar_service.sinar_service_request_demo_1')
+req.name
+req.action_start(), req.action_done()
+req.warranty_end - req.date_request
+env.cr.commit()
+cron = env.ref('sinar_service.ir_cron_sinar_service_warranty_reminder')
+cron.method_direct_trigger()
+env.invalidate_all()
+req.warranty_reminder_date == fields.Date.context_today(req), req.activity_ids.summary</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Tahun dan nomor bergantung pada database)</p>
+<pre class="output"><code>('SRV/%(year)s/', 5, 'standard')
+'SRV/2026/00001'
+(True, True)
+datetime.timedelta(days=20)
+True
+(True, 'Garansi GS-2026-0042 habis 2027-01-06')</code></pre>
+<p>Permintaan demo dibuat saat <code>-u</code> memuat file demo, jadi nomornya berasal dari sequence. <code>fields</code> diimpor karena shell hanya menyediakan <code>env</code>, <code>self</code>, dan <code>odoo</code>. Garansinya habis 20 hari lagi, masuk jendela 30 hari. <code>env.cr.commit()</code> sebelum <code>method_direct_trigger</code> wajib: cron berjalan di cursor baru (bagian 4), dan transaksi lain tidak melihat perubahan yang belum di-commit. Perubahan ini benar-benar tersimpan di database lab. <code>method_direct_trigger</code> mengembalikan <code>True</code> kalau job tidak error; <code>env.invalidate_all()</code> membuang cache shell supaya nilai dibaca ulang dari database. Ringkasan activity diambil dari kode lab, tanggalnya ilustrasi. Menjalankan cron sekali lagi tidak membuat activity kedua, karena <code>warranty_reminder_date</code> sudah terisi.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst">Dokumentasi Odoo 19.0, Data Files</a> dan <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst">Actions</a>, bagian "Scheduled Actions". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0037-mail-thread-dan-chatter.html">lesson 0037</a>: <code>mail.thread</code>, tracking, activity, dan chatter di form permintaan servis.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Workflow &amp; integrasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L13-L50">[1] Odoo 19.0 docs: Data Files, Structure dan noupdate</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L147-L196">[2] Odoo 19.0 docs: Data Files, delete dan function</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L42-L55">[3] Odoo 19.0 source: convert.py, konteks eval data XML</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L33-L50">[4] Odoo 19.0 docs: Data Files, catatan noupdate</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L355-L379">[5] Odoo 19.0 source: convert.py, _tag_record dalam mode noupdate</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5170-L5190">[6] Odoo 19.0 source: models.py, _load_records melewati xmlid noupdate</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L272-L276">[7] Odoo 19.0 source: convert.py, _tag_function</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L43-L63">[8] Odoo 19.0 source: loading.py, load_data</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L26-L35">[9] Odoo 19.0 docs: ORM changelog 18.3</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L218-L228">[10] Odoo 19.0 source: loading.py, data dan demo saat install/upgrade</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2739-L2743">[11] Odoo 19.0 source: ir_model.py, toggle_noupdate</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L130-L152">[12] Odoo 19.0 source: ir_sequence.py, field ir.sequence</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L214-L245">[13] Odoo 19.0 source: ir_sequence.py, interpolasi prefix dan suffix</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/ir_sequence_data.xml#L1-L12">[14] Odoo 19.0 source: sale ir_sequence_data.xml</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L285-L299">[15] Odoo 19.0 source: ir_sequence.py, next_by_code</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[16] Odoo 19.0 source: sale_order.py, create dengan ir.sequence</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L53-L64">[17] Odoo 19.0 source: ir_sequence.py, nextval dan _update_nogap</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L132-L136">[18] Odoo 19.0 source: ir_sequence.py, help field implementation</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L91-L128">[19] Odoo 19.0 source: ir_cron.py, field ir.cron</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L321-L334">[20] Odoo 19.0 docs: Actions, Evaluation context server action</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/ir_cron.xml#L15-L23">[21] Odoo 19.0 source: sale ir_cron.xml</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L447-L475">[22] Odoo 19.0 docs: Actions, Writing cron functions</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L846-L888">[23] Odoo 19.0 source: ir_cron.py, _commit_progress</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L458-L569">[24] Odoo 19.0 source: ir_cron.py, _run_job</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L31-L37">[25] Odoo 19.0 source: ir_cron.py, konstanta cron</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L514-L524">[26] Odoo 19.0 docs: Actions, Running cron functions</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_cron.py#L150-L185">[27] Odoo 19.0 source: ir_cron.py, method_direct_trigger</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L526-L537">[28] Odoo 19.0 docs: Actions, keamanan scheduled action</a> ·
+  <a href="https://github.com/odoo/odoo/blob/18.0/odoo/addons/base/models/ir_cron.py#L734">[29] Odoo 18.0 source: ir_cron.py, _notify_progress</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0035-wizard-transientmodel.html" rel="prev">← 0035 · Wizard dengan TransientModel</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0037-mail-thread-dan-chatter.html" rel="next">0037 · mail.thread, tracking, activity, dan chatter →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0036.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

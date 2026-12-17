@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0035 · Wizard dengan TransientModel</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0035 · Odoo · Modul Workflow &amp; integrasi · ±20 menit + lab baca</div>
+  <h1>Wizard dengan TransientModel</h1>
+  <p class="subtitle">Teknisi CV Sinar Teknik menutup servis dengan satu klik "Selesai", dan laporan hasil pekerjaannya sering kosong. Kepala servis minta dialog kecil yang memaksa teknisi menulis hasil pekerjaan sebelum status berubah. Di Odoo, dialog seperti itu adalah wizard: model sementara, form di dialog, dan satu tombol yang memanggil logika di model utama.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membuat wizard <code>TransientModel</code> lengkap dengan ACL, form dialog, dan action <code>target="new"</code>, membukanya dari tombol <code>type="action"</code> maupun menu Action di list, membaca record terpilih dari <code>active_ids</code> dengan aman, dan menaruh logika bisnis di model utama, bukan di wizard.
+</div>
+
+<p>Sebelumnya, di <a href="0034-review-security-alur.html">Review 4</a>: security dan alur bisnis. Modul ini kembali ke addon <code>sinar_service</code> (snapshot terakhirnya di <code>m08-kustomisasi/</code>, tidak berubah sejak modul Security) dan menambahkan alat kerja sehari-hari: wizard, nomor dokumen, cron, chatter, dan integrasi.</p>
+
+<h2>1. TransientModel: tabel biasa yang dibersihkan otomatis</h2>
+<p>Docstring kelasnya: "Model super-class for transient records, meant to be temporarily persistent, and regularly vacuum-cleaned."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models_transient.py#L10-L26">[1]</a></sup> Record wizard benar-benar disimpan di tabel PostgreSQL biasa (<code>_auto = True</code>), jadi tombol di form wizard bisa memanggil method dengan id record seperti model lain. Bedanya, method <code>_transient_vacuum</code> yang ditandai <code>@api.autovacuum</code> menghapus baris lama secara berkala.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models_transient.py#L28-L64">[2]</a></sup> Decorator itu hanya menandai method privat supaya dipanggil oleh cron harian <code>ir.autovacuum</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L299-L310">[3]</a></sup></p>
+<p>Batasnya diatur dua opsi server: <code>transient_age_limit</code> (default 1.0 jam) dan <code>osv_memory_count_limit</code> (default 0, tanpa batas jumlah).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L440-L447">[4]</a></sup> Baris yang disentuh dalam lima menit terakhir tidak pernah dihapus.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models_transient.py#L74-L81">[5]</a></sup> Akibatnya praktis: jangan menyimpan apa pun yang perlu bertahan di wizard. Hasil kerja harus ditulis ke model biasa sebelum dialog ditutup.</p>
+<p>Dua hal yang sering terlupa:</p>
+<ul>
+  <li><strong>ACL tetap wajib.</strong> Docstring yang sama: "A TransientModel uses the same access rights mechanisms as a regular Model, through access control lists and record rules." Tanpa baris di <code>ir.model.access.csv</code>, user biasa tidak bisa membuka wizard, dan <code>-i</code>/<code>-u</code> mencatat peringatan "have no access rules" untuk model itu (sama seperti modul Security).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L250-L265">[6]</a></sup></li>
+  <li><strong>Arah relasi.</strong> Wizard boleh punya Many2one atau Many2many ke model biasa. Sebaliknya, Many2one dari model biasa ke TransientModel ditolak saat tabel dibuat: <code>ValueError</code> "Many2one %s from Model to TransientModel is forbidden".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L296-L300">[7]</a></sup> Masuk akal: record wizard akan hilang dalam satu jam.</li>
+</ul>
+<p>Contoh resmi yang paling sering Anda lihat adalah wizard "Create invoice" di Sales, <code>sale.advance.payment.inv</code>: kelas <code>models.TransientModel</code> dengan Many2many <code>sale_order_ids</code> yang default-nya dibaca dari <code>active_ids</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance.py#L9-L27">[8]</a></sup> Lab ini meniru pola itu.</p>
+
+<h2>2. Model wizard "tutup servis"</h2>
+<p>Wizard tinggal di folder <code>wizard/</code> addon (folder opsional dalam struktur standar, lesson 0006). Potongan lab:</p>
+<pre><code>class ServiceCloseWizard(models.TransientModel):
+    _name = 'sinar.service.close.wizard'
+    _description = "Wizard Tutup Servis"
+
+    request_ids = fields.Many2many(
+        'sinar.service.request', string="Permintaan",
+        default=lambda self: self.env.context.get('active_ids')
+        if self.env.context.get('active_model') == 'sinar.service.request' else False)
+    resolution = fields.Text(string="Hasil pekerjaan", required=True)
+    date_closed = fields.Date(string="Tanggal selesai", required=True, default=fields.Date.context_today)
+
+    def action_close(self):
+        self.ensure_one()
+        if not self.request_ids:
+            raise UserError(_("Pilih minimal satu permintaan servis."))
+        # ... tolak yang statusnya bukan 'progress'
+        self.request_ids._close_with_resolution(self.resolution, self.date_closed)
+        return {'type': 'ir.actions.act_window_close'}</code></pre>
+<p><code>required=True</code> pada <code>resolution</code> adalah inti permintaan kepala servis: form dialog tidak bisa disimpan tanpa isian, dan karena field ini wajib di level model, aturan itu juga berlaku kalau wizard dibuat lewat kode atau RPC. <code>self.ensure_one()</code> karena satu dialog = satu record wizard. Nilai kembalian <code>{'type': 'ir.actions.act_window_close'}</code> adalah action bawaan yang menutup dialog;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions.py#L429-L435">[9]</a></sup> wizard juga boleh mengembalikan dict action lain, mis. membuka dokumen hasil, seperti <code>create_invoices</code> yang mengembalikan action daftar invoice.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance.py#L121-L124">[10]</a></sup></p>
+<p>Wizard ini dipakai teknisi, jadi <code>sinar_service</code> menambah dua baris ACL: teknisi <code>1,1,1,0</code> (membuat dan menyimpan dialog), manajer <code>1,1,1,1</code>. Lihat <a href="../lab/m09-workflow/sinar_service/security/ir.model.access.csv">ir.model.access.csv</a>.</p>
+
+<h2>3. Membuka wizard: action, tombol, dan menu Action</h2>
+<p>Wizard dibuka oleh action window biasa dengan <code>target</code> <code>new</code>. Docs: <code>target</code> menentukan apakah view dibuka di area utama (<code>current</code>), layar penuh (<code>fullscreen</code>), atau dialog (<code>new</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L89-L93">[11]</a></sup></p>
+<pre><code>&lt;record id="sinar_service_close_wizard_action" model="ir.actions.act_window"&gt;
+    &lt;field name="name"&gt;Tutup servis&lt;/field&gt;
+    &lt;field name="res_model"&gt;sinar.service.close.wizard&lt;/field&gt;
+    &lt;field name="view_mode"&gt;form&lt;/field&gt;
+    &lt;field name="target"&gt;new&lt;/field&gt;
+    &lt;field name="binding_model_id" ref="model_sinar_service_request"/&gt;
+    &lt;field name="binding_view_types"&gt;list&lt;/field&gt;
+&lt;/record&gt;</code></pre>
+<p><code>binding_model_id</code> menempelkan action ke menu Action model itu, dan <code>binding_view_types</code> membatasi di view mana ia muncul (default <code>list,form</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L33-L59">[12]</a></sup> Dengan <code>list</code>, kepala servis bisa memilih lima permintaan di list lalu menutup semuanya sekaligus. Wizard Sales memakai pola yang sama (<code>binding_view_types</code> <code>list,kanban</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance_views.xml#L47-L65">[13]</a></sup></p>
+<p>Di form permintaan, tombol "Selesai" lama diganti tombol yang membuka action itu:</p>
+<pre><code>&lt;button name="%(sinar_service.sinar_service_close_wizard_action)d" type="action"
+        string="Tutup servis" class="btn-primary" invisible="state != 'progress'"/&gt;</code></pre>
+<p>Untuk <code>type="action"</code>, <code>name</code> adalah xmlid action. Bentuk <code>%(xmlid)d</code> diganti id database saat file dimuat, jadi action harus sudah dimuat lebih dulu; itulah sebabnya <code>wizard/service_close_wizard_views.xml</code> ada sebelum file view permintaan di <code>data</code> manifest. Docs: context tombol action diperluas dengan model view (<code>active_model</code>) dan record saat ini (<code>active_id</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/button_attribute_type.rst#L12-L17">[14]</a></sup> Wizard Sales dibuka dengan cara yang sama dari tombol "Create Invoice" di form pesanan dan membaca <code>active_ids</code>;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L272-L287">[15]</a></sup> dari menu Action di list, <code>active_ids</code> berisi semua record terpilih.</p>
+<p>Footer form wizard berisi tombol <code>type="object"</code> ke <code>action_close</code> dan tombol <code>special="cancel"</code>, yang menurut docs menutup dialog tanpa menyimpan.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L412-L432">[16]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> wizard tutup servis kemudian juga dipasang sebagai tombol di form sales order pemasangan. Default lama hanya <code>context.get('active_ids')</code>, dan dari sales order <code>active_ids</code> berisi id <code>sale.order</code>. Wizard dengan tenang mengisi <code>request_ids</code> dengan permintaan servis yang kebetulan ber-id sama dengan pesanan itu, lalu menutupnya. Tidak ada error, karena id hanyalah angka. Itu sebabnya default di lab memeriksa <code>active_model</code> lebih dulu. Context <code>active_*</code> juga ikut terbawa ke panggilan berikutnya dari dialog; kalau wizard Anda membuat record di model lain, hati-hati dengan model yang membaca <code>active_id</code> di default-nya.
+</aside>
+
+<h2>4. Logika di model, wizard hanya mengumpulkan input</h2>
+<p><code>action_close</code> tidak menulis <code>state</code> atau <code>resolution</code> ke permintaan. Ia memanggil method privat di model permintaan:</p>
+<pre><code>    def _close_with_resolution(self, resolution, date_closed):
+        self.action_done()      # cek akses (check_access) + wajib teknisi, lalu sudo().write state
+        self.sudo().write({'resolution': resolution, 'date_closed': date_closed})
+        for rec in self:
+            rec.message_post(body=_("Servis ditutup: %(resolution)s", resolution=resolution),
+                             subtype_xmlid='mail.mt_note')
+        return True</code></pre>
+<p>Ada tiga alasan. Pertama, keamanan: teknisi hanya punya ACL baca atas <code>sinar.service.request</code> (modul Security), jadi perubahan harus lewat jalur yang sudah memeriksa akses sebelum <code>sudo()</code>, yaitu <code>action_done</code> dan <code>_check_can_act</code> dari lesson 0024. Wizard yang menulis langsung dengan <code>sudo()</code> akan membuka celah: siapa pun yang punya ACL wizard bisa menutup permintaan siapa pun lewat RPC. Kedua, method privat (awalan <code>_</code>) tidak bisa dipanggil dari luar; <code>get_public_method</code> menolaknya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L71">[17]</a></sup> Ketiga, penggunaan ulang: cron, controller, atau addon lain bisa menutup permintaan dengan aturan yang sama tanpa membuka dialog. <code>message_post</code> mencatat penutupan di chatter; itu bahan lesson 0037.</p>
+<p>Satu catatan: method publik <code>action_done</code> masih ada dan masih bisa dipanggil lewat RPC tanpa <code>resolution</code>. Kalau "hasil pekerjaan wajib" adalah aturan keras, pindahkan juga syaratnya ke <code>action_done</code> (atau jadikan <code>action_done</code> privat) supaya tidak ada jalan pintas. Lab membiarkannya supaya perubahan di modul ini kecil dan terlihat.</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — TransientModel</h2>
+  <div class="quiz" data-bank-lesson="0035" data-bank-topic="wf-wizard-model" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Membuka wizard</h2>
+  <div class="quiz" data-bank-lesson="0035" data-bank-topic="wf-wizard-action" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: wizard ganti teknisi</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: wizard <code>sinar.service.assign.wizard</code> untuk mengganti teknisi beberapa permintaan sekaligus dari list. Tulis kelas Python-nya dan sebutkan record XML serta baris ACL yang dibutuhkan." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class ServiceAssignWizard(models.TransientModel):
+    _name = 'sinar.service.assign.wizard'
+    _description = "Wizard Ganti Teknisi"
+
+    request_ids = fields.Many2many(
+        'sinar.service.request',
+        default=lambda self: self.env.context.get('active_ids')
+        if self.env.context.get('active_model') == 'sinar.service.request' else False)
+    user_id = fields.Many2one('res.users', string="Teknisi baru", required=True)
+
+    def action_assign(self):
+        self.ensure_one()
+        self.request_ids._assign_technician(self.user_id)   # privat, cek akses di model
+        return {'type': 'ir.actions.act_window_close'}</code></pre>
+    <p>"Wizard adalah <code>TransientModel</code>, jadi record-nya sementara dan dihapus autovacuum. Permintaan terpilih dibaca dari <code>active_ids</code>, setelah memastikan <code>active_model</code>-nya benar. Logika penggantian ada di method privat model permintaan yang memeriksa hak (hanya manajer) sebelum menulis. XML: form dengan <code>&lt;footer&gt;</code> berisi tombol <code>type="object"</code> <code>action_assign</code> dan tombol <code>special="cancel"</code>, plus <code>ir.actions.act_window</code> dengan <code>target</code> <code>new</code>, <code>binding_model_id</code> ke model permintaan, dan <code>binding_view_types</code> <code>list</code>. ACL: satu baris untuk model wizard, untuk grup manajer."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>models.TransientModel</code> dengan <code>_name</code> dan <code>_description</code>?</li>
+      <li>Many2many permintaan dengan default dari <code>active_ids</code> (dan cek <code>active_model</code>)?</li>
+      <li>method tombol publik yang memanggil method privat di model permintaan?</li>
+      <li>mengembalikan <code>ir.actions.act_window_close</code> (atau action lain)?</li>
+      <li>action window <code>target</code> <code>new</code> + <code>binding_model_id</code>/<code>binding_view_types</code>?</li>
+      <li>baris ACL untuk model wizard?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Kenapa logika tidak di wizard</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Rekan Anda menulis wizard tutup servis yang langsung melakukan <code>self.request_ids.sudo().write({'state': 'done', ...})</code>. Jelaskan apa yang salah dan bagaimana memperbaikinya." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>action_close</code> di wizard adalah method publik, jadi bisa dipanggil lewat RPC oleh siapa pun yang punya ACL wizard, dengan <code>request_ids</code> apa pun. Dengan <code>sudo()</code> langsung, record rule teknisi (hanya tugasnya sendiri) dan syarat proses (harus ada teknisi, status harus Dikerjakan) terlewati. Perbaikannya: wizard hanya mengumpulkan input dan memanggil method privat di model permintaan; method itu memeriksa akses dengan <code>check_access</code> lewat <code>action_done</code>, baru menulis dengan <code>sudo()</code>. Bonusnya, cron atau controller bisa memakai method yang sama. Record wizard sendiri akan dihapus autovacuum, jadi tidak ada yang boleh disimpan di sana."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>method wizard publik, bisa dipanggil lewat RPC?</li>
+      <li><code>sudo()</code> langsung melewati record rule dan ACL?</li>
+      <li>syarat proses (status, teknisi) ikut terlewati?</li>
+      <li>logika dipindah ke method privat di model utama?</li>
+      <li>cek akses (<code>check_access</code>) sebelum <code>sudo()</code>?</li>
+      <li>data wizard sementara (autovacuum), hasil ditulis ke model biasa?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menutup servis lewat wizard</h2>
+<p>File lengkap: <a href="../lab/m09-workflow/sinar_service/wizard/service_close_wizard.py">wizard/service_close_wizard.py</a>, <a href="../lab/m09-workflow/sinar_service/wizard/service_close_wizard_views.xml">wizard/service_close_wizard_views.xml</a>, dan <a href="../lab/m09-workflow/sinar_service/views/service_request_views.xml">views/service_request_views.xml</a> (tombol dan tab Penyelesaian). Snapshot <code>m09-workflow/</code> juga memuat <code>sinar_sale</code> dan <code>sinar_stock</code> dari modul 8 tanpa perubahan.</p>
+<ol>
+  <li>Di <code>compose.yaml</code>, ganti bind mount ke <code>./m09-workflow:/mnt/extra-addons</code>.</li>
+  <li>Upgrade: <code>docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init</code>. Versi manifest naik ke <code>19.0.1.5.0</code>; <code>mail</code> kini ada di <code>depends</code> (lesson 0037).</li>
+  <li>Di UI: buka permintaan berstatus Dikerjakan, klik <strong>Tutup servis</strong>, isi hasil pekerjaan, klik <strong>Tutup servis</strong> di dialog. Atau pilih beberapa permintaan di list → menu Action → Tutup servis.</li>
+  <li>Di shell (<code>docker compose exec odoo odoo shell -d sinar</code>), meniru apa yang dilakukan web client: membuat record wizard dengan context <code>active_*</code>, lalu memanggil tombolnya.</li>
+</ol>
+<pre><code>req = env.ref('sinar_service.sinar_service_request_demo_1')
+req.action_start()
+ctx = {'active_model': 'sinar.service.request', 'active_ids': req.ids}
+wiz = env['sinar.service.close.wizard'].with_context(ctx).create({'resolution': "Ganti AVR, uji beban 2 jam"})
+wiz.request_ids == req
+wiz.action_close()
+req.state, req.resolution, req.date_closed == wiz.date_closed
+wrong = env['sinar.service.close.wizard'].with_context(active_model='sale.order', active_ids=req.ids)
+wrong.create({'resolution': "x"}).request_ids
+env.cr.rollback()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan)</p>
+<pre class="output"><code>True
+True
+{'type': 'ir.actions.act_window_close'}
+('done', 'Ganti AVR, uji beban 2 jam', True)
+sinar.service.request()</code></pre>
+<p><code>req</code> adalah permintaan demo dari lesson 0036 (database dengan data demo; <code>-u</code> memuat file demo baru karena addon dipasang dengan demo), teknisinya Administrator. <code>action_start</code> memindahkannya ke Dikerjakan. <code>wiz.request_ids == req</code> karena default membaca <code>active_ids</code>. <code>action_close</code> mengembalikan action penutup dialog; di shell itu hanya sebuah dict. Wizard kedua dibuat dengan <code>active_model</code> lain, jadi <code>request_ids</code> kosong: tombolnya akan menolak dengan "Pilih minimal satu permintaan servis." Shell berjalan sebagai superuser, jadi pemeriksaan akses di <code>action_done</code> selalu lolos; untuk melihat penolakannya, ulangi dengan <code>wiz.with_user(budi)</code> atas permintaan yang bukan milik Budi (user dari lab 0022). <code>env.cr.rollback()</code> membatalkan semua perubahan percobaan ini.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst">Dokumentasi Odoo 19.0, Actions</a>, bagian "Bindings" dan "Window Actions". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0036-data-xml-sequence-cron.html">lesson 0036</a>: file data XML, <code>noupdate</code>, data demo, nomor permintaan dari <code>ir.sequence</code>, dan cron pengingat garansi.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Workflow &amp; integrasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models_transient.py#L10-L26">[1] Odoo 19.0 source: models_transient.py, kelas TransientModel</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models_transient.py#L28-L64">[2] Odoo 19.0 source: models_transient.py, _transient_vacuum</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L299-L310">[3] Odoo 19.0 source: decorators.py, autovacuum</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L440-L447">[4] Odoo 19.0 source: config.py, opsi osv_memory_count_limit dan transient_age_limit</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models_transient.py#L74-L81">[5] Odoo 19.0 source: models_transient.py, _transient_clean_rows_older_than</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L250-L265">[6] Odoo 19.0 source: loading.py, peringatan model tanpa ACL</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L296-L300">[7] Odoo 19.0 source: fields_relational.py, Many2one dari Model ke TransientModel</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance.py#L9-L27">[8] Odoo 19.0 source: sale_make_invoice_advance.py, wizard Create invoice</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions.py#L429-L435">[9] Odoo 19.0 source: ir_actions.py, ir.actions.act_window_close</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance.py#L121-L124">[10] Odoo 19.0 source: sale_make_invoice_advance.py, create_invoices</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L89-L93">[11] Odoo 19.0 docs: Actions, Window Actions, target</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L33-L59">[12] Odoo 19.0 docs: Actions, Bindings</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance_views.xml#L47-L65">[13] Odoo 19.0 source: sale_make_invoice_advance_views.xml, footer dan action wizard</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/button_attribute_type.rst#L12-L17">[14] Odoo 19.0 docs: View architectures, atribut button type</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L272-L287">[15] Odoo 19.0 source: sale_order_views.xml, tombol Create Invoice type action</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L412-L432">[16] Odoo 19.0 docs: View architectures, atribut button special</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L71">[17] Odoo 19.0 source: service/model.py, get_public_method</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0034-review-security-alur.html" rel="prev">← 0034 · Review 4: Security + Alur bisnis Odoo</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0036-data-xml-sequence-cron.html" rel="next">0036 · Data XML, noupdate, demo, ir.sequence, dan cron →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0035.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

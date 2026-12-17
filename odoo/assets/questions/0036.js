@@ -1,0 +1,75 @@
+// Soal lesson 0036 (track Odoo, modul Workflow & integrasi): file data XML (berurutan, ditimpa saat -u), noupdate
+// (dilewati saat update, dibuat lagi kalau dihapus kecuali forcecreate="0"), demo (noupdate, --with-demo),
+// ir.sequence (prefix %(year)s, padding, next_by_code + with_company, standard vs no_gap), ir.cron (model_id,
+// code, user_id, batch + _commit_progress, method_direct_trigger). Sumber: docs 19.0 data.rst dan actions.rst;
+// odoo/tools/convert.py, odoo/modules/loading.py, odoo/addons/base/models/ir_sequence.py, ir_cron.py,
+// addons/sale/models/sale_order.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "wf-data-noupdate": "Workflow: data XML, noupdate, dan demo",
+  "wf-sequence-cron": "Workflow: ir.sequence dan cron",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0036-01", lesson: "0036", topic: "wf-data-noupdate", type: "mc",
+    prompt: "Admin mengubah prefix sequence addon Anda menjadi <code>SVC/</code>. Record sequence itu ada di file data <strong>tanpa</strong> <code>noupdate</code>. Apa yang terjadi pada <code>-u</code> berikutnya?",
+    options: {
+      a: "Prefix SVC/ bertahan karena Odoo tidak menimpa record yang diubah admin",
+      b: "Upgrade gagal karena nilai database berbeda dengan nilai di file XML",
+      c: "Odoo membuat sequence kedua dengan prefix dari XML, keduanya aktif bersamaan",
+      d: "Prefix kembali ke nilai XML, karena file data selalu dimuat ulang",
+    },
+    answer: "d",
+    explain: "Tanpa noupdate, setiap -u memuat ulang file di kunci data dan menulis field yang disebut di XML (convert.py _tag_record → _load_records). Record yang boleh diubah admin (sequence, cron, record rule) ditaruh di noupdate=\"1\"." },
+  { id: "0036-02", lesson: "0036", topic: "wf-sequence-cron", type: "mc",
+    prompt: "Kenapa <code>create</code> Sales memanggil <code>self.env['ir.sequence'].with_company(vals.get('company_id')).next_by_code('sale.order')</code>, bukan <code>next_by_code</code> langsung?",
+    options: {
+      a: "next_by_code memilih sequence menurut company di environment, bukan company record",
+      b: "next_by_code tanpa with_company selalu mengembalikan False di sebuah database multi-company",
+      c: "with_company mengunci baris sequence supaya nomor tidak pernah bolong lagi",
+      d: "with_company diperlukan agar prefix %(year)s memakai zona waktu company record",
+    },
+    answer: "a",
+    explain: "ir_sequence.py 19.0 next_by_code: company_id = self.env.company.id, mencari sequence dengan company itu atau False (yang ber-company didahulukan). with_company menyetel company environment ke company record yang dibuat." },
+  { id: "0036-03", lesson: "0036", topic: "wf-data-noupdate", type: "mc",
+    prompt: "Record cron ada di <code>&lt;odoo noupdate=\"1\"&gt;</code>. Admin menghapus cron itu, lalu developer menjalankan <code>-u</code>. Apa yang terjadi?",
+    options: {
+      a: "Cron tetap terhapus, karena noupdate berarti file tidak dibaca lagi",
+      b: "Cron dibuat lagi, kecuali record XML-nya memakai atribut forcecreate=\"0\" eksplisit",
+      c: "Upgrade gagal karena xmlid menunjuk ke record yang tidak ada",
+      d: "Cron dibuat lagi hanya kalau database memasang data demo juga",
+    },
+    answer: "b",
+    explain: "convert.py 19.0 _tag_record: dalam mode update, record noupdate yang xmlid-nya ada dilewati; kalau tidak ada, dibuat normal kecuali forcecreate bernilai false." },
+  { id: "0036-04", lesson: "0036", topic: "wf-sequence-cron", type: "mc",
+    prompt: "Method cron memproses 100 record per panggilan lalu memanggil <code>self.env['ir.cron']._commit_progress(len(records), remaining=sisa)</code>. Apa yang dilakukan framework kalau <code>sisa</code> masih lebih dari nol?",
+    options: {
+      a: "Menunggu interval berikutnya, karena panggilan cron hanya boleh sekali sehari",
+      b: "Membatalkan batch terakhir, karena cron harus memproses semua record sekaligus",
+      c: "Memanggil method lagi, lalu menjadwalkan ulang secepatnya kalau batasnya habis",
+      d: "Melempar error, karena method cron wajib menjadwalkan ulang dirinya sendiri",
+    },
+    answer: "c",
+    explain: "ir_cron.py 19.0 _run_job mengulang panggilan selama ada sisa (minimal MIN_RUNS_PER_JOB=10 kali / MIN_TIME_PER_JOB=10 detik); status partially done → _reschedule_asap. Docs actions.rst: 'Do not reschedule yourself the job.'" },
+  { id: "0036-oral-1", lesson: "0036", topic: "wf-sequence-cron", type: "oral",
+    prompt: "\"Tulis kode: setiap malam, permintaan servis berstatus Baru yang tidak tersentuh 60 hari dibatalkan. Tulis method cron-nya (batch) dan record XML-nya, lalu jelaskan pilihan Anda.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "@api.model\ndef _cron_cancel_stale_drafts(self, days=60, batch_size=200):\n    limit_date = fields.Datetime.subtract(fields.Datetime.now(), days=days)\n    domain = [('state', '=', 'draft'), ('write_date', '<', limit_date)]\n    records = self.search(domain, limit=batch_size)\n    records.write({'state': 'cancel'})\n    self.env['ir.cron']._commit_progress(len(records), remaining=self.search_count(domain))\n\n<odoo noupdate=\"1\">\n  <record id=\"ir_cron_cancel_stale_drafts\" model=\"ir.cron\">\n    <field name=\"name\">Servis: batalkan draft basi</field>\n    <field name=\"model_id\" ref=\"model_sinar_service_request\"/>\n    <field name=\"state\">code</field>\n    <field name=\"code\">model._cron_cancel_stale_drafts()</field>\n    <field name=\"user_id\" ref=\"base.user_root\"/>\n    <field name=\"interval_number\">1</field>\n    <field name=\"interval_type\">days</field>\n  </record>\n</odoo>\n\nPrivat + @api.model; satu batch per panggilan; record yang dibatalkan keluar dari domain; _commit_progress melapor sisa, framework memanggil lagi; noupdate supaya jadwal admin tidak ditimpa.",
+    checklist: [
+      "method privat @api.model yang dipanggil dari code model._...()",
+      "batch dengan search(..., limit=...)",
+      "_commit_progress(len(records), remaining=...), tanpa menjadwalkan ulang sendiri",
+      "domain yang mengeluarkan record yang sudah diproses (tidak diulang)",
+      "record ir.cron: model_id, state code, interval_*, user_id",
+      "file data noupdate=\"1\" dan alasannya",
+    ] },
+  { id: "0036-oral-2", lesson: "0036", topic: "wf-data-noupdate", type: "oral",
+    prompt: "\"Jelaskan apa arti <code>noupdate=\"1\"</code> pada file data, record mana di addon Anda yang memakainya dan mana yang tidak, dan apa yang terjadi kalau Anda kemudian mengubah record itu di XML.\" (90 detik)",
+    sample: "Record noupdate dibuat saat install, dilewati saat -u kalau xmlid-nya ada; kalau dihapus, -u membuatnya lagi kecuali forcecreate=\"0\". Dipakai untuk sequence, cron, record rule (admin boleh mengubahnya). View, action, menu, ACL tanpa noupdate karena perubahan XML harus ikut -u. Demo otomatis noupdate. Mengubah record noupdate di XML tidak berpengaruh ke database; pakai skrip migrasi atau matikan bendera noupdate xmlid-nya (toggle_noupdate).",
+    checklist: [
+      "dibuat saat install, dilewati saat -u",
+      "record yang dihapus dibuat lagi (kecuali forcecreate=\"0\")",
+      "contoh noupdate: sequence/cron/record rule (milik admin setelah install)",
+      "view/action/menu/ACL tanpa noupdate (harus ikut -u)",
+      "demo dimuat sebagai noupdate",
+      "mengubah XML noupdate tidak berpengaruh; pakai migrasi/toggle_noupdate",
+    ] },
+]);

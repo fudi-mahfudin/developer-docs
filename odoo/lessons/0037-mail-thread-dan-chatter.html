@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0037 · mail.thread, tracking, activity, dan chatter</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0037 · Odoo · Modul Workflow &amp; integrasi · ±20 menit + lab baca</div>
+  <h1>mail.thread, tracking, activity, dan chatter</h1>
+  <p class="subtitle">"Siapa yang mengganti teknisinya, dan kapan?" Pertanyaan ini muncul setiap kali pelanggan komplain. Permintaan servis belum punya riwayat. Dengan dua mixin dari addon <code>mail</code>, setiap perubahan penting tercatat otomatis, teknisi bisa menulis catatan di record, dan cron dari lesson 0036 bisa menaruh tugas tindak lanjut di sana.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menambahkan <code>mail.thread</code> dan <code>mail.activity.mixin</code> ke model sendiri, memilih field yang di-<code>tracking</code>, menulis catatan dengan <code>message_post</code> dan menjadwalkan tugas dengan <code>activity_schedule</code>, serta mengatur siapa yang boleh posting dengan <code>_mail_post_access</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0036-data-xml-sequence-cron.html">lesson 0036</a>: sequence dan cron pengingat garansi. Cron itu sudah memanggil <code>activity_schedule</code>, dan wizard lesson 0035 memanggil <code>message_post</code>; lesson ini menjelaskan keduanya.</p>
+
+<h2>1. Dua mixin dan satu elemen view</h2>
+<p><code>mail.thread</code> adalah <code>AbstractModel</code> yang membuat model apa pun menjadi topik diskusi: menyimpan pesan, mengelola follower, dan menyediakan method berawalan <code>message_</code>; model pewaris tidak wajib mengimplementasikan method apa pun.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L64-L80">[1]</a></sup> Activity (tugas terjadwal seperti "telepon pelanggan") disediakan mixin terpisah, <code>mail.activity.mixin</code>; docs menegaskan activity "<em>not bundled with mail.thread</em>".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/mixins.rst#L727-L779">[2]</a></sup> Integrasinya: warisi mixin, lalu tambahkan elemen <code>&lt;chatter/&gt;</code> di form.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/mixins.rst#L22-L66">[3]</a></sup></p>
+<pre><code>class ServiceRequest(models.Model):
+    _name = 'sinar.service.request'
+    _inherit = ['mail.thread', 'mail.activity.mixin']
+    _description = "Permintaan Servis"
+    _mail_post_access = 'read'          # bagian 3
+
+    state = fields.Selection([...], tracking=True, ...)
+    partner_id = fields.Many2one('res.partner', ..., tracking=True)
+    user_id = fields.Many2one('res.users', string="Teknisi", check_company=True, tracking=True)
+    priority = fields.Selection([...], tracking=True, ...)</code></pre>
+<p>Ini classical inheritance dengan <code>_name</code> sendiri (lesson 0030): model tetap <code>sinar.service.request</code> dengan tabel yang sama, ditambah field dan method dari kedua mixin. <code>sale.order</code> melakukan hal yang sama dengan daftar mixin yang lebih panjang,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L36">[4]</a></sup> dan form-nya diakhiri <code>&lt;chatter/&gt;</code> sesudah <code>&lt;/sheet&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L912-L922">[5]</a></sup> Karena model dan xmlid dari addon <code>mail</code> dipakai, <code>mail</code> masuk <code>depends</code> manifest, meskipun <code>product</code> sudah bergantung padanya (lesson 0030: addon yang di-extend wajib ada di <code>depends</code>).</p>
+<p>Begitu terpasang, <code>create</code> mail.thread menjadikan pembuat record sebagai follower dan mencatat pesan "dibuat" secara otomatis. Perilaku ini bisa dimatikan lewat context: <code>mail_create_nosubscribe</code>, <code>mail_create_nolog</code>, <code>mail_notrack</code> (tanpa tracking), dan <code>tracking_disable</code> (tanpa fitur mail sama sekali, berguna saat impor besar).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L97-L106">[6]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L316-L385">[7]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 17:</strong> belum ada elemen <code>&lt;chatter/&gt;</code>. Form ditutup dengan <code>&lt;div class="oe_chatter"&gt;</code> berisi field <code>message_follower_ids</code>, <code>activity_ids</code>, dan <code>message_ids</code>, seperti form pesanan Sales 17.0.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/17.0/addons/sale/views/sale_order_views.xml#L754-L758">[8]</a></sup> Saat mem-port addon lama, ganti blok itu dengan <code>&lt;chatter/&gt;</code>.
+</aside>
+
+<h2>2. Tracking: riwayat perubahan otomatis</h2>
+<p>Docs: untuk mencatat perubahan field di chatter, "simple set the tracking attribute to True".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/mixins.rst#L199-L225">[9]</a></sup> Di source, field yang dilacak adalah field yang punya atribut <code>tracking</code>; nilainya boleh <code>True</code> atau angka urutan tampil.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L619-L625">[10]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/models.py#L308-L325">[11]</a></sup></p>
+<p>Cara kerjanya menjelaskan satu perilaku yang membingungkan di shell. <code>write</code> mail.thread memanggil <code>_track_prepare</code>, yang menyimpan nilai lama dan mendaftarkan <code>_track_finalize</code> ke <code>cr.precommit</code>;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L387-L400">[12]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L530-L553">[13]</a></sup> pesan tracking baru dibuat oleh <code>_track_finalize</code>, dengan <code>sudo()</code>, saat hook precommit dijalankan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L570-L584">[14]</a></sup> Hook itu jalan pada <code>cr.flush()</code>, yang juga dipanggil saat commit.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/sql_db.py#L176-L188">[15]</a></sup> Jadi beberapa <code>write</code> dalam satu transaksi menghasilkan satu pesan berisi perubahan dari nilai awal ke nilai akhir, dan di shell pesan itu belum terlihat sebelum <code>env.cr.flush()</code>.</p>
+<p>Satu bonus: kalau model punya field <code>user_id</code> ke <code>res.users</code> yang di-tracking, user yang baru ditugaskan otomatis menjadi follower dan diberi notifikasi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L4722-L4747">[16]</a></sup> Untuk teknisi yang baru ditunjuk, itu persis yang diinginkan. Pilih field tracking dengan hemat: status, penanggung jawab, pelanggan, prioritas. Melacak <code>description</code> atau biaya yang dihitung ulang setiap baris berubah hanya membuat chatter penuh.</p>
+
+<h2>3. Menulis pesan dan siapa yang boleh</h2>
+<p><code>message_post</code> memasang pesan baru di satu record dan mengembalikan <code>mail.message</code>-nya. Argumennya keyword-only; <code>body</code> berupa <code>str</code> di-escape, sedangkan <code>Markup</code> dianggap HTML; <code>subtype_xmlid</code> menentukan jenis pesan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L2208-L2260">[17]</a></sup> Addon <code>mail</code> mendefinisikan subtype <code>mail.mt_comment</code> (pesan, dikirim ke follower) dan <code>mail.mt_note</code> (catatan internal).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/data/mail_message_subtype_data.xml#L5-L16">[18]</a></sup> Untuk log sistem tanpa notifikasi ada <code>_message_log</code> (privat).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L2904-L2920">[19]</a></sup> Lab memakai <code>message_post</code> dengan <code>mail.mt_note</code> saat servis ditutup lewat wizard:</p>
+<pre><code>        for rec in self:
+            rec.message_post(body=_("Servis ditutup: %(resolution)s", resolution=resolution),
+                             subtype_xmlid='mail.mt_note')</code></pre>
+<p>Siapa yang boleh posting? Atribut kelas <code>_mail_post_access</code>, default <code>'write'</code>. Docstring mail.thread: "Defaults to 'write' as writing is considered as editing. A common customization is to set it to 'read', allowing people with read access to discuss."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L84-L92">[20]</a></sup> Hak membuat pesan dipetakan ke hak atas dokumen: membaca pesan butuh <code>read</code>, membuat pesan butuh hak sesuai <code>_mail_post_access</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/models.py#L66-L83">[21]</a></sup> Teknisi hanya punya ACL baca atas permintaan servis (modul Security), jadi dengan default <code>'write'</code> ia tidak bisa menulis catatan di tugasnya sendiri. <code>sinar_service</code> memasang <code>'read'</code>. Record rule tetap berlaku: teknisi hanya bisa posting di permintaan yang memang bisa ia baca.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> teknisi melapor tidak bisa menulis catatan di chatter. Perbaikan cepat yang diambil: memberi grup Teknisi ACL write atas <code>sinar.service.request</code>. Catatan berhasil, tetapi sejak itu teknisi juga bisa mengubah pelanggan, biaya jasa, dan status lewat form atau RPC, melewati <code>action_start</code>/<code>action_done</code> yang memeriksa akses dan teknisi. Masalahnya bukan ACL, melainkan hak posting: <code>_mail_post_access = 'read'</code> menyelesaikannya tanpa membuka hak tulis. Sebelum menambah ACL untuk "memperbaiki" fitur, cek dulu hak apa yang sebenarnya diminta fitur itu.
+</aside>
+
+<h2>4. Activity: tugas dengan tenggat</h2>
+<p><code>activity_schedule(act_type_xmlid='', date_deadline=None, summary='', note='', **act_values)</code> membuat satu activity per record. Tipe diberikan sebagai xmlid supaya kode tidak perlu <code>env.ref</code>; tenggat default hari ini di zona waktu user; activity yang dibuat dengan cara ini bertanda <code>automated</code>; argumen lain (mis. <code>user_id</code>) diteruskan ke <code>mail.activity.create</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_mixin.py#L373-L425">[22]</a></sup> Tipe <code>mail.mail_activity_data_todo</code> ("To-Do") disediakan addon <code>mail</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/data/mail_activity_type_data.xml#L24-L30">[23]</a></sup> Cron pengingat garansi dari lesson 0036, bagian activity-nya:</p>
+<pre><code>        for rec in records:
+            rec.activity_schedule(
+                'mail.mail_activity_data_todo',
+                date_deadline=today,
+                summary=_("Garansi %(serial)s habis %(date)s", serial=rec.serial_number or rec.name,
+                          date=rec.warranty_end),
+                note=_("Tawarkan kontrak servis kepada pelanggan sebelum garansi habis."),
+                user_id=rec.user_id.id,
+            )</code></pre>
+<p>Hak atas activity juga mengikuti dokumen: membuat activity butuh hak <code>_mail_post_access</code> (atau write) atas dokumen terkait, dan user selalu bisa membaca activity yang ditugaskan kepadanya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity.py#L198-L211">[24]</a></sup> Jadi pengaturan <code>'read'</code> di bagian 3 juga membuat teknisi bisa menjadwalkan activity di tugasnya. Cron berjalan sebagai <code>base.user_root</code>, jadi tidak terhalang. Activity yang terlambat muncul di chatter dan di menu activity user; menandainya selesai mencatat pesan di chatter.</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — mail.thread dan tracking</h2>
+  <div class="quiz" data-bank-lesson="0037" data-bank-topic="wf-mail-tracking" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Activity</h2>
+  <div class="quiz" data-bank-lesson="0037" data-bank-topic="wf-activity" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: chatter di model kontrak</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: model baru <code>sinar.service.contract</code> (kontrak servis tahunan: pelanggan, tanggal berakhir, status) harus punya chatter dan activity, dengan riwayat perubahan status dan tanggal berakhir. Saat kontrak diperpanjang lewat method <code>action_renew</code>, catat catatan internal. Tulis model, method, dan bagian form-nya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class ServiceContract(models.Model):
+    _name = 'sinar.service.contract'
+    _inherit = ['mail.thread', 'mail.activity.mixin']
+    _description = "Kontrak Servis"
+
+    partner_id = fields.Many2one('res.partner', required=True, tracking=True)
+    date_end = fields.Date(required=True, tracking=True)
+    state = fields.Selection([('active', "Aktif"), ('expired', "Habis")],
+                             default='active', tracking=True)
+
+    def action_renew(self):
+        for rec in self:
+            rec.date_end = fields.Date.add(rec.date_end, years=1)
+            rec.message_post(body=_("Kontrak diperpanjang sampai %(d)s", d=rec.date_end),
+                             subtype_xmlid='mail.mt_note')
+        return True
+
+# form: ... &lt;/sheet&gt; &lt;chatter/&gt; &lt;/form&gt;; manifest depends: 'mail'</code></pre>
+    <p>"Dua mixin di <code>_inherit</code> dengan <code>_name</code> sendiri, jadi model baru dengan fitur pesan dan activity. <code>tracking=True</code> di status dan tanggal berakhir, sehingga perubahannya tercatat otomatis saat transaksi di-flush atau di-commit. <code>action_renew</code> menulis tanggal baru lalu <code>message_post</code> dengan subtype catatan internal supaya pelanggan follower tidak diberi email. Form diakhiri <code>&lt;chatter/&gt;</code> sesudah sheet, dan <code>mail</code> masuk <code>depends</code>. Model baru juga butuh ACL."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>_inherit = ['mail.thread', 'mail.activity.mixin']</code> dengan <code>_name</code> sendiri?</li>
+      <li><code>tracking=True</code> pada field yang perlu riwayat?</li>
+      <li><code>message_post</code> dengan <code>subtype_xmlid='mail.mt_note'</code> (catatan internal)?</li>
+      <li><code>&lt;chatter/&gt;</code> di form sesudah <code>&lt;/sheet&gt;</code>?</li>
+      <li><code>mail</code> di <code>depends</code> manifest?</li>
+      <li>ACL untuk model baru / siapa yang boleh posting (<code>_mail_post_access</code>)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tracking di shell</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Di <code>odoo shell</code> Anda menulis <code>req.user_id = budi</code>, lalu langsung membaca <code>req.message_ids</code>, dan pesan tracking-nya tidak ada. Jelaskan kenapa, dan apa saja yang terjadi saat transaksi di-flush." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>write</code> mail.thread hanya menyimpan nilai lama field yang di-tracking dan mendaftarkan <code>_track_finalize</code> ke <code>cr.precommit</code>. Pesan tracking baru dibuat saat hook precommit jalan, yaitu pada <code>env.cr.flush()</code> atau commit. Setelah flush, muncul satu pesan dengan perubahan Teknisi dari nilai lama ke Budi; kalau field yang sama ditulis beberapa kali dalam transaksi itu, yang tercatat nilai awal ke nilai akhir. Karena <code>user_id</code> ke <code>res.users</code> di-tracking, Budi juga otomatis menjadi follower dan diberi notifikasi. Kalau context <code>mail_notrack</code> atau <code>tracking_disable</code> dipakai, tidak ada pesan tracking."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>write</code> menyimpan nilai lama, belum membuat pesan?</li>
+      <li>pesan dibuat di hook precommit (<code>_track_finalize</code>)?</li>
+      <li>precommit jalan saat <code>cr.flush()</code>/commit?</li>
+      <li>satu pesan, nilai awal ke nilai akhir transaksi?</li>
+      <li><code>user_id</code> ber-tracking: auto-follower + notifikasi?</li>
+      <li><code>mail_notrack</code>/<code>tracking_disable</code> mematikan tracking?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Chatter di permintaan servis</h2>
+<p>File lengkap: <a href="../lab/m09-workflow/sinar_service/models/service_request.py">models/service_request.py</a> (<code>_inherit</code>, <code>_mail_post_access</code>, field <code>tracking</code>, <code>_close_with_resolution</code>, cron), <a href="../lab/m09-workflow/sinar_service/views/service_request_views.xml">views/service_request_views.xml</a> (<code>&lt;chatter/&gt;</code>), dan <a href="../lab/m09-workflow/sinar_service/__manifest__.py">__manifest__.py</a> (<code>mail</code> di <code>depends</code>). Setelah <code>-u sinar_service</code>, buka form permintaan servis: chatter tampil di bawah atau di samping form. Di shell, dengan <code>budi</code> (user Teknisi dari lab 0022):</p>
+<pre><code>budi = env['res.users'].search([('login', '=', 'budi')])
+req = env['sinar.service.request'].create({
+    'subject': "Panel trip berulang", 'partner_id': env.ref('base.res_partner_12').id})
+req.write({'user_id': budi.id, 'priority': '1'})
+env.cr.flush()
+msg = req.message_ids[0]
+msg.tracking_value_ids.mapped('field_id.name')
+budi.partner_id in req.message_follower_ids.partner_id
+req.with_user(budi).message_post(body="Cek MCB dulu", subtype_xmlid='mail.mt_note').author_id == budi.partner_id
+env.cr.rollback()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Urutan field tracking bisa berbeda)</p>
+<pre class="output"><code>True
+['user_id', 'priority']
+True
+True</code></pre>
+<p>Pembuat record biasanya otomatis menjadi follower, tetapi <code>create</code> hanya melakukannya untuk user aktif yang bukan portal; user shell adalah superuser teknis <code>base.user_root</code> yang tidak aktif (lesson 0016), jadi di sini tidak. Satu <code>write</code> mengubah dua field ber-tracking, dan setelah <code>env.cr.flush()</code> muncul satu pesan dengan dua nilai tracking (field <code>tracking_value_ids</code> pada <code>mail.message</code>). Budi menjadi follower karena ditugaskan lewat <code>user_id</code>. Budi bisa posting walau ACL-nya hanya baca, karena <code>_mail_post_access = 'read'</code> dan record ini miliknya menurut record rule; penulis pesan adalah partner Budi. Tanpa <code>'read'</code>, baris terakhir berakhir dengan <code>AccessError</code>. <code>env.cr.rollback()</code> membatalkan semuanya.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/mixins.rst">Dokumentasi Odoo 19.0, Mixins and Useful Classes</a>, bagian "Messaging integration" dan "Activities tracking". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0038-controller-dan-rpc-eksternal.html">lesson 0038</a>: endpoint status servis lewat controller HTTP dan JSON-RPC, serta klien eksternal XML-RPC dan JSON-2.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Workflow &amp; integrasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L64-L80">[1] Odoo 19.0 source: mail_thread.py, docstring MailThread</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/mixins.rst#L727-L779">[2] Odoo 19.0 docs: Mixins, Activities tracking</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/mixins.rst#L22-L66">[3] Odoo 19.0 docs: Mixins, Basic messaging system</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L36">[4] Odoo 19.0 source: sale_order.py, _inherit mixin</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L912-L922">[5] Odoo 19.0 source: sale_order_views.xml, chatter di form pesanan</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L97-L106">[6] Odoo 19.0 source: mail_thread.py, context key MailThread</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L316-L385">[7] Odoo 19.0 source: mail_thread.py, create</a> ·
+  <a href="https://github.com/odoo/odoo/blob/17.0/addons/sale/views/sale_order_views.xml#L754-L758">[8] Odoo 17.0 source: sale_order_views.xml, div oe_chatter</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/mixins.rst#L199-L225">[9] Odoo 19.0 docs: Mixins, Logging changes</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L619-L625">[10] Odoo 19.0 source: mail_thread.py, _track_get_fields</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/models.py#L308-L325">[11] Odoo 19.0 source: mail models.py, _mail_track_get_field_sequence</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L387-L400">[12] Odoo 19.0 source: mail_thread.py, write</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L530-L553">[13] Odoo 19.0 source: mail_thread.py, _track_prepare</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L570-L584">[14] Odoo 19.0 source: mail_thread.py, _track_finalize</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/sql_db.py#L176-L188">[15] Odoo 19.0 source: sql_db.py, Cursor flush dan precommit</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L4722-L4747">[16] Odoo 19.0 source: mail_thread.py, _message_auto_subscribe_followers</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L2208-L2260">[17] Odoo 19.0 source: mail_thread.py, message_post</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/data/mail_message_subtype_data.xml#L5-L16">[18] Odoo 19.0 source: mail_message_subtype_data.xml, mt_comment dan mt_note</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L2904-L2920">[19] Odoo 19.0 source: mail_thread.py, _message_log</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L84-L92">[20] Odoo 19.0 source: mail_thread.py, opsi _mail_post_access</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/models.py#L66-L83">[21] Odoo 19.0 source: mail models.py, _mail_get_operation_for_mail_message_operation</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity_mixin.py#L373-L425">[22] Odoo 19.0 source: mail_activity_mixin.py, activity_schedule</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/data/mail_activity_type_data.xml#L24-L30">[23] Odoo 19.0 source: mail_activity_type_data.xml, To-Do</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_activity.py#L198-L211">[24] Odoo 19.0 source: mail_activity.py, _check_access</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0036-data-xml-sequence-cron.html" rel="prev">← 0036 · Data XML, noupdate, demo, ir.sequence, dan cron</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0038-controller-dan-rpc-eksternal.html" rel="next">0038 · Controller HTTP/jsonrpc dan XML-RPC/JSON-RPC eksternal →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0037.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

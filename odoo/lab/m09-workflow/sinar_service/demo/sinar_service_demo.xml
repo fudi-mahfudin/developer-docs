@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Data demo sinar_service (lesson 0036). Hanya dimuat di database dengan data demo; loader memuat file di
+     kunci 'demo' manifest dengan noupdate=True (odoo/modules/loading.py load_data, 19.0). Atribut noupdate di
+     sini hanya memperjelas. Kode lab belum dijalankan di Odoo.
+     Partner dan produk dari data demo base/product (keduanya ada di depends, jadi dimuat lebih dulu). -->
+<odoo noupdate="1">
+    <record id="sinar_service_tag_warranty" model="sinar.service.tag">
+        <field name="name">Klaim garansi</field>
+        <field name="color">10</field>
+    </record>
+
+    <!-- name tidak diisi: create() mengambil nomor dari sequence. -->
+    <record id="sinar_service_request_demo_1" model="sinar.service.request">
+        <field name="subject">Genset tidak mau menyala</field>
+        <field name="partner_id" ref="base.res_partner_12"/>
+        <field name="product_id" ref="product.product_product_7"/>
+        <field name="serial_number">GS-2026-0042</field>
+        <!-- Dibeli hampir setahun lalu: garansi 12 bulan habis 20 hari lagi, jadi masuk jendela cron pengingat
+             (30 hari) setelah permintaan ini selesai. Dievaluasi saat file demo dimuat. -->
+        <field name="purchase_date" eval="(DateTime.today() - relativedelta(months=12, days=-20)).strftime('%Y-%m-%d')"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="tag_ids" eval="[Command.link(ref('sinar_service_tag_warranty'))]"/>
+    </record>
+</odoo>

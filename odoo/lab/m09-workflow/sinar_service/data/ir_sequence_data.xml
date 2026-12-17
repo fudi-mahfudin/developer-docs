@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sequence nomor permintaan servis (lesson 0036). Kode lab belum dijalankan di Odoo.
+     noupdate="1": dibuat saat -i; -u tidak menimpa perubahan admin (prefix, padding) dan tidak me-reset nomor.
+     Pola: addons/sale/data/ir_sequence_data.xml (19.0). Model: odoo/addons/base/models/ir_sequence.py. -->
+<odoo noupdate="1">
+    <record id="seq_sinar_service_request" model="ir.sequence">
+        <field name="name">Permintaan Servis</field>
+        <!-- Kode yang dipanggil create(): next_by_code('sinar.service.request'). -->
+        <field name="code">sinar.service.request</field>
+        <!-- %(year)s diisi tahun saat nomor diambil (zona waktu user): SRV/2026/00001. -->
+        <field name="prefix">SRV/%(year)s/</field>
+        <field name="padding">5</field>
+        <!-- False = berlaku untuk semua company. Sequence per company: satu record per company. -->
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

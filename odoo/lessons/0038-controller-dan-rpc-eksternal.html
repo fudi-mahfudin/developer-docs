@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0038 · Controller HTTP/jsonrpc dan XML-RPC/JSON-RPC eksternal</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0038 · Odoo · Modul Workflow &amp; integrasi · ±20 menit + lab baca</div>
+  <h1>Controller HTTP/jsonrpc dan XML-RPC/JSON-RPC eksternal</h1>
+  <p class="subtitle">Pelanggan CV Sinar Teknik sering menelepon hanya untuk bertanya "servis saya sudah sampai mana?". Pemilik ingin tautan cek status di nota servis, dan sistem call center ingin membaca daftar permintaan terbuka dari Odoo. Dua kebutuhan, dua arah: Odoo yang menyediakan URL (controller), dan program luar yang memanggil Odoo (API eksternal).</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis route <code>@http.route</code> dengan <code>type</code>, <code>auth</code>, dan <code>methods</code> yang tepat, mengamankan endpoint publik yang terpaksa memakai <code>sudo()</code>, serta menulis klien Python yang memanggil Odoo lewat XML-RPC (<code>execute_kw</code>) dan lewat JSON-2, dan menjelaskan kenapa integrasi baru sebaiknya memakai JSON-2.
+</div>
+
+<p>Sebelumnya, di <a href="0037-mail-thread-dan-chatter.html">lesson 0037</a>: chatter dan activity. Lesson ini menutup modul Workflow &amp; integrasi.</p>
+
+<h2>1. Controller dan <code>@http.route</code></h2>
+<p>Controller adalah kelas turunan <code>http.Controller</code>; route didefinisikan dengan decorator <code>route</code> pada method-nya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/http.rst#L8-L49">[1]</a></sup> Controller tidak memakai registry model karena harus bisa jalan sebelum ada database, jadi ekstensinya memakai pewarisan kelas Python biasa: turunkan kelasnya, override method, dan dekorasi ulang dengan <code>@route()</code>; tanpa dekorasi ulang, route itu "unpublished".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L705-L747">[2]</a></sup> File controller diimpor dari <code>__init__.py</code> addon (<code>from . import controllers, models, wizard</code>) supaya kelasnya terdaftar.</p>
+<p>Parameter <code>route</code> yang paling penting, dari docstring-nya:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L754-L807">[3]</a></sup></p>
+<table>
+  <tr><th>Parameter</th><th>Nilai</th></tr>
+  <tr><td><code>type</code></td><td><code>'http'</code> (parameter dari query string/form, respons apa pun) atau <code>'jsonrpc'</code> (body JSON-RPC, respons JSON)</td></tr>
+  <tr><td><code>auth</code></td><td><code>'user'</code> (wajib login, hak user itu), <code>'bearer'</code> (API key di header <code>Authorization</code>, atau sesi), <code>'public'</code> (boleh tanpa login; tanpa sesi dijalankan sebagai user Public), <code>'none'</code> (tanpa database/user, untuk framework)</td></tr>
+  <tr><td><code>methods</code></td><td>daftar verb HTTP; tanpa ini semua verb diterima</td></tr>
+  <tr><td><code>csrf</code></td><td>aktif secara default untuk <code>'http'</code>, mati untuk <code>'jsonrpc'</code></td></tr>
+  <tr><td><code>readonly</code></td><td>boleh memakai cursor replika read-only</td></tr>
+</table>
+<p>Di dalam method, <code>request.env</code> adalah environment user request itu. Parameter URL yang tidak ada di signature method dibuang, dengan peringatan "called ignoring args" di log, jadi signature menentukan parameter yang diterima.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L831-L844">[4]</a></sup></p>
+
+<h2>2. Endpoint publik: cek status servis</h2>
+<p>Tautan di nota servis dibuka pelanggan tanpa login, jadi <code>auth='public'</code>. User Public tidak punya ACL atas <code>sinar.service.request</code>, sehingga pencarian harus memakai <code>sudo()</code>, dan semua kontrol akses pindah ke kode Anda:</p>
+<pre><code>    @http.route('/sinar_service/status', type='http', auth='public', methods=['GET'], readonly=True)
+    def service_status(self, number='', serial=''):
+        number, serial = number.strip(), serial.strip().upper()
+        if not (number and serial):
+            return request.make_json_response({'error': "number dan serial wajib diisi"}, status=400)
+        rec = request.env['sinar.service.request'].sudo().search(
+            [('name', '=', number), ('serial_number', '=', serial)], limit=1)
+        if not rec:
+            return request.make_json_response({'error': "tidak ditemukan"}, status=404)
+        return request.make_json_response({
+            'number': rec.name,
+            'state': rec.state,
+            'state_label': dict(rec._fields['state'].selection)[rec.state],
+            'date_deadline': rec.date_deadline,
+            'date_closed': rec.date_closed,
+        })</code></pre>
+<p>Tiga keputusan keamanan di sini. Dua kunci harus cocok: nomor servis (berurutan, mudah ditebak sejak lesson 0036) <em>dan</em> nomor seri unit yang hanya diketahui pelanggan. Hanya satu record (<code>limit=1</code>). Dan hanya field yang aman: status dan tanggal, tanpa nama pelanggan, biaya, atau catatan. Verb dibatasi <code>GET</code>, karena endpoint ini tidak mengubah data; CSRF hanya diperiksa untuk verb di luar <code>SAFE_HTTP_METHODS</code> (<code>GET</code>, <code>HEAD</code>, <code>OPTIONS</code>, <code>TRACE</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L224">[5]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2567-L2578">[6]</a></sup> <code>request.make_json_response</code> men-serialize data ke JSON dan memasang <code>Content-Type</code>;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2150-L2167">[7]</a></sup> tanggal diubah menjadi string <code>YYYY-MM-DD</code> oleh <code>json_default</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/json.py#L62-L76">[8]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> versi pertama endpoint ini hanya meminta nomor servis dan mengembalikan nama pelanggan "supaya ramah". Nomor servis berurutan, jadi skrip sederhana yang mencoba <code>SRV/2026/00001</code> sampai <code>00999</code> mendapatkan daftar pelanggan CV Sinar Teknik beserta unit yang sedang diservis, data yang sangat menarik bagi pesaing. Setiap <code>sudo()</code> di route <code>auth='public'</code> perlu tiga pertanyaan: kunci apa yang hanya diketahui pemilik data, berapa banyak record yang bisa keluar per permintaan, dan field apa yang benar-benar perlu.
+</aside>
+
+<h2>3. Route <code>type='jsonrpc'</code> untuk user yang login</h2>
+<p>Route kedua dipakai aplikasi internal yang sudah login (sesi web), mis. widget kecil di halaman Odoo:</p>
+<pre><code>    @http.route('/sinar_service/my_summary', type='jsonrpc', auth='user')
+    def my_summary(self):
+        groups = request.env['sinar.service.request']._read_group(
+            [('state', 'in', OPEN_STATES)], ['state'], ['__count'])
+        return {state: count for state, count in groups}</code></pre>
+<p>Tanpa <code>sudo()</code>: <code>auth='user'</code> menjalankan request dengan hak user, jadi ACL dan record rule berlaku, dan teknisi hanya menghitung tugasnya sendiri. Dispatcher <code>jsonrpc</code> mengimplementasikan JSON-RPC 2 over HTTP: parameter diambil dari <code>params</code> (harus objek, bukan array), <code>method</code> diabaikan karena path sudah menentukan route, dan error dikembalikan sebagai objek <code>error</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2618-L2660">[9]</a></sup> Body permintaan: <code>{"jsonrpc": "2.0", "method": "call", "params": {}}</code>.</p>
+
+<aside class="note">
+  <strong>Di versi ≤ 18:</strong> nama tipe ini <code>type='json'</code>. Di 19.0 nama lama masih diterima, tetapi memicu <code>DeprecationWarning</code> "Since 19.0, @route(type='json') is a deprecated alias to @route(type='jsonrpc')" lalu diubah menjadi <code>'jsonrpc'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L812-L818">[10]</a></sup> Saat mem-port controller lama, ganti namanya.
+</aside>
+
+<h2>4. Klien eksternal: XML-RPC dan JSON-2</h2>
+<p>Program luar (call center, gudang, situs web lain) memanggil method model Odoo langsung. API klasiknya XML-RPC: layanan <code>/xmlrpc/2/common</code> untuk <code>version()</code> dan <code>authenticate(db, login, password, {})</code> yang mengembalikan <code>uid</code>, lalu <code>/xmlrpc/2/object</code> dengan <code>execute_kw(db, uid, password, model, method, args, kwargs)</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L225-L237">[11]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L315-L330">[12]</a></sup> Di server, setiap panggilan memeriksa ulang uid dan password lalu menjalankan method dengan hak user itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L109-L138">[13]</a></sup> Hanya method publik yang bisa dipanggil: <code>get_public_method</code> menolak nama berawalan <code>_</code> dan method <code>@api.private</code> (lesson 0024, 0035).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L71">[14]</a></sup> Password sebaiknya diganti API key (Preferences → Account Security).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L98-L111">[15]</a></sup></p>
+<pre><code>common = xmlrpc.client.ServerProxy(f"{URL}/xmlrpc/2/common")
+uid = common.authenticate(DB, LOGIN, SECRET, {})
+models = xmlrpc.client.ServerProxy(f"{URL}/xmlrpc/2/object")
+domain = [("state", "in", ["draft", "progress"])]
+rows = models.execute_kw(
+    DB, uid, SECRET, "sinar.service.request", "search_read", [domain],
+    {"fields": ["name", "subject", "state", "user_id", "date_deadline"], "order": "date_deadline", "limit": 20},
+)</code></pre>
+<p>Tapi ada kabar penting untuk integrasi baru. Source 19.0 mencatat peringatan di setiap panggilan <code>/xmlrpc</code>, <code>/xmlrpc/2</code>, dan <code>/jsonrpc</code>: "The /xmlrpc, /xmlrpc/2 and /jsonrpc endpoints are deprecated in Odoo 19 and scheduled for removal in Odoo 22."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/rpc/controllers/__init__.py#L6-L11">[16]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/rpc/controllers/xmlrpc.py#L141-L177">[17]</a></sup> Docs menambahkan jadwalnya (Odoo 22, fall 2028) dan menegaskan bahwa route <code>@route(type='jsonrpc')</code> milik addon, seperti di bagian 3, tidak termasuk.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L5-L14">[18]</a></sup> Penggantinya JSON-2 (baru di 19.0): <code>POST /json/2/&lt;model&gt;/&lt;method&gt;</code> dengan header <code>Authorization: bearer &lt;API key&gt;</code>, opsional <code>X-Odoo-Database</code>, dan body JSON berisi <code>ids</code>, <code>context</code>, dan argumen method sebagai keyword.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_api.rst#L26-L53">[19]</a></sup> Route-nya memakai <code>auth='bearer'</code> dan <code>get_public_method</code> yang sama.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/rpc/controllers/json2.py#L49-L90">[20]</a></sup></p>
+<pre><code>def call(model, method, **params):
+    headers = {
+        "Content-Type": "application/json; charset=utf-8",
+        "Authorization": f"bearer {SECRET}",
+        "User-Agent": "sinar-klien-status/1.0",
+    }
+    if DB:
+        headers["X-Odoo-Database"] = DB
+    req = urllib.request.Request(
+        f"{URL}/json/2/{model}/{method}", data=json.dumps(params).encode(), headers=headers, method="POST")
+    with urllib.request.urlopen(req) as resp:
+        return json.load(resp)</code></pre>
+<p>Satu aturan desain berlaku untuk keduanya. Docs JSON-2: setiap panggilan berjalan di transaksinya sendiri, jadi beberapa panggilan berturut-turut tidak bisa dirangkai menjadi satu transaksi; solusinya memanggil satu method yang melakukan semua operasi terkait, seperti <code>action_confirm</code>, atau membuat method baru di addon khusus.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_api.rst#L418-L437">[21]</a></sup> Kalau call center perlu "mulai kerjakan dan tugaskan teknisi", sediakan satu method publik di <code>sinar.service.request</code> yang melakukan keduanya, bukan dua panggilan <code>write</code> dari luar. API key punya masa berlaku, maksimal tiga bulan, jadi integrasi butuh rotasi kunci.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_api.rst#L139-L167">[22]</a></sup></p>
+
+<aside class="note">
+  <strong>Di Odoo 20:</strong> endpoint XML-RPC dan JSON-RPC masih ada dengan pemberitahuan deprecation yang sama (dihapus di Odoo 22),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/20.0/addons/rpc/controllers/__init__.py#L6-L11">[23]</a></sup> jadi skrip XML-RPC lab masih jalan tetapi sebaiknya dipindah ke JSON-2. Perubahan lain yang menyentuh lesson ini: changelog 20.0 mencatat server HTTP baru dan penghapusan <code>request</code> dari kode model (Odoo Online 19.4).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/20.0/content/developer/reference/backend/orm/changelog.rst#L23-L35">[24]</a></sup> Controller tetap memakai <code>request</code>; yang terkena adalah model yang diam-diam membaca <code>request</code>.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Controller dan route</h2>
+  <div class="quiz" data-bank-lesson="0038" data-bank-topic="wf-controller" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — API eksternal</h2>
+  <div class="quiz" data-bank-lesson="0038" data-bank-topic="wf-external-rpc" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: route mulai kerjakan</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: aplikasi teknisi (sudah login ke Odoo) memanggil <code>/sinar_service/start</code> dengan <code>request_id</code> untuk memulai pekerjaan. Tulis route-nya, dan jelaskan pilihan <code>type</code>, <code>auth</code>, dan kenapa Anda tidak memakai <code>sudo()</code>." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class SinarServiceController(http.Controller):
+
+    @http.route('/sinar_service/start', type='jsonrpc', auth='user')
+    def start(self, request_id):
+        rec = request.env['sinar.service.request'].browse(int(request_id)).exists()
+        if not rec:
+            raise request.not_found()
+        rec.action_start()          # cek akses + aturan status di model
+        return {'number': rec.name, 'state': rec.state}</code></pre>
+    <p>"<code>type='jsonrpc'</code> karena kliennya mengirim JSON dan menerima JSON, dan CSRF mati secara default untuk tipe ini; sesi login tetap diperlukan. <code>auth='user'</code> karena hanya user login yang boleh, dan request berjalan dengan hak user itu. Tanpa <code>sudo()</code>: <code>action_start</code> sudah memeriksa akses dengan <code>check_access</code> (record rule teknisi) sebelum menulis dengan <code>sudo()</code>, dan memeriksa status. Controller tipis, logika di model, sehingga RPC, wizard, dan route memakai aturan yang sama. <code>exists()</code> supaya id yang tidak ada menghasilkan 404, bukan error lain."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>kelas <code>http.Controller</code> + <code>@http.route</code> dengan path?</li>
+      <li><code>type='jsonrpc'</code> (atau <code>'http'</code> dengan alasan dan CSRF dipikirkan)?</li>
+      <li><code>auth='user'</code>: hak user, ACL dan record rule berlaku?</li>
+      <li>tanpa <code>sudo()</code>; pemeriksaan ada di method model?</li>
+      <li>logika di model, controller tipis?</li>
+      <li>id tidak ada/ tidak boleh dibaca ditangani (404/AccessError)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Merancang integrasi</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Vendor call center minta akses admin Odoo lewat XML-RPC untuk membaca dan memperbarui permintaan servis. Jelaskan apa yang Anda tawarkan sebagai gantinya dan kenapa." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Pertama, bukan admin: buat user integrasi khusus dengan group sekecil mungkin, karena RPC berjalan dengan hak user itu, ACL dan record rule ikut berlaku. Kedua, API key, bukan password, dengan masa berlaku dan rencana rotasi. Ketiga, JSON-2, bukan XML-RPC: XML-RPC dan JSON-RPC deprecated di 19 dan dijadwalkan dihapus di Odoo 22, dan setiap panggilannya mencatat peringatan. Keempat, setiap panggilan adalah transaksi terpisah, jadi operasi berlangkah (mulai kerjakan + tugaskan teknisi) saya sediakan sebagai satu method publik di model, bukan beberapa <code>write</code> dari luar. Method privat tidak bisa dipanggil dari luar, jadi logika internal tetap aman."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>user integrasi khusus, bukan admin (hak user berlaku)?</li>
+      <li>API key, bukan password; masa berlaku/rotasi?</li>
+      <li>JSON-2 karena XML-RPC/JSON-RPC deprecated, dihapus di Odoo 22?</li>
+      <li>satu panggilan = satu transaksi?</li>
+      <li>operasi berlangkah sebagai satu method publik di model?</li>
+      <li>hanya method publik yang bisa dipanggil (<code>_</code> privat)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Endpoint status dan klien eksternal</h2>
+<p>File lengkap: <a href="../lab/m09-workflow/sinar_service/controllers/main.py">controllers/main.py</a>, <a href="../lab/m09-workflow/klien/status_servis_xmlrpc.py">klien/status_servis_xmlrpc.py</a>, <a href="../lab/m09-workflow/klien/status_servis_json2.py">klien/status_servis_json2.py</a>, dan <a href="../lab/m09-workflow/klien/README.md">klien/README.md</a>. Folder <code>klien/</code> berisi skrip Python biasa di luar Odoo (bukan addon), hanya pustaka standar. Lanjutan dari lab 0036: permintaan demo sudah Selesai dan bernomor <code>SRV/2026/00001</code> (nomor di database Anda bisa berbeda).</p>
+<ol>
+  <li>Setelah <code>-u sinar_service</code> (controller baru butuh restart server; <code>-u</code> lewat <code>docker compose run</code> lalu <code>docker compose restart odoo</code>), panggil endpoint publik dari mesin Anda.</li>
+  <li>Buat API key untuk user <code>budi</code> (login sebagai Budi → Preferences → Account Security → New API Key), lalu jalankan kedua skrip dengan environment variable.</li>
+</ol>
+<pre><code>curl -s 'http://localhost:8069/sinar_service/status?number=SRV/2026/00001&amp;serial=gs-2026-0042'
+curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:8069/sinar_service/status?number=SRV/2026/00001'
+export ODOO_URL=http://localhost:8069 ODOO_DB=sinar ODOO_LOGIN=budi ODOO_API_KEY=...
+python3 status_servis_xmlrpc.py
+python3 status_servis_json2.py</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nomor, tanggal, dan jumlah bergantung pada database)</p>
+<pre class="output"><code>{"number": "SRV/2026/00001", "state": "done", "state_label": "Selesai", "date_deadline": "2026-12-20", "date_closed": false}
+400
+server: 19.0
+1 permintaan terbuka
+SRV/2026/00002   progress  2026-12-20 Budi                 Panel trip berulang
+SRV/2026/00002   progress  2026-12-20 Panel trip berulang</code></pre>
+<p>Nomor seri ditulis huruf kecil di URL dan tetap cocok karena route menormalkannya ke huruf besar, sama seperti <code>create</code> (lesson 0016). Tanpa <code>serial</code>, route mengembalikan 400. <code>date_closed</code> bernilai <code>false</code> karena permintaan demo ditutup dengan <code>action_done</code> di lab 0036, bukan lewat wizard. Kedua skrip berjalan sebagai Budi, jadi record rule Teknisi berlaku: hanya permintaan terbuka yang ditugaskan kepadanya yang terlihat. Lab 0037 diakhiri <code>rollback</code>, jadi di database Anda daftar itu bisa kosong; contoh di atas menganggap Budi punya satu permintaan terbuka. Skrip XML-RPC juga membuat server mencatat peringatan deprecation di log, dengan teks dari <code>RPC_DEPRECATION_NOTICE</code> di atas; lihat dengan <code>docker compose logs -f odoo</code>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_api.rst">Dokumentasi Odoo 19.0, External JSON-2 API</a>, terutama "Transaction" dan "Migrating from XML-RPC / JSON-RPC". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0039 (modul Report &amp; testing, segera): QWeb PDF report dan extend report standar.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Workflow &amp; integrasi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/http.rst#L8-L49">[1] Odoo 19.0 docs: Web Controllers</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L705-L747">[2] Odoo 19.0 source: http.py, Controller</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L754-L807">[3] Odoo 19.0 source: http.py, docstring route</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L831-L844">[4] Odoo 19.0 source: http.py, route_wrapper menyaring parameter</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L224">[5] Odoo 19.0 source: http.py, SAFE_HTTP_METHODS</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2567-L2578">[6] Odoo 19.0 source: http.py, HttpDispatcher memeriksa CSRF</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2150-L2167">[7] Odoo 19.0 source: http.py, make_json_response</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/json.py#L62-L76">[8] Odoo 19.0 source: tools/json.py, json_default</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2618-L2660">[9] Odoo 19.0 source: http.py, JsonRPCDispatcher</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L812-L818">[10] Odoo 19.0 source: http.py, alias type json</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L225-L237">[11] Odoo 19.0 docs: External RPC API, Logging in</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L315-L330">[12] Odoo 19.0 docs: External RPC API, Calling methods</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L109-L138">[13] Odoo 19.0 source: service/model.py, dispatch execute_kw</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L71">[14] Odoo 19.0 source: service/model.py, get_public_method</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L98-L111">[15] Odoo 19.0 docs: External RPC API, API Keys</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/rpc/controllers/__init__.py#L6-L11">[16] Odoo 19.0 source: rpc controllers, RPC_DEPRECATION_NOTICE</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/rpc/controllers/xmlrpc.py#L141-L177">[17] Odoo 19.0 source: rpc xmlrpc.py, route /xmlrpc dan /xmlrpc/2</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_rpc_api.rst#L5-L14">[18] Odoo 19.0 docs: External RPC API, catatan deprecated</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_api.rst#L26-L53">[19] Odoo 19.0 docs: External JSON-2 API, Request</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/rpc/controllers/json2.py#L49-L90">[20] Odoo 19.0 source: rpc json2.py, route /json/2</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_api.rst#L418-L437">[21] Odoo 19.0 docs: External JSON-2 API, Transaction</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/external_api.rst#L139-L167">[22] Odoo 19.0 docs: External JSON-2 API, API Keys</a> ·
+  <a href="https://github.com/odoo/odoo/blob/20.0/addons/rpc/controllers/__init__.py#L6-L11">[23] Odoo 20.0 source: rpc controllers, RPC_DEPRECATION_NOTICE</a> ·
+  <a href="https://github.com/odoo/documentation/blob/20.0/content/developer/reference/backend/orm/changelog.rst#L23-L35">[24] Odoo 20.0 docs: ORM changelog, Odoo Online 19.4</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0037-mail-thread-dan-chatter.html" rel="prev">← 0037 · mail.thread, tracking, activity, dan chatter</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0039 · QWeb PDF report dan extend report standar (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0038.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>
