@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Decorator, closure, @property, @classmethod, @staticmethod</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0003 · Odoo · Modul Python untuk Odoo · ±20 menit + lab baca</div>
+  <h1>Decorator, closure, @property, @classmethod, @staticmethod</h1>
+  <p class="subtitle">Setiap <code>@api.depends</code>, <code>@api.constrains</code>, dan <code>@api.model</code> di model Odoo adalah decorator Python biasa. Setelah tahu cara kerjanya, baris-baris itu berhenti terasa ajaib.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis ulang <code>@dec</code> sebagai pemanggilan fungsi biasa, menjelaskan apa yang sebenarnya dilakukan <code>@api.depends</code> di Odoo 19.0, dan memilih antara <code>@property</code>, <code>@classmethod</code>, dan <code>@staticmethod</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0002-inheritance-mro-super.html">lesson 0002</a>: MRO dan <code>super()</code>. Sekarang: fungsi yang menerima fungsi, karena itulah isi folder <code>odoo/orm/decorators.py</code>.</p>
+
+<h2>1. Decorator = fungsi yang menerima fungsi</h2>
+<p>Di Python, fungsi adalah objek biasa: bisa dikirim sebagai argumen dan dikembalikan. <strong>Decorator</strong> adalah fungsi yang menerima fungsi lain dan mengembalikan sesuatu sebagai penggantinya.<sup class="cite"><a href="https://docs.python.org/3.12/glossary.html#term-decorator">[1]</a></sup> Sintaks <code>@</code> hanya gula: kedua bentuk di bawah setara, dan decorator ber-argumen dipanggil dulu untuk menghasilkan decorator-nya.<sup class="cite"><a href="https://docs.python.org/3.12/reference/compound_stmts.html#function-definitions">[2]</a></sup></p>
+<pre><code>@depends("cost", "parts")
+def _compute_total(self): ...
+
+# setara dengan:
+def _compute_total(self): ...
+_compute_total = depends("cost", "parts")(_compute_total)</code></pre>
+
+<h2>2. Closure: fungsi dalam yang mengingat variabel luar</h2>
+<p>Fungsi yang didefinisikan di dalam fungsi lain bisa memakai variabel fungsi luarnya, bahkan setelah fungsi luar selesai. Itulah <strong>closure</strong>: variabel bebas di fungsi dalam terikat ke scope fungsi pembungkusnya.<sup class="cite"><a href="https://docs.python.org/3.12/reference/executionmodel.html#naming-and-binding">[3]</a></sup> Membaca variabel luar tidak butuh apa-apa; <em>menulis</em> ke variabel luar butuh <code>nonlocal</code>, kalau tidak Python menganggapnya variabel lokal baru.<sup class="cite"><a href="https://docs.python.org/3.12/reference/simple_stmts.html#nonlocal">[4]</a></sup> Decorator ber-argumen selalu memakai closure: <code>depends("cost", "parts")</code> mengembalikan fungsi dalam yang mengingat <code>("cost", "parts")</code>.</p>
+<div class="flow">
+  <span class="box">depends("cost", "parts")</span><span class="arrow">→</span>
+  <span class="box">setter (closure, ingat fields)</span><span class="arrow">→</span>
+  <span class="box">setter(_compute_total)</span><span class="arrow">→</span>
+  <span class="box">fungsi + atribut _depends</span>
+</div>
+
+<h2>3. Dua jenis decorator: penanda dan pembungkus</h2>
+<p><strong>Penanda</strong> menempelkan atribut ke fungsi lalu mengembalikan fungsi yang <em>sama</em>. Inilah yang dilakukan Odoo 19.0: komentar di kepala <code>decorators.py</code> mendaftar atribut yang dipasang decorator (<code>_depends</code>, <code>_constrains</code>, <code>_onchange</code>, <code>_ondelete</code>), dan <code>attrsetter</code> membuat fungsi kecil yang menjalankan <code>setattr(method, attr, value)</code> dan mengembalikan <code>method</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L63-L79">[5]</a></sup>, dan <code>@api.depends</code> diakhiri <code>return attrsetter('_depends', args)</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[6]</a></sup>. <code>@api.model</code> juga hanya memasang <code>method._api_model = True</code> (kecuali untuk <code>create</code>, yang dialihkan ke <code>model_create_multi</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L313-L325">[7]</a></sup> ORM membaca atribut-atribut itu saat menyiapkan model. Jadi <code>@api.depends</code> tidak menjalankan apa pun saat method dipanggil; ia hanya label.</p>
+<p><strong>Pembungkus</strong> mengembalikan fungsi <em>baru</em> yang memanggil fungsi asli, mis. untuk logging. Fungsi baru itu kehilangan <code>__name__</code> dan docstring aslinya, kecuali Anda memakai <code>functools.wraps</code>.<sup class="cite"><a href="https://docs.python.org/3.12/library/functools.html#functools.wraps">[8]</a></sup></p>
+<pre><code>def logged(func):
+    @functools.wraps(func)                 # salin __name__/__doc__ dari func
+    def wrapper(*args, **kwargs):
+        print(f"  -&gt; {func.__name__}{args[1:]}")
+        return func(*args, **kwargs)
+    return wrapper</code></pre>
+<p>Contoh pemakaian di model standar: <code>sale.order</code> menandai compute method dengan <code>@api.depends('order_line.product_id')</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L345-L346">[9]</a></sup></p>
+
+<h2>4. <code>@property</code>, <code>@classmethod</code>, <code>@staticmethod</code></h2>
+<table>
+  <tr><th>Decorator</th><th>Parameter pertama</th><th>Dipakai untuk</th><th>Contoh di Odoo 19.0</th></tr>
+  <tr><td><code>@property</code></td><td><code>self</code></td><td>method yang dibaca seperti atribut (<code>rec.total</code>, tanpa kurung)<sup class="cite"><a href="https://docs.python.org/3.12/library/functions.html#property">[10]</a></sup></td><td><code>_rec_names_search</code> di <code>sale.order</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L47-L48">[11]</a></sup></td></tr>
+  <tr><td><code>@classmethod</code></td><td><code>cls</code> (kelasnya)</td><td>method yang butuh kelas, bukan instance<sup class="cite"><a href="https://docs.python.org/3.12/library/functions.html#classmethod">[12]</a></sup></td><td><code>BaseModel.is_transient</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5756-L5757">[13]</a></sup></td></tr>
+  <tr><td><code>@staticmethod</code></td><td>tidak ada</td><td>fungsi biasa yang diletakkan di namespace kelas<sup class="cite"><a href="https://docs.python.org/3.12/library/functions.html#staticmethod">[14]</a></sup></td><td><code>fields.Date.today()</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L111-L117">[15]</a></sup></td></tr>
+</table>
+<p>Di kode addon sehari-hari Anda lebih sering <em>memakai</em> ketiganya daripada menulisnya: <code>fields.Date.today</code> adalah staticmethod yang sering dipasang sebagai <code>default=</code> field tanggal.</p>
+<p><strong>Descriptor</strong> menjelaskan kenapa field Odoo bekerja. <code>@property</code> adalah descriptor: objek di atribut kelas yang punya <code>__get__</code>, sehingga <code>rec.total</code> memanggil method alih-alih mengembalikan objeknya.<sup class="cite"><a href="https://docs.python.org/3.12/howto/descriptor.html#properties">[16]</a></sup> <code>fields.Field</code> di Odoo memakai mekanisme yang sama: <code>Field.__get__(self, record, owner)</code> mengembalikan field itu sendiri kalau diakses lewat kelas, dan nilai milik <code>record</code> kalau diakses lewat recordset; <code>__set__</code> menangani penulisan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1643-L1646">[17]</a></sup> Inilah jawaban pertanyaan dari lesson 0001: satu objek <code>fields.Char()</code> di atribut kelas, tetapi <code>order.name</code> memberi nilai per record.</p>
+
+<aside class="note">
+  <strong>Di versi ≤ 17 (dan 18):</strong> kode lama sering menulis <code>self._cr</code>, <code>self._uid</code>, dan <code>self._context</code>. Di 19.0 ketiganya masih ada, tetapi sebagai <code>@property</code> yang dibungkus <code>@api.deprecated("Deprecated since 19.0, use self.env.cr directly")</code> (dan pesan serupa untuk <code>uid</code> dan <code>context</code>). Tulis <code>self.env.cr</code>, <code>self.env.uid</code>, <code>self.env.context</code> di kode baru.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5930-L5943">[18]</a></sup>
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Decorator dan closure</h2>
+  <div class="quiz" data-bank-lesson="0003" data-bank-topic="python-dekorator-closure" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — property, classmethod, staticmethod</h2>
+  <div class="quiz" data-bank-lesson="0003" data-bank-topic="python-property-classmethod" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Jawab lisan</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0008.</p>
+  <blockquote>"Apa yang sebenarnya terjadi saat Python membaca <code>@api.depends('partner_id')</code> di atas sebuah method Odoo, dan kapan method itu dijalankan?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>@x def f</code> setara dengan <code>f = x(f)</code>. Karena ada argumen, Python memanggil <code>api.depends('partner_id')</code> dulu; hasilnya decorator, closure yang mengingat <code>('partner_id',)</code>. Decorator itu dipanggil dengan method saat kelas didefinisikan, menempelkan atribut <code>_depends</code> ke method lewat <code>attrsetter</code>, lalu mengembalikan method yang sama. Tidak ada pembungkus, jadi tidak ada kode tambahan saat method dipanggil. ORM membaca <code>_depends</code> saat menyiapkan model untuk tahu kapan compute perlu dijalankan ulang. Jadi method dijalankan ORM, bukan oleh decorator."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>@x def f</code> setara dengan <code>f = x(f)</code>?</li>
+      <li>decorator ber-argumen dipanggil dulu dan mengembalikan decorator?</li>
+      <li>closure mengingat argumen <code>('partner_id',)</code>?</li>
+      <li>decorator menempelkan atribut <code>_depends</code> (lewat <code>attrsetter</code>)?</li>
+      <li>method yang dikembalikan adalah method yang sama, bukan pembungkus?</li>
+      <li>ORM membaca atribut itu dan yang menjalankan method?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode</h2>
+  <p>Tulis di kertas, lalu bandingkan. Soal ini juga ada di bank soal.</p>
+  <blockquote>"Tulis kode decorator <code>logged</code> yang mencetak nama fungsi sebelum memanggilnya, mempertahankan <code>__name__</code> fungsi asli, dan meneruskan semua argumen serta nilai kembalian." (3 menit)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>import functools
+
+def logged(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        print(f"-&gt; {func.__name__}")
+        return func(*args, **kwargs)
+    return wrapper</code></pre>
+    <p><strong>Checklist:</strong> apakah Anda menulis…</p>
+    <ul>
+      <li>fungsi luar yang menerima <code>func</code>?</li>
+      <li>fungsi dalam <code>wrapper</code> (closure atas <code>func</code>)?</li>
+      <li><code>@functools.wraps(func)</code> di atas <code>wrapper</code>?</li>
+      <li><code>*args, **kwargs</code> diterima dan diteruskan?</li>
+      <li><code>return func(...)</code>, nilai kembalian tidak hilang?</li>
+      <li>fungsi luar mengembalikan <code>wrapper</code> (tanpa memanggilnya)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — depends() tiruan, property, dan closure</h2>
+<p>Lab ini tidak butuh Odoo. File lengkapnya: <a href="../lab/m01-python/dekorator.py">lab/m01-python/dekorator.py</a>. Isinya: <code>depends()</code> penanda yang meniru <code>attrsetter</code> Odoo, <code>logged</code> pembungkus dengan <code>functools.wraps</code>, penghitung berbasis closure dengan <code>nonlocal</code>, dan kelas dengan ketiga decorator bawaan.</p>
+<ol>
+  <li>Cari baris yang membuktikan <code>depends()</code> hanya menempelkan atribut.</li>
+  <li>Hapus <code>@functools.wraps(func)</code> di kepala Anda: apa yang berubah di baris <code>nama fungsi terbungkus</code>? (Jawaban: <code>wrapper</code>, bukan <code>assign</code>.)</li>
+  <li>Opsional: jalankan dari folder <code>odoo/lab/</code> dengan <code>python3 m01-python/dekorator.py</code>.</li>
+</ol>
+<pre><code>def depends(*fields):                      # decorator ber-argumen: pabrik decorator
+    def setter(method):                    # closure: 'fields' diingat setelah depends() selesai
+        method._depends = fields
+        return method
+    return setter
+
+def counter():
+    count = 0
+    def increment():
+        nonlocal count                     # tanpa ini: UnboundLocalError
+        count += 1
+        return count
+    return increment</code></pre>
+<p class="output-label">Output (hasil sungguhan): <code>python3 m01-python/dekorator.py</code>, dijalankan dengan Python 3.12.16 dan 3.15.3, hasilnya sama</p>
+<pre class="output"><code>_depends: ('cost', 'parts')
+total (property): 200000
+model_name(): sinar.service.request
+today(): 2026-12-17
+  -&gt; assign('Budi',)
+assign: Budi ditugaskan
+nama fungsi terbungkus: assign
+closure counter: 1 2 3</code></pre>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://docs.python.org/3.12/howto/descriptor.html">Python docs: Descriptor Guide</a>, bagian "Primer" dan "Properties". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0004: idiom harian (comprehension, <code>dict</code>/<code>set</code>, <code>datetime</code>), exception, <code>logging</code>, dan susunan package seperti addon.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Python untuk Odoo") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://docs.python.org/3.12/glossary.html#term-decorator">[1] Python 3.12 Glossary: decorator</a> ·
+  <a href="https://docs.python.org/3.12/reference/compound_stmts.html#function-definitions">[2] Python 3.12 Reference: Function definitions</a> ·
+  <a href="https://docs.python.org/3.12/reference/executionmodel.html#naming-and-binding">[3] Python 3.12 Reference: Naming and binding</a> ·
+  <a href="https://docs.python.org/3.12/reference/simple_stmts.html#nonlocal">[4] Python 3.12 Reference: The nonlocal statement</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L63-L79">[5] Odoo 19.0 source: odoo/orm/decorators.py, atribut penanda dan attrsetter</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[6] Odoo 19.0 source: api.depends</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L313-L325">[7] Odoo 19.0 source: api.model</a> ·
+  <a href="https://docs.python.org/3.12/library/functools.html#functools.wraps">[8] Python 3.12 Library: functools.wraps</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L345-L346">[9] Odoo 19.0 source: SaleOrder._compute_has_archived_products</a> ·
+  <a href="https://docs.python.org/3.12/library/functions.html#property">[10] Python 3.12 Library: property</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L47-L48">[11] Odoo 19.0 source: SaleOrder._rec_names_search</a> ·
+  <a href="https://docs.python.org/3.12/library/functions.html#classmethod">[12] Python 3.12 Library: classmethod</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5756-L5757">[13] Odoo 19.0 source: BaseModel.is_transient</a> ·
+  <a href="https://docs.python.org/3.12/library/functions.html#staticmethod">[14] Python 3.12 Library: staticmethod</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L111-L117">[15] Odoo 19.0 source: fields.Date.today</a> ·
+  <a href="https://docs.python.org/3.12/howto/descriptor.html#properties">[16] Python docs: Descriptor Guide, Properties</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1643-L1646">[17] Odoo 19.0 source: Field.__get__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5930-L5943">[18] Odoo 19.0 source: BaseModel._cr/_uid/_context</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0002-inheritance-mro-super.html" rel="prev">← 0002 · Inheritance, MRO, super() kooperatif, dan mixin</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0004-idiom-python-harian.html" rel="next">0004 · Comprehension, dict/set, datetime, exception, logging, dan package →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0003.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

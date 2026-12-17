@@ -1,0 +1,71 @@
+// Soal lesson 0001 (track Odoo, modul Python untuk Odoo): atribut kelas vs instance, self, dunder dasar dan recordset.
+// Sumber: Python 3.12 Tutorial "Classes", Python Reference "Special method names", odoo/orm/models.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "python-kelas-vs-instance": "Python: atribut kelas vs instance",
+  "python-dunder": "Python: dunder dasar dan recordset",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0001-01", lesson: "0001", topic: "python-kelas-vs-instance", type: "mc",
+    prompt: "Di model Odoo, <code>name = fields.Char()</code> ditulis di badan class. Itu apa?",
+    options: {
+      a: "Atribut instance yang dibuat ulang setiap record",
+      b: "Atribut kelas, satu objek Field per model",
+      c: "Variabel lokal yang hilang setelah import selesai",
+      d: "Nilai default yang disalin ke __dict__ record",
+    },
+    answer: "b",
+    explain: "Semua yang ditulis di badan class adalah atribut kelas, disimpan sekali di objek kelas. Odoo membacanya sebagai deskripsi model; nilai per record disimpan ORM, bukan di objek Field itu." },
+  { id: "0001-02", lesson: "0001", topic: "python-dunder", type: "mc",
+    prompt: "<code>records</code> adalah recordset kosong. Apa yang terjadi pada <code>if records:</code>?",
+    options: {
+      a: "Melempar error karena recordset bukan boolean",
+      b: "Selalu benar karena recordset adalah objek",
+      c: "Memanggil __len__ lalu membandingkannya dengan None",
+      d: "Memanggil __bool__, hasilnya False saat kosong",
+    },
+    answer: "d",
+    explain: "if memanggil __bool__. BaseModel.__bool__ di Odoo 19.0 mengembalikan True hanya kalau ada id. Pedoman gaya Odoo meminta if records: daripada if len(records):." },
+  { id: "0001-03", lesson: "0001", topic: "python-kelas-vs-instance", type: "mc",
+    prompt: "Kelas punya <code>tags = []</code> di badan class. Objek <code>a</code> menjalankan <code>a.tags.append(\"x\")</code>. Apa isi <code>b.tags</code> untuk objek lain <code>b</code>?",
+    options: {
+      a: "<code>['x']</code>, karena list itu milik kelas",
+      b: "<code>[]</code>, karena setiap objek punya salinan",
+      c: "Error, karena atribut kelas bersifat read-only",
+      d: "<code>None</code>, karena b belum memanggil append",
+    },
+    answer: "a",
+    explain: "append memutasi satu-satunya list yang disimpan di kelas, jadi semua objek melihatnya. Berbeda dengan assign a.tags = [...] yang membuat atribut instance baru." },
+  { id: "0001-04", lesson: "0001", topic: "python-dunder", type: "mc",
+    prompt: "<code>orders = env[\"sale.order\"].browse([7, 3])</code>. Apa yang dihasilkan <code>for o in orders</code> pada setiap putaran?",
+    options: {
+      a: "Dict berisi nilai semua field milik record",
+      b: "Angka id record, mis. 7 lalu 3",
+      c: "Recordset berisi tepat satu record, mis. sale.order(7,)",
+      d: "Objek Field yang terikat ke kolom id",
+    },
+    answer: "c",
+    explain: "BaseModel.__iter__ menghasilkan recordset baru dengan satu id (singleton). Dokumentasi ORM: iterasi recordset menghasilkan set berisi satu record." },
+  { id: "0001-oral-1", lesson: "0001", topic: "python-kelas-vs-instance", type: "oral",
+    prompt: "\"Di model Odoo, <code>_name</code> dan <code>name = fields.Char()</code> ditulis di badan class. Jelaskan kenapa itu atribut kelas, apa artinya bagi data per record, dan satu jebakan atribut kelas.\" (90 detik)",
+    sample: "Semua yang ditulis di badan class adalah atribut kelas: disimpan sekali di objek kelas dan dibagi semua instance. Odoo membacanya sebagai deskripsi model: nama model, urutan default, daftar field. Jadi fields.Char() adalah satu objek Field per model, bukan nilai per record; nilai per record disimpan ORM di cache dan database. Lookup atribut: instance, lalu kelas, lalu induk. Jebakan: memutasi list/dict di atribut kelas terlihat di semua objek, dan assign lewat instance membuat atribut instance yang menutupi atribut kelas.",
+    checklist: [
+      "atribut kelas disimpan sekali di kelas dan dibagi semua instance",
+      "Odoo membaca atribut kelas sebagai deskripsi model (_name, field)",
+      "field adalah satu objek per model, bukan nilai per record",
+      "nilai record disimpan ORM (cache/database), bukan atribut instance biasa",
+      "urutan lookup: instance, lalu kelas, lalu induk",
+      "satu jebakan: mutasi atribut kelas mutable, atau assign lewat instance yang menutupi",
+    ] },
+  { id: "0001-oral-2", lesson: "0001", topic: "python-dunder", type: "oral",
+    prompt: "\"Kolega bertanya kenapa di Odoo kita menulis <code>for rec in self</code> dan <code>if records:</code>. Jelaskan dengan istilah dunder.\" (90 detik)",
+    sample: "self di method model adalah recordset, nol sampai banyak record. for memanggil __iter__, yang di Odoo menghasilkan singleton satu per id. if memanggil __bool__, false kalau tidak ada id. len() memanggil __len__. Pedoman gaya Odoo meminta if records: daripada if len(records):. __eq__ membandingkan model dan himpunan id, urutan diabaikan. __repr__ menampilkan nama model dan tuple id, mis. sale.order(7, 3).",
+    checklist: [
+      "self adalah recordset nol sampai banyak record",
+      "for memanggil __iter__ yang menghasilkan singleton",
+      "if memanggil __bool__, false kalau kosong",
+      "len() memanggil __len__",
+      "__eq__ recordset: model sama dan himpunan id sama",
+      "__repr__ menampilkan nama model dan id, mis. sale.order(7, 3)",
+    ] },
+]);

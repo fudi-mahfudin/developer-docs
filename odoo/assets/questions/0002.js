@@ -1,0 +1,71 @@
+// Soal lesson 0002 (track Odoo, modul Python untuk Odoo): inheritance, MRO, super() kooperatif, mixin.
+// Sumber: Python 3.12 Tutorial "Inheritance", super(), howto MRO; odoo/orm/model_classes.py dan addons/sale 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "python-mro-super": "Python: MRO dan super() kooperatif",
+  "python-mixin": "Python: mixin dan _inherit",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0002-01", lesson: "0002", topic: "python-mro-super", type: "mc",
+    prompt: "MRO sebuah objek adalah <code>[Seq, ServiceRequest, TrackingMixin, Base, object]</code>. Di <code>ServiceRequest.create</code>, ke mana <code>super().create(vals)</code> melompat?",
+    options: {
+      a: "Ke <code>Base.create</code>, induk yang ditulis langsung",
+      b: "Ke <code>Seq.create</code>, kelas terdepan di rantai",
+      c: "Ke <code>TrackingMixin.create</code>, kelas berikutnya di MRO",
+      d: "Ke <code>object.create</code>, akar semua kelas Python",
+    },
+    answer: "c",
+    explain: "super() memanggil method yang sama di kelas berikutnya dalam MRO objek yang sedang berjalan, bukan induk langsung yang ditulis di definisi kelas." },
+  { id: "0002-02", lesson: "0002", topic: "python-mixin", type: "mc",
+    prompt: "Bagaimana <code>mail.thread</code> didefinisikan di Odoo 19.0, sehingga bisa dipakai banyak model sebagai mixin?",
+    options: {
+      a: "Sebagai <code>models.AbstractModel</code> yang tidak punya tabel sendiri",
+      b: "Sebagai <code>models.Model</code> dengan tabel bersama semua model",
+      c: "Sebagai fungsi decorator yang membungkus setiap method",
+      d: "Sebagai <code>models.TransientModel</code> yang datanya dibersihkan secara otomatis",
+    },
+    answer: "a",
+    explain: "addons/mail/models/mail_thread.py: class MailThread(models.AbstractModel) dengan _name = 'mail.thread'. Model lain memasukkannya ke _inherit." },
+  { id: "0002-03", lesson: "0002", topic: "python-mro-super", type: "mc",
+    prompt: "Addon kedua meng-extend <code>sale.order</code> dan meng-override <code>write</code> tanpa memanggil <code>super()</code>. Apa akibatnya?",
+    options: {
+      a: "Odoo melempar error saat addon itu dipasang",
+      b: "Odoo memanggil super() secara otomatis di akhir",
+      c: "Hanya field baru yang tidak ikut tersimpan",
+      d: "Perubahan tidak tersimpan dan override lain terlewati",
+    },
+    answer: "d",
+    explain: "Tidak ada mekanisme yang memanggil super() untuk Anda. Rantai MRO putus di override itu: kelas sesudahnya, termasuk yang menyimpan ke database, tidak dipanggil, dan tidak ada error." },
+  { id: "0002-04", lesson: "0002", topic: "python-mixin", type: "mc",
+    prompt: "Model <code>sinar.service.request</code> ditulis dengan <code>_name = 'sinar.service.request'</code> dan <code>_inherit = ['mail.thread']</code>. Mekanisme apa ini?",
+    options: {
+      a: "Extension: mail.thread sendiri diubah di tempat",
+      b: "Model baru yang mewarisi kemampuan mail.thread",
+      c: "Delegasi: field mail.thread di tabel terpisah",
+      d: "Error: _name tidak boleh bersama _inherit",
+    },
+    answer: "b",
+    explain: "_name baru plus _inherit = classical inheritance: model baru mendapat field dan method dari mail.thread, sedangkan mail.thread sendiri tidak berubah. Extension terjadi kalau _name tidak ditulis atau sama dengan _inherit." },
+  { id: "0002-oral-1", lesson: "0002", topic: "python-mro-super", type: "oral",
+    prompt: "\"Jelaskan ke klien teknis kenapa override method di Odoo harus memanggil <code>super()</code> daripada menyalin kode standar.\" (90 detik)",
+    sample: "Setiap addon yang meng-extend model menambah satu kelas Python, dan Odoo menyusunnya jadi satu rantai (MRO) dengan addon yang didaftarkan belakangan di depan. super() memanggil kelas berikutnya di rantai itu, bukan induk langsung. Dengan super(), kode standar dan addon lain tetap jalan. Kalau lupa, atau menyalin kode standar, rantai putus: addon lain terlewati tanpa error, dan salinan tidak ikut perbaikan versi berikutnya. Polanya: ubah data, return super().create(vals_list), lalu olah hasilnya kalau perlu.",
+    checklist: [
+      "setiap addon menambah satu kelas ke rantai model yang sama",
+      "rantai itu adalah MRO, addon belakangan di depan",
+      "super() = kelas berikutnya di MRO, bukan induk langsung",
+      "lupa super() melewati addon lain tanpa error",
+      "menyalin kode standar tidak ikut perbaikan versi berikutnya",
+      "pola: ubah data, lalu return super()...",
+    ] },
+  { id: "0002-oral-2", lesson: "0002", topic: "python-mro-super", type: "oral",
+    prompt: "\"Tulis kode override <code>create</code> untuk model <code>sinar.service.request</code> (addon kedua, extension) yang mengisi <code>state = 'baru'</code> kalau belum ada, tanpa memutus rantai addon lain.\" (3 menit)",
+    sample: "from odoo import api, models\n\nclass SinarServiceRequest(models.Model):\n    _inherit = 'sinar.service.request'\n\n    @api.model_create_multi\n    def create(self, vals_list):\n        for vals in vals_list:\n            vals.setdefault('state', 'baru')\n        return super().create(vals_list)",
+    checklist: [
+      "_inherit = 'sinar.service.request' tanpa _name baru",
+      "turunan models.Model",
+      "@api.model_create_multi di atas create",
+      "parameter vals_list dan loop per vals",
+      "default hanya kalau belum ada (setdefault atau cek in)",
+      "return super().create(vals_list)",
+    ] },
+]);

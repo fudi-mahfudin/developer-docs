@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Inheritance, MRO, super() kooperatif, dan mixin</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0002 · Odoo · Modul Python untuk Odoo · ±20 menit + lab baca</div>
+  <h1>Inheritance, MRO, super() kooperatif, dan mixin</h1>
+  <p class="subtitle">Saat lima addon meng-extend <code>sale.order</code>, Odoo menyusun kelas-kelas Python mereka menjadi satu rantai. <code>super()</code> adalah satu-satunya cara agar setiap kelas di rantai itu tetap jalan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membaca MRO sebuah kelas, menjelaskan ke mana <code>super()</code> melompat, dan menulis override <code>create</code> gaya Odoo yang tidak memutus rantai addon lain.
+</div>
+
+<p>Sebelumnya, di <a href="0001-kelas-dan-self.html">lesson 0001</a>: atribut kelas, <code>self</code>, dan dunder. Sekarang: apa yang terjadi kalau satu kelas punya lebih dari satu induk, dan kenapa itu terjadi di setiap model Odoo.</p>
+
+<h2>1. Inheritance tunggal dan jamak</h2>
+<p>Di Python, <code>class B(A)</code> membuat B mewarisi atribut dan method A, dan method yang ditulis ulang di B menimpa (override) milik A.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/classes.html#inheritance">[1]</a></sup> Berbeda dengan JS/TS, Python mengizinkan <strong>banyak induk</strong>: <code>class C(A, B)</code>. Saat atribut dicari, Python mengikuti satu urutan linear kelas, yaitu <strong>MRO</strong> (<em>method resolution order</em>).<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/classes.html#multiple-inheritance">[2]</a></sup> Urutan itu bisa dilihat di <code>Kelas.__mro__</code>.</p>
+<p>MRO dihitung dengan algoritma <strong>C3</strong>. Aturannya, dalam bahasa sehari-hari: kelas anak selalu sebelum induknya, urutan induk yang Anda tulis dipertahankan, dan setiap kelas muncul tepat sekali. Kalau dua aturan itu bertentangan, Python menolak membuat kelas dengan <code>TypeError</code>.<sup class="cite"><a href="https://docs.python.org/3.12/howto/mro.html#the-c3-method-resolution-order">[3]</a></sup></p>
+<svg class="diagram" viewBox="0 0 560 190" role="img" aria-label="Diagram MRO: ServiceRequestSeq, ServiceRequest, TrackingMixin, Base, object">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <g class="node"><rect x="200" y="10" width="160" height="32"/><text x="280" y="31" text-anchor="middle">ServiceRequestSeq</text></g>
+  <g class="node"><rect x="200" y="62" width="160" height="32"/><text x="280" y="83" text-anchor="middle">ServiceRequest</text></g>
+  <g class="node"><rect x="20" y="114" width="160" height="32"/><text x="100" y="135" text-anchor="middle">TrackingMixin</text></g>
+  <g class="node"><rect x="380" y="140" width="160" height="32"/><text x="460" y="161" text-anchor="middle">Base</text></g>
+  <path class="edge" d="M280,42 L280,62" marker-end="url(#ar)"/>
+  <path class="edge" d="M240,94 L140,114" marker-end="url(#ar)"/>
+  <path class="edge" d="M180,135 L380,152" marker-end="url(#ar)"/>
+  <path class="edge async" d="M320,94 L440,140" marker-end="url(#ar)"/>
+  <text class="label" x="300" y="120">MRO: Seq → ServiceRequest → TrackingMixin → Base → object</text>
+</svg>
+<p class="note">Garis putus-putus: ServiceRequest juga menulis <code>Base</code> sebagai induk, tetapi C3 menaruh <code>Base</code> sesudah <code>TrackingMixin</code> karena TrackingMixin adalah anak Base. Kode lengkapnya ada di Lab.</p>
+
+<h2>2. <code>super()</code> berarti "kelas berikutnya di MRO"</h2>
+<p><code>super().create(vals)</code> <strong>bukan</strong> "panggil induk langsung saya". Ia memanggil method yang sama di kelas <em>berikutnya</em> dalam MRO objek yang sedang berjalan. Dokumentasi Python menyebut pola ini <em>cooperative multiple inheritance</em>: setiap kelas memanggil <code>super()</code> dengan signature yang sama, sehingga semua kelas di rantai mendapat giliran.<sup class="cite"><a href="https://docs.python.org/3.12/library/functions.html#super">[4]</a></sup> Satu kelas yang lupa memanggil <code>super()</code> memutus rantai untuk semua kelas sesudahnya.</p>
+<pre><code>class ServiceRequest(TrackingMixin, Base):
+    def create(self, vals):
+        vals = dict(vals, state=vals.get("state", "baru"))
+        return super().create(vals)     # lanjut ke TrackingMixin, lalu Base</code></pre>
+
+<h2>3. Odoo menyusun MRO dari addon-addon Anda</h2>
+<p>Odoo punya tiga mekanisme inheritance model. Dua yang relevan di sini:<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1161-L1257">[5]</a></sup></p>
+<ul>
+  <li><strong>Extension</strong>: <code>_inherit = 'sale.order'</code> tanpa <code>_name</code> baru. Model yang ada diubah di tempat (menambah field atau method). Kalau <code>_inherit</code> berupa string, <code>_name</code> otomatis sama.</li>
+  <li><strong>Classical</strong>: <code>_name</code> baru plus <code>_inherit</code>. Model baru dibuat dengan field dan method dari model dasar.</li>
+</ul>
+<p>Di balik layar, <code>add_to_registry</code> di Odoo 19.0 mengumpulkan kelas-kelas Python itu: definisi yang sedang didaftarkan ditaruh paling depan, lalu kelas-kelas dasar model yang sudah ada, lalu induk dari <code>_inherit</code>, dan semua model kecuali <code>base</code> otomatis mewarisi <code>base</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L152-L209">[6]</a></sup> Tuple itu kemudian dipasang sebagai <code>__bases__</code> kelas model, sehingga MRO Python biasa yang menentukan urutan pemanggilan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L332-L337">[7]</a></sup> Akibatnya: override di addon yang didaftarkan belakangan dipanggil lebih dulu, dan <code>super()</code>-nya jatuh ke definisi sebelumnya.</p>
+<p>Override <code>create</code> di <code>sale.order</code> 19.0 adalah pola yang akan Anda tulis berkali-kali: ubah <code>vals_list</code>, lalu <code>return super().create(vals_list)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[8]</a></sup> Decorator <code>@api.model_create_multi</code> membuat <code>create</code> menerima list dict (dibahas di modul Logic ORM).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357">[9]</a></sup></p>
+<pre><code>class SinarServiceRequest(models.Model):
+    _inherit = 'sinar.service.request'     # extension, addon kedua
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            vals.setdefault('priority', '1')
+        return super().create(vals_list)    # wajib: rantai addon lain</code></pre>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> seorang developer meng-override <code>write</code> di model servis untuk memvalidasi biaya, lalu lupa <code>return super().write(vals)</code>. Validasinya jalan, tetapi tidak ada perubahan yang tersimpan, dan override <code>write</code> dari addon lain yang meng-extend model yang sama ikut terlewati tanpa error apa pun. Varian yang sama liciknya: memanggil <code>super()</code> tapi lupa <code>return</code>, sehingga pemanggil menerima <code>None</code>. Aturan praktis: setiap override method ORM diakhiri <code>return super().&lt;method&gt;(...)</code>, kecuali Anda sengaja dan sadar menggantikan seluruh perilakunya.
+</aside>
+
+<h2>4. Mixin: satu kemampuan, dipakai banyak model</h2>
+<p><strong>Mixin</strong> adalah kelas kecil yang menambah satu kemampuan dan tidak dimaksudkan berdiri sendiri. Di Python ia hanyalah induk tambahan yang ikut dalam MRO, jadi mixin juga harus memanggil <code>super()</code> agar kelas sesudahnya tetap jalan.<sup class="cite"><a href="https://docs.python.org/3.12/library/functions.html#super">[4]</a></sup> Di Odoo, mixin ditulis sebagai <code>models.AbstractModel</code> (tanpa tabel sendiri). Contoh paling sering: <code>mail.thread</code>, yang memberi chatter.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L64">[10]</a></sup> <code>sale.order</code> memakai enam mixin sekaligus lewat <code>_inherit</code> berupa list, bersama <code>_name</code> miliknya sendiri:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L37">[11]</a></sup></p>
+<pre><code>class SaleOrder(models.Model):
+    _name = 'sale.order'
+    _inherit = ['portal.mixin', 'product.catalog.mixin', 'mail.thread',
+                'mail.activity.mixin', 'utm.mixin', 'account.document.import.mixin']</code></pre>
+
+<section class="exercise">
+  <h2>Latihan 1 — MRO dan super()</h2>
+  <div class="quiz" data-bank-lesson="0002" data-bank-topic="python-mro-super" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Mixin</h2>
+  <div class="quiz" data-bank-lesson="0002" data-bank-topic="python-mixin" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Jawab lisan</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0008.</p>
+  <blockquote>"Jelaskan ke klien teknis kenapa override method di Odoo harus memanggil <code>super()</code> daripada menyalin kode standar." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Setiap addon yang meng-extend model menambah satu kelas Python, dan Odoo menyusunnya jadi satu rantai, yaitu MRO, dengan addon yang didaftarkan belakangan di depan. <code>super()</code> memanggil kelas berikutnya di rantai itu, bukan induk langsung. Kalau saya memanggil <code>super()</code>, kode standar dan kode addon lain tetap jalan. Kalau saya lupa, atau menyalin kode standar, rantai putus: addon lain terlewati tanpa error, dan salinan saya tidak ikut perbaikan versi berikutnya. Polanya: ubah data, <code>return super().create(vals_list)</code>, lalu olah hasilnya kalau perlu."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>setiap addon menambah satu kelas ke rantai model yang sama?</li>
+      <li>rantai itu adalah MRO, addon belakangan di depan?</li>
+      <li><code>super()</code> = kelas berikutnya di MRO, bukan induk langsung?</li>
+      <li>lupa <code>super()</code> melewati addon lain tanpa error?</li>
+      <li>menyalin kode standar tidak ikut perbaikan versi berikutnya?</li>
+      <li>pola: ubah data, lalu <code>return super()...</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode</h2>
+  <p>Tulis di kertas, lalu bandingkan. Soal ini juga ada di bank soal.</p>
+  <blockquote>"Tulis kode override <code>create</code> untuk model <code>sinar.service.request</code> (addon kedua, extension) yang mengisi <code>state = 'baru'</code> kalau belum ada, tanpa memutus rantai addon lain." (3 menit)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>from odoo import api, models
+
+class SinarServiceRequest(models.Model):
+    _inherit = 'sinar.service.request'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            vals.setdefault('state', 'baru')
+        return super().create(vals_list)</code></pre>
+    <p><strong>Checklist:</strong> apakah Anda menulis…</p>
+    <ul>
+      <li><code>_inherit = 'sinar.service.request'</code> tanpa <code>_name</code> baru?</li>
+      <li>turunan <code>models.Model</code>?</li>
+      <li><code>@api.model_create_multi</code> di atas <code>create</code>?</li>
+      <li>parameter <code>vals_list</code> dan loop per <code>vals</code>?</li>
+      <li>default hanya kalau belum ada (<code>setdefault</code> atau cek <code>in</code>)?</li>
+      <li><code>return super().create(vals_list)</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Rantai create() kooperatif</h2>
+<p>Lab ini tidak butuh Odoo. File lengkapnya: <a href="../lab/m01-python/mro_dan_super.py">lab/m01-python/mro_dan_super.py</a>. Empat kelas meniru model yang disusun beberapa addon: <code>Base</code> (peran <code>base</code>), <code>TrackingMixin</code> (peran mixin), <code>ServiceRequest</code> (addon pertama), <code>ServiceRequestSeq</code> (addon kedua). Lalu kelas <code>Lupa</code> meng-override tanpa <code>super()</code>, dan kelas <code>Kacau</code> sengaja menulis induk dalam urutan yang melanggar C3.</p>
+<ol>
+  <li>Sebelum melihat output, tulis MRO <code>ServiceRequestSeq</code> dan urutan baris <code>create</code> yang Anda harapkan.</li>
+  <li>Bandingkan dua <code>hasil:</code>: dengan dan tanpa <code>super()</code>.</li>
+  <li>Opsional: jalankan dari folder <code>odoo/lab/</code> dengan <code>python3 m01-python/mro_dan_super.py</code>.</li>
+</ol>
+<pre><code>class Lupa(ServiceRequest):
+    def create(self, vals):       # override TANPA super(): rantai putus
+        print("  Lupa.create: validasi saja")
+        return vals
+
+try:
+    class Kacau(Base, TrackingMixin):   # Base ditulis sebelum anaknya
+        pass
+except TypeError:
+    print("Kacau: TypeError, MRO tidak konsisten")</code></pre>
+<p class="output-label">Output (hasil sungguhan): <code>python3 m01-python/mro_dan_super.py</code>, dijalankan dengan Python 3.12.16 dan 3.15.3, hasilnya sama</p>
+<pre class="output"><code>MRO: ['ServiceRequestSeq', 'ServiceRequest', 'TrackingMixin', 'Base', 'object']
+create() kooperatif:
+  ServiceRequestSeq.create: beri nomor SRV/0001
+  ServiceRequest.create: isi default state
+  TrackingMixin.create: catat di chatter
+  Base.create: simpan {'customer': 'PT Terang', 'name': 'SRV/0001', 'state': 'baru'}
+hasil: {'customer': 'PT Terang', 'name': 'SRV/0001', 'state': 'baru'}
+override tanpa super():
+  Lupa.create: validasi saja
+hasil: {'customer': 'PT Terang'}
+Kacau: TypeError, MRO tidak konsisten</code></pre>
+<p>Tanpa <code>super()</code>, <code>state</code> tidak terisi, "chatter" tidak mencatat, dan <code>Base</code> tidak pernah menyimpan. Tidak ada error yang memberi tahu Anda.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1161-L1257">Dokumentasi Odoo 19.0, ORM API: "Inheritance and extension"</a>. ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0003: decorator dan closure, cara kerja di balik <code>@api.depends</code> dan <code>@property</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Python untuk Odoo") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://docs.python.org/3.12/tutorial/classes.html#inheritance">[1] Python 3.12 Tutorial: Inheritance</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/classes.html#multiple-inheritance">[2] Python 3.12 Tutorial: Multiple Inheritance</a> ·
+  <a href="https://docs.python.org/3.12/howto/mro.html#the-c3-method-resolution-order">[3] Python docs: The Python 2.3 Method Resolution Order, bagian C3</a> ·
+  <a href="https://docs.python.org/3.12/library/functions.html#super">[4] Python 3.12 Library: super()</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1161-L1257">[5] Odoo 19.0 docs: ORM API, Inheritance and extension</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L152-L209">[6] Odoo 19.0 source: model_classes.add_to_registry</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L332-L337">[7] Odoo 19.0 source: model_classes, pemasangan __bases__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[8] Odoo 19.0 source: SaleOrder.create</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357">[9] Odoo 19.0 source: api.model_create_multi</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L64">[10] Odoo 19.0 source: addons/mail/models/mail_thread.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L37">[11] Odoo 19.0 source: SaleOrder, _inherit</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0001-kelas-dan-self.html" rel="prev">← 0001 · Class, atribut kelas vs instance, self, dan dunder dasar</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0003-decorator-dan-closure.html" rel="next">0003 · Decorator, closure, @property, @classmethod, @staticmethod →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0002.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+// Soal lesson 0004 (track Odoo, modul Python untuk Odoo): comprehension, unpacking, dict/set, datetime/UTC, exception, logging, package.
+// Sumber: Python 3.12 Tutorial/Library; Odoo 19.0 docs ORM + coding guidelines; odoo/exceptions.py, addons/sale/__init__.py. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "python-idiom-data": "Python: comprehension, dict/set, datetime",
+  "python-error-log-package": "Python: exception, logging, package",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0004-01", lesson: "0004", topic: "python-idiom-data", type: "mc",
+    prompt: "Field <code>Datetime</code> di Odoo 19.0 disimpan bagaimana di database?",
+    options: {
+      a: "Aware, dengan zona waktu pengguna yang membuatnya",
+      b: "Naive, dalam zona waktu milik server PostgreSQL",
+      c: "Naive, dalam UTC; klien yang mengonversi tampilan",
+      d: "Sebagai teks ISO lengkap dengan offset +07:00",
+    },
+    answer: "c",
+    explain: "Dokumentasi ORM 19.0: Datetime disimpan sebagai timestamp without timezone dalam UTC, dan konversi zona waktu dilakukan di sisi klien." },
+  { id: "0004-02", lesson: "0004", topic: "python-error-log-package", type: "mc",
+    prompt: "<code>models/service_request.py</code> berisi model baru, tetapi <code>models/__init__.py</code> tidak mengimpornya. Apa yang terjadi?",
+    options: {
+      a: "File tidak dijalankan dan model tidak terdaftar",
+      b: "Odoo memindai folder models lalu memuat semuanya",
+      c: "Python melempar ImportError saat addon mulai dipasang",
+      d: "Model terdaftar, tetapi view-nya tidak bisa dimuat",
+    },
+    answer: "a",
+    explain: "Addon adalah package Python: hanya modul yang diimpor lewat rantai __init__.py (from . import ...) yang dijalankan, sehingga kelasnya didefinisikan dan didaftarkan." },
+  { id: "0004-03", lesson: "0004", topic: "python-idiom-data", type: "mc",
+    prompt: "Ekspresi mana yang menghasilkan <strong>set</strong> nama pelanggan unik dari <code>vals_list</code> (list of dict)?",
+    options: {
+      a: "<code>[v[\"customer\"] for v in vals_list]</code>",
+      b: "<code>{v[\"customer\"]:v for v in vals_list}</code>",
+      c: "<code>(v[\"customer\"] for v in vals_list)</code>",
+      d: "<code>{v[\"customer\"] for v in vals_list}</code>",
+    },
+    answer: "d",
+    explain: "Kurung kurawal tanpa titik dua = set comprehension (unik). Dengan titik dua = dict comprehension; kurung siku = list; kurung biasa = generator." },
+  { id: "0004-04", lesson: "0004", topic: "python-error-log-package", type: "mc",
+    prompt: "Di <code>odoo/exceptions.py</code> 19.0, apa hubungan <code>ValidationError</code> dengan <code>UserError</code>?",
+    options: {
+      a: "Keduanya tidak berhubungan, turunan langsung Exception",
+      b: "ValidationError turunan UserError, untuk pelanggaran constraint",
+      c: "UserError turunan ValidationError, untuk kesalahan umum",
+      d: "ValidationError hanya alias lama untuk UserError",
+    },
+    answer: "b",
+    explain: "class ValidationError(UserError): pelanggaran constraint Python. except UserError juga menangkap ValidationError." },
+  { id: "0004-oral-1", lesson: "0004", topic: "python-error-log-package", type: "oral",
+    prompt: "\"Anda menambah file <code>models/service_request.py</code> berisi model baru, tetapi modelnya tidak muncul di Odoo. Jelaskan rantai import yang harus ada dan kenapa.\" (90 detik)",
+    sample: "Addon adalah package Python. Saat Odoo mengimpor addon, __init__.py di akarnya dijalankan, isinya from . import models. Itu menjalankan models/__init__.py, yang harus punya from . import service_request. Titik berarti package yang sama: relative import. Kelas model didefinisikan dan didaftarkan hanya kalau file-nya diimpor. Kalau satu baris hilang, file tidak pernah dijalankan, tanpa error.",
+    checklist: [
+      "addon adalah package Python",
+      "__init__.py akar berisi from . import models",
+      "models/__init__.py berisi from . import service_request",
+      "titik = relative import, package yang sama",
+      "kelas hanya didaftarkan kalau file-nya diimpor",
+      "baris hilang = file tidak dijalankan, tanpa error",
+    ] },
+  { id: "0004-oral-2", lesson: "0004", topic: "python-idiom-data", type: "oral",
+    prompt: "\"Biaya servis negatif harus ditolak, dan tanggal batas garansi adalah 30 hari setelah barang diterima. Jelaskan exception mana yang Anda lempar, cara menghitung tanggalnya, dan satu jebakan zona waktu di Odoo.\" (90 detik)",
+    sample: "Biaya negatif adalah pelanggaran constraint data: lempar ValidationError dari odoo.exceptions, turunan UserError, pesannya tampil ke pengguna. Kalau perlu menangkap, tangkap kelas spesifik itu, bukan Exception. Tanggal batas: tanggal_terima + timedelta(days=30). Jebakan: Datetime disimpan naive dalam UTC, jadi jam yang dicetak langsung dari server bisa mundur 7 jam dari WIB. Untuk teks laporan, konversi dengan context_timestamp; jangan menambah jam manual di data.",
+    checklist: [
+      "ValidationError untuk pelanggaran data/constraint",
+      "ValidationError turunan UserError, pesannya tampil ke pengguna",
+      "tangkap exception spesifik, bukan Exception",
+      "date + timedelta(days=30)",
+      "Datetime disimpan naive dalam UTC",
+      "konversi ke zona pengguna (context_timestamp), bukan menambah jam manual",
+    ] },
+]);

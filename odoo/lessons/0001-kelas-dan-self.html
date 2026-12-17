@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Class, atribut kelas vs instance, self, dan dunder dasar</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0001 · Odoo · Modul Python untuk Odoo · ±20 menit + lab baca</div>
+  <h1>Class, atribut kelas vs instance, self, dan dunder dasar</h1>
+  <p class="subtitle">Model Odoo adalah class Python biasa. Deskripsi model ditulis sebagai atribut kelas, dan <code>self</code> di setiap method adalah recordset. Kedua hal ini baru masuk akal kalau cara kerja class Python sudah jelas.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membaca class model Odoo dan menunjuk mana yang atribut kelas (milik model) dan mana yang data per objek, lalu menjelaskan kenapa <code>if records:</code>, <code>len(records)</code>, dan <code>for rec in self</code> bekerja pada recordset.
+</div>
+
+<p>Anda datang dari JS/TS, jadi <code>class</code>, constructor, dan method sudah familier. Lesson ini fokus pada tiga hal yang berbeda di Python dan dipakai Odoo di setiap file model: <code>self</code> yang eksplisit, beda atribut kelas dan atribut instance, serta method "dunder" (<em>double underscore</em>, mis. <code>__len__</code>) yang membuat objek Anda bisa dipakai dengan <code>len()</code>, <code>if</code>, dan <code>for</code>.</p>
+
+<h2>1. <code>self</code> eksplisit</h2>
+<p>Di Python, objek yang sedang dikerjakan method selalu datang sebagai <strong>parameter pertama</strong>, dan namanya <code>self</code> hanya konvensi. Padanannya di JS adalah <code>this</code>, bedanya Python tidak menyembunyikannya: <code>rs.method(x)</code> sama dengan <code>Kelas.method(rs, x)</code>. Atribut instance dibuat dengan menulis ke <code>self</code>, biasanya di <code>__init__</code> (padanan <code>constructor</code>).<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/classes.html#random-remarks">[1]</a></sup></p>
+<pre><code>class ServiceRequests:
+    _name = "sinar.service.request"   # atribut kelas
+
+    def __init__(self, ids):
+        self._ids = tuple(ids)         # atribut instance
+
+rs = ServiceRequests([7, 3])
+ServiceRequests.__init__(rs, [7, 3])  # setara, self dikirim manual</code></pre>
+
+<h2>2. Atribut kelas vs atribut instance</h2>
+<p><strong>Atribut kelas</strong> ditulis langsung di badan <code>class</code> dan disimpan sekali di objek kelas, dibagi semua instance. <strong>Atribut instance</strong> ditulis lewat <code>self.x = …</code> dan disimpan di <code>__dict__</code> milik objek itu saja. Saat membaca <code>rs.x</code>, Python mencari dulu di instance, lalu di kelas, lalu di kelas induk.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/classes.html#class-and-instance-variables">[2]</a></sup></p>
+<div class="flow">
+  <span class="box">rs.__dict__ (instance)</span><span class="arrow">→</span>
+  <span class="box">ServiceRequests (kelas)</span><span class="arrow">→</span>
+  <span class="box">kelas induk</span><span class="arrow">→</span>
+  <span class="box">AttributeError</span>
+</div>
+<table>
+  <tr><th></th><th>Atribut kelas</th><th>Atribut instance</th></tr>
+  <tr><td>Ditulis di</td><td>badan <code>class</code></td><td><code>self.x = …</code> (biasanya di <code>__init__</code>)</td></tr>
+  <tr><td>Disimpan di</td><td>objek kelas, satu salinan</td><td><code>__dict__</code> tiap objek</td></tr>
+  <tr><td>Di model Odoo</td><td><code>_name</code>, <code>_order</code>, field (<code>name = fields.Char()</code>)</td><td>hampir tidak pernah ditulis langsung; data record ada di cache ORM dan database</td></tr>
+</table>
+<p>Inilah cara Odoo membaca model Anda: <code>_name</code>, <code>_description</code>, <code>_order</code>, dan semua field adalah atribut kelas. Dokumentasi ORM menyebutnya langsung: field didefinisikan sebagai atribut pada model.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L19-L30">[3]</a></sup> Contoh nyata dari addon Sales 19.0:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L39">[4]</a></sup></p>
+<pre><code>class SaleOrder(models.Model):
+    _name = 'sale.order'
+    _inherit = ['portal.mixin', 'product.catalog.mixin', 'mail.thread', ...]
+    _description = "Sales Order"
+    _order = 'date_order desc, id desc'
+    _check_company_auto = True</code></pre>
+<p>Field seperti <code>name = fields.Char()</code> juga atribut kelas: satu objek <code>Field</code> per model, bukan satu nilai per record. Bagaimana <code>order.name</code> tetap menghasilkan nilai milik record tertentu dibahas di lesson 0003 (<em>descriptor</em>). Peringatan dari dokumentasi yang sama: field dan method dengan nama sama saling menimpa, karena keduanya atribut kelas di namespace yang sama.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L19-L30">[3]</a></sup></p>
+<p class="note">Dua jebakan atribut kelas. (1) <em>Menulis</em> <code>rs._name = "lain"</code> tidak mengubah kelas; Python membuat atribut instance baru yang menutupi atribut kelas. (2) <em>Memutasi</em> atribut kelas yang mutable (<code>list</code>, <code>dict</code>) lewat satu objek terlihat di semua objek, karena hanya ada satu salinan. Keduanya terlihat di output Lab di bawah.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/classes.html#class-and-instance-variables">[2]</a></sup></p>
+
+<h2>3. <code>self</code> di Odoo adalah recordset</h2>
+<p>Di method model Odoo, <code>self</code> bukan "satu baris". Dokumentasi ORM: method model dijalankan pada recordset, dan <code>self</code>-nya adalah recordset yang bisa berisi nol sampai semua record. Iterasi recordset menghasilkan recordset berisi satu record (<em>singleton</em>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L531-L556">[5]</a></sup> Karena itu pola baku method Odoo adalah:</p>
+<pre><code>def action_mark_done(self):
+    for rec in self:          # rec = recordset satu record
+        rec.state = "selesai"</code></pre>
+
+<h2>4. Dunder dasar: membuat objek terasa seperti bawaan Python</h2>
+<p>Method bernama <code>__xxx__</code> dipanggil Python sendiri saat Anda memakai sintaks atau fungsi bawaan.<sup class="cite"><a href="https://docs.python.org/3.12/reference/datamodel.html#special-method-names">[6]</a></sup> Yang paling sering Anda temui di Odoo:</p>
+<table>
+  <tr><th>Anda menulis</th><th>Python memanggil</th><th>Recordset Odoo 19.0</th></tr>
+  <tr><td><code>Kelas(…)</code></td><td><code>__init__</code></td><td>tidak dipanggil langsung; recordset dibuat lewat <code>browse</code>/<code>search</code></td></tr>
+  <tr><td><code>repr(rs)</code>, REPL</td><td><code>__repr__</code></td><td><code>f"{self._name}{self._ids!r}"</code>, mis. <code>sale.order(7, 3)</code></td></tr>
+  <tr><td><code>len(rs)</code></td><td><code>__len__</code></td><td>jumlah id</td></tr>
+  <tr><td><code>if rs:</code></td><td><code>__bool__</code></td><td><code>False</code> kalau kosong</td></tr>
+  <tr><td><code>for r in rs:</code></td><td><code>__iter__</code></td><td>satu singleton per id</td></tr>
+  <tr><td><code>rs1 == rs2</code></td><td><code>__eq__</code></td><td>model sama dan himpunan id sama (urutan diabaikan)</td></tr>
+</table>
+<p>Kolom kanan diambil dari source <code>BaseModel</code> 19.0: <code>__bool__</code>, <code>__len__</code>, dan <code>__iter__</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6494-L6512">[7]</a></sup>, <code>__eq__</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6627-L6630">[8]</a></sup>, dan <code>__repr__</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6678-L6679">[9]</a></sup>. Recordset juga punya <code>__contains__</code>, <code>__or__</code>, <code>__and__</code>, dan <code>__sub__</code> untuk operasi himpunan; itu bagian modul ORM.</p>
+<p class="output-label">Output di <code>odoo shell</code> (ilustrasi, Odoo tidak dijalankan; formatnya diturunkan dari <code>__repr__</code> di atas):</p>
+<pre class="output"><code>&gt;&gt;&gt; orders = env["sale.order"].browse([7, 3])
+&gt;&gt;&gt; orders
+sale.order(7, 3)
+&gt;&gt;&gt; [o for o in orders]
+[sale.order(7,), sale.order(3,)]</code></pre>
+<p class="note">Konvensi gaya Odoo memakai sifat ini: tulis <code>if records:</code>, bukan <code>if len(records):</code>, karena koleksi kosong bernilai false.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L536-L548">[10]</a></sup></p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Atribut kelas vs instance</h2>
+  <div class="quiz" data-bank-lesson="0001" data-bank-topic="python-kelas-vs-instance" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Dunder dan recordset</h2>
+  <div class="quiz" data-bank-lesson="0001" data-bank-topic="python-dunder" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Jawab lisan</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0008.</p>
+  <blockquote>"Di model Odoo, <code>_name</code> dan <code>name = fields.Char()</code> ditulis di badan class. Jelaskan kenapa itu atribut kelas, apa artinya bagi data per record, dan satu jebakan atribut kelas." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Semua yang ditulis di badan class adalah atribut kelas: disimpan sekali di objek kelas dan dibagi semua instance. Odoo membaca atribut kelas itu untuk tahu deskripsi model: nama model, urutan default, dan daftar field. Jadi <code>fields.Char()</code> adalah satu objek Field per model, bukan nilai per record. Nilai per record disimpan ORM di cache dan database, bukan di <code>__dict__</code> instance. Lookup atribut mencari di instance dulu, lalu kelas, lalu induk. Jebakannya: memutasi list atau dict di atribut kelas terlihat di semua objek, dan menulis lewat instance hanya membuat atribut instance yang menutupi atribut kelas."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>atribut kelas disimpan sekali di kelas dan dibagi semua instance?</li>
+      <li>Odoo membaca atribut kelas sebagai deskripsi model (<code>_name</code>, field)?</li>
+      <li>field adalah satu objek per model, bukan nilai per record?</li>
+      <li>nilai record disimpan ORM (cache/database), bukan atribut instance biasa?</li>
+      <li>urutan lookup: instance, lalu kelas, lalu induk?</li>
+      <li>satu jebakan: mutasi atribut kelas mutable, atau assign lewat instance yang menutupi?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Recordset dan dunder</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Kolega bertanya kenapa di Odoo kita menulis <code>for rec in self</code> dan <code>if records:</code>. Jelaskan dengan istilah dunder." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>self</code> di method model adalah recordset, bisa nol, satu, atau banyak record. <code>for</code> memanggil <code>__iter__</code>, yang di Odoo menghasilkan singleton satu per id, jadi di dalam loop kita aman menulis field satu record. <code>if records:</code> memanggil <code>__bool__</code>, yang false kalau tidak ada id. <code>len()</code> memanggil <code>__len__</code>. Pedoman gaya Odoo memang meminta <code>if records:</code> daripada <code>if len(records):</code>. Kesamaan dua recordset lewat <code>__eq__</code> membandingkan model dan himpunan id, urutan diabaikan. Saat dicetak, <code>__repr__</code> menampilkan nama model dan tuple id."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>self</code> adalah recordset nol sampai banyak record?</li>
+      <li><code>for</code> memanggil <code>__iter__</code> yang menghasilkan singleton?</li>
+      <li><code>if</code> memanggil <code>__bool__</code>, false kalau kosong?</li>
+      <li><code>len()</code> memanggil <code>__len__</code>?</li>
+      <li><code>__eq__</code> recordset: model sama dan himpunan id sama?</li>
+      <li><code>__repr__</code> menampilkan nama model dan id, mis. <code>sale.order(7, 3)</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Recordset mini dengan dunder</h2>
+<p>Lab ini tidak butuh Odoo atau Docker. File lengkapnya: <a href="../lab/m01-python/kelas_dan_self.py">lab/m01-python/kelas_dan_self.py</a>. Kelas <code>ServiceRequests</code> meniru recordset: <code>_name</code> dan <code>_fields</code> di atribut kelas, id di atribut instance, plus lima dunder dari tabel di atas.</p>
+<ol>
+  <li>Buka file dan cocokkan setiap dunder dengan baris di tabel bagian 4.</li>
+  <li>Sebelum melihat output, tebak hasil tiga baris terakhir (assign lewat instance dan mutasi <code>_fields</code>).</li>
+  <li>Opsional: jalankan dari folder <code>odoo/lab/</code> dengan <code>python3 m01-python/kelas_dan_self.py</code>.</li>
+</ol>
+<pre><code>    def __iter__(self):                # for rec in rs: ...
+        for id_ in self._ids:
+            yield type(self)([id_])
+
+    def __eq__(self, other):           # rs1 == rs2
+        return type(self) is type(other) and set(self._ids) == set(other._ids)</code></pre>
+<p class="output-label">Output (hasil sungguhan): <code>python3 m01-python/kelas_dan_self.py</code>, dijalankan dengan Python 3.12.16 dan 3.15.3, hasilnya sama</p>
+<pre class="output"><code>repr: sinar.service.request(7, 3)
+len: 2 | bool kosong: False
+iterasi: [sinar.service.request(7,), sinar.service.request(3,)]
+sama: True
+_name lewat instance: sinar.service.request | ada di __dict__ instance? False
+setelah assign: lain | kelas: sinar.service.request
+_fields objek lain: ['name', 'state', 'teknisi']</code></pre>
+<p>Baris terakhir adalah jebakan nomor 2: <code>append</code> lewat objek <code>kosong</code> mengubah satu-satunya list milik kelas, jadi <code>rs</code> ikut melihat <code>'teknisi'</code>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://docs.python.org/3.12/tutorial/classes.html">The Python Tutorial, bab 9 "Classes"</a>, bagian 9.3 sampai 9.4. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0002: inheritance, MRO, dan kenapa setiap override di Odoo wajib memanggil <code>super()</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Python untuk Odoo") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://docs.python.org/3.12/tutorial/classes.html#random-remarks">[1] Python 3.12 Tutorial: Classes, Random Remarks</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/classes.html#class-and-instance-variables">[2] Python 3.12 Tutorial: Class and Instance Variables</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L19-L30">[3] Odoo 19.0 docs: ORM API, Models</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L39">[4] Odoo 19.0 source: addons/sale/models/sale_order.py</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L531-L556">[5] Odoo 19.0 docs: ORM API, Recordsets</a> ·
+  <a href="https://docs.python.org/3.12/reference/datamodel.html#special-method-names">[6] Python 3.12 Reference: Special method names</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6494-L6512">[7] Odoo 19.0 source: BaseModel.__bool__/__len__/__iter__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6627-L6630">[8] Odoo 19.0 source: BaseModel.__eq__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6678-L6679">[9] Odoo 19.0 source: BaseModel.__repr__</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L536-L548">[10] Odoo 19.0 docs: Coding guidelines, Collections are booleans too</a>
+</p>
+
+<nav class="lesson-nav">
+  <span class="disabled">← (lesson pertama)</span>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0002-inheritance-mro-super.html" rel="next">0002 · Inheritance, MRO, super() kooperatif, dan mixin →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0001.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+// Soal lesson 0003 (track Odoo, modul Python untuk Odoo): decorator, closure, @property/@classmethod/@staticmethod, descriptor.
+// Sumber: Python 3.12 Reference/Library/Descriptor Guide; odoo/orm/decorators.py, fields.py, fields_temporal.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "python-dekorator-closure": "Python: decorator dan closure",
+  "python-property-classmethod": "Python: property, classmethod, staticmethod",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0003-01", lesson: "0003", topic: "python-dekorator-closure", type: "mc",
+    prompt: "Apa yang dilakukan <code>@api.depends('partner_id')</code> di Odoo 19.0 terhadap method di bawahnya?",
+    options: {
+      a: "Membungkus method agar dijalankan ulang setiap dibaca",
+      b: "Menjalankan method sekali saat modul selesai diimpor",
+      c: "Mengganti method dengan field compute yang tersimpan",
+      d: "Menempelkan atribut _depends lalu mengembalikan method sama",
+    },
+    answer: "d",
+    explain: "depends() diakhiri return attrsetter('_depends', args): penanda yang memasang atribut lalu mengembalikan method yang sama. ORM membaca atribut itu; decorator tidak menjalankan apa pun saat method dipanggil." },
+  { id: "0003-02", lesson: "0003", topic: "python-property-classmethod", type: "mc",
+    prompt: "<code>fields.Date.today</code> di Odoo 19.0 didefinisikan dengan decorator apa, dan apa artinya?",
+    options: {
+      a: "<code>@property</code>: dibaca tanpa kurung seperti atribut",
+      b: "<code>@staticmethod</code>: fungsi biasa, tanpa parameter self/cls",
+      c: "<code>@classmethod</code>: menerima kelas Date sebagai cls",
+      d: "<code>@api.model</code>: self berupa recordset kosong model",
+    },
+    answer: "b",
+    explain: "fields_temporal.py: @staticmethod def today(*args) -> date. Tidak butuh instance maupun kelas, jadi bisa dipasang sebagai default field tanggal." },
+  { id: "0003-03", lesson: "0003", topic: "python-dekorator-closure", type: "mc",
+    prompt: "Fungsi dalam menjalankan <code>count += 1</code> atas variabel <code>count</code> milik fungsi luarnya, tanpa deklarasi apa pun. Apa yang terjadi?",
+    options: {
+      a: "<code>UnboundLocalError</code>, karena count dianggap variabel lokal baru",
+      b: "count luar bertambah satu seperti yang diharapkan",
+      c: "count global dibuat baru dengan nilai satu",
+      d: "SyntaxError, karena closure tidak boleh menulis variabel",
+    },
+    answer: "a",
+    explain: "Assignment membuat count jadi variabel lokal fungsi dalam, lalu count += 1 membacanya sebelum diisi. nonlocal count membuat penulisan diarahkan ke variabel fungsi luar." },
+  { id: "0003-04", lesson: "0003", topic: "python-property-classmethod", type: "mc",
+    prompt: "Field Odoo ditulis sekali sebagai atribut kelas, tetapi <code>order.name</code> memberi nilai per record. Mekanisme Python apa yang membuatnya mungkin?",
+    options: {
+      a: "Closure yang menyimpan nilai setiap record",
+      b: "Atribut instance yang dibuat oleh __init__",
+      c: "Descriptor: <code>Field.__get__</code> dipanggil dengan record itu",
+      d: "Staticmethod yang dipanggil otomatis oleh ORM",
+    },
+    answer: "c",
+    explain: "fields.Field punya __get__(self, record, owner) dan __set__: ia descriptor, sama seperti @property. Diakses lewat kelas, ia mengembalikan dirinya; lewat record, nilainya." },
+  { id: "0003-oral-1", lesson: "0003", topic: "python-dekorator-closure", type: "oral",
+    prompt: "\"Apa yang sebenarnya terjadi saat Python membaca <code>@api.depends('partner_id')</code> di atas sebuah method Odoo, dan kapan method itu dijalankan?\" (90 detik)",
+    sample: "@x def f setara dengan f = x(f). Karena ada argumen, api.depends('partner_id') dipanggil dulu dan mengembalikan decorator, closure yang mengingat ('partner_id',). Decorator itu dipanggil dengan method saat kelas didefinisikan, menempelkan atribut _depends lewat attrsetter, lalu mengembalikan method yang sama. Tidak ada pembungkus. ORM membaca _depends saat menyiapkan model untuk tahu kapan compute dijalankan ulang; yang menjalankan method adalah ORM.",
+    checklist: [
+      "@x def f setara dengan f = x(f)",
+      "decorator ber-argumen dipanggil dulu dan mengembalikan decorator",
+      "closure mengingat argumen ('partner_id',)",
+      "decorator menempelkan atribut _depends (lewat attrsetter)",
+      "method yang dikembalikan adalah method yang sama, bukan pembungkus",
+      "ORM membaca atribut itu dan yang menjalankan method",
+    ] },
+  { id: "0003-oral-2", lesson: "0003", topic: "python-dekorator-closure", type: "oral",
+    prompt: "\"Tulis kode decorator <code>logged</code> yang mencetak nama fungsi sebelum memanggilnya, mempertahankan <code>__name__</code> fungsi asli, dan meneruskan semua argumen serta nilai kembalian.\" (3 menit)",
+    sample: "import functools\n\ndef logged(func):\n    @functools.wraps(func)\n    def wrapper(*args, **kwargs):\n        print(f\"-> {func.__name__}\")\n        return func(*args, **kwargs)\n    return wrapper",
+    checklist: [
+      "fungsi luar yang menerima func",
+      "fungsi dalam wrapper (closure atas func)",
+      "@functools.wraps(func) di atas wrapper",
+      "*args, **kwargs diterima dan diteruskan",
+      "return func(...), nilai kembalian tidak hilang",
+      "fungsi luar mengembalikan wrapper (tanpa memanggilnya)",
+    ] },
+]);

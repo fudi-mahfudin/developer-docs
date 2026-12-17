@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Comprehension, dict/set, datetime, exception, logging, dan package</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0004 · Odoo · Modul Python untuk Odoo · ±20 menit + lab baca</div>
+  <h1>Comprehension, dict/set, datetime, exception, logging, dan package</h1>
+  <p class="subtitle">Idiom yang muncul di hampir setiap file addon: mengolah <code>vals_list</code>, menghitung tanggal, menolak input dengan exception yang tepat, menulis log, dan menyusun <code>__init__.py</code>.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membaca dan menulis comprehension dan unpacking atas list of dict, menghitung tanggal dengan <code>timedelta</code> sambil ingat bahwa Odoo menyimpan datetime dalam UTC, memilih <code>UserError</code> atau <code>ValidationError</code>, dan menjelaskan rantai <code>from . import</code> dari akar addon sampai file model.
+</div>
+
+<p>Sebelumnya, di <a href="0003-decorator-dan-closure.html">lesson 0003</a>: decorator dan descriptor. Lesson ini lebih lebar tapi dangkal: setiap bagian adalah idiom yang cukup dikenali, bukan dikuasai mendalam.</p>
+
+<h2>1. Comprehension atas <code>vals_list</code></h2>
+<p><code>create</code> di Odoo menerima <code>vals_list</code>, list berisi dict nilai field (lesson 0002).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[1]</a></sup> Comprehension adalah cara ringkas membuat list, dict, atau set dari iterable, dengan filter <code>if</code> opsional.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/datastructures.html#list-comprehensions">[2]</a></sup> Pedoman kode Odoo menganjurkannya daripada loop dengan <code>append</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L523-L534">[3]</a></sup></p>
+<pre><code>names = [v["name"] for v in vals_list if v["state"] != "selesai"]   # list
+cost_by_name = {v["name"]: v["cost"] for v in vals_list}           # dict
+customers = {v["customer"] for v in vals_list}                     # set (unik)</code></pre>
+<p><code>set</code> adalah koleksi tanpa urutan dan tanpa duplikat, cocok untuk "pelanggan unik" atau cek keanggotaan cepat.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/datastructures.html#sets">[4]</a></sup> <code>dict</code> memetakan kunci ke nilai; <code>d.get("k")</code> mengembalikan <code>None</code> alih-alih error kalau kunci tidak ada.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/datastructures.html#dictionaries">[5]</a></sup> Hati-hati: <code>if "k" in d</code> dan <code>if d.get("k")</code> berbeda artinya kalau nilainya <code>0</code> atau <code>False</code>, seperti diingatkan pedoman Odoo.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L513-L521">[6]</a></sup></p>
+
+<h2>2. Unpacking</h2>
+<p>Unpacking membongkar sequence ke beberapa nama sekaligus; <code>*rest</code> menampung sisanya.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/datastructures.html#tuples-and-sequences">[7]</a></sup> <code>**</code> di dalam <code>{}</code> menggabungkan dict; kunci yang ditulis belakangan menang.<sup class="cite"><a href="https://docs.python.org/3.12/reference/expressions.html#dictionary-displays">[8]</a></sup></p>
+<pre><code>first, *rest = vals_list
+for idx, (name, cost) in enumerate(cost_by_name.items(), start=1):
+    print(f"  {idx}. {name} = {cost:,}")
+vals = {**defaults, "priority": "1"}       # default ditimpa nilai eksplisit</code></pre>
+
+<h2>3. <code>datetime</code>, <code>timedelta</code>, dan UTC</h2>
+<p><code>date + timedelta(days=30)</code> menghasilkan tanggal baru, dan selisih dua tanggal adalah <code>timedelta</code>.<sup class="cite"><a href="https://docs.python.org/3.12/library/datetime.html#timedelta-objects">[9]</a></sup> Python membedakan datetime <em>naive</em> (tanpa zona waktu) dan <em>aware</em> (punya <code>tzinfo</code>).<sup class="cite"><a href="https://docs.python.org/3.12/library/datetime.html#aware-and-naive-objects">[10]</a></sup> Ini penting di Odoo: field <code>Datetime</code> disimpan sebagai <code>timestamp without timezone</code> <strong>dalam UTC</strong>, dan konversi ke zona waktu pengguna dilakukan di sisi klien.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L197-L202">[11]</a></sup> <code>fields.Datetime.now()</code> mengembalikan datetime naive tanpa mikrodetik, dan <code>fields.Datetime.context_timestamp(record, ts)</code> mengubah timestamp UTC naive ke zona waktu pengguna, misalnya untuk teks di laporan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L196-L229">[12]</a></sup> <code>now()</code> memanggil <code>datetime.now()</code> biasa, dan hasilnya tetap UTC karena Odoo menyetel zona waktu proses server ke UTC (<code>os.environ['TZ'] = 'UTC'</code>) saat start.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/_monkeypatches/__init__.py#L81-L83">[13]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> laporan servis CV Sinar Teknik menampilkan jam terima 02:30 untuk barang yang diterima pukul 09:30 WIB. Kodenya mencetak nilai field <code>Datetime</code> langsung dari server, yang tersimpan dalam UTC. Perbaikannya: konversi dengan <code>context_timestamp</code> sebelum diformat, atau biarkan UI web yang menampilkannya. Jangan "memperbaiki" dengan menambah 7 jam di kode: data di database jadi tidak lagi UTC.
+</aside>
+
+<h2>4. Exception: lempar yang tepat, tangkap yang spesifik</h2>
+<p><code>raise</code> melempar exception; <code>try/except NamaKelas</code> menangkap kelas itu beserta turunannya.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/errors.html#handling-exceptions">[14]</a></sup> Odoo 19.0 menyediakan dua yang paling sering Anda lempar dari kode bisnis:</p>
+<ul>
+  <li><code>UserError</code>: kesalahan yang dikelola klien, biasanya karena pengguna melakukan sesuatu yang tidak masuk akal untuk status record saat itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L9-L21">[15]</a></sup></li>
+  <li><code>ValidationError</code>: pelanggaran constraint Python (dipakai di <code>@api.constrains</code>), dan merupakan turunan <code>UserError</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L119-L124">[16]</a></sup></li>
+</ul>
+<p>Pedoman Odoo: tangkap exception yang spesifik saja dan sempitkan blok <code>try</code>. Menangkap <code>Exception</code> secara luas bisa menelan <code>ValidationError</code> tanpa rollback dan membiarkan ORM dalam keadaan tidak menentu.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L733-L749">[17]</a></sup></p>
+
+<h2>5. <code>logging</code> per modul</h2>
+<p>Konvensi Python: satu logger per modul, dibuat dengan <code>logging.getLogger(__name__)</code>, sehingga nama logger mengikuti nama paket dan modul.<sup class="cite"><a href="https://docs.python.org/3.12/howto/logging.html#advanced-logging-tutorial">[18]</a></sup> Addon Odoo memakai pola yang sama, mis. <code>_logger = logging.getLogger(__name__)</code> di <code>mail_thread.py</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L55">[19]</a></sup> Kirim argumen terpisah, <code>_logger.warning("ditolak: %s", e)</code>, bukan f-string: pesan baru diformat kalau level log memang aktif.<sup class="cite"><a href="https://docs.python.org/3.12/howto/logging.html#optimization">[20]</a></sup></p>
+
+<h2>6. Package, <code>__init__.py</code>, dan relative import</h2>
+<p>Folder berisi <code>__init__.py</code> adalah <strong>package</strong>; <code>__init__.py</code> dijalankan saat package diimpor.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/modules.html#packages">[21]</a></sup> <strong>Relative import</strong> <code>from . import x</code> berarti "modul <code>x</code> di package yang sama"; <code>..</code> naik satu tingkat.<sup class="cite"><a href="https://docs.python.org/3.12/tutorial/modules.html#intra-package-references">[22]</a></sup> Addon Odoo adalah package Python dengan pola ini di setiap tingkat. Addon Sales 19.0:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__init__.py#L4-L11">[23]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/__init__.py">[24]</a></sup></p>
+<div class="flow">
+  <span class="box">sale/__init__.py: from . import models</span><span class="arrow">→</span>
+  <span class="box">sale/models/__init__.py: from . import sale_order</span><span class="arrow">→</span>
+  <span class="box">sale_order.py: class SaleOrder</span>
+</div>
+<p>File model yang tidak diimpor di rantai ini tidak pernah dijalankan, jadi kelasnya tidak pernah didaftarkan. Anatomi addon lengkap (<code>__manifest__.py</code>, folder standar) dibahas di lesson 0006.</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Comprehension, dict/set, datetime</h2>
+  <div class="quiz" data-bank-lesson="0004" data-bank-topic="python-idiom-data" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Exception, logging, package</h2>
+  <div class="quiz" data-bank-lesson="0004" data-bank-topic="python-error-log-package" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Jawab lisan</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0008.</p>
+  <blockquote>"Anda menambah file <code>models/service_request.py</code> berisi model baru, tetapi modelnya tidak muncul di Odoo. Jelaskan rantai import yang harus ada dan kenapa." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Addon adalah package Python. Saat Odoo mengimpor addon, yang dijalankan adalah <code>__init__.py</code> di akarnya, dan isinya <code>from . import models</code>. Itu menjalankan <code>models/__init__.py</code>, yang harus punya <code>from . import service_request</code>. Titik berarti package yang sama, jadi ini relative import. Kelas model baru didefinisikan, dan didaftarkan, hanya kalau file-nya benar-benar diimpor. Kalau satu baris di rantai itu hilang, file tidak pernah dijalankan, tanpa error. Cara cek: buka kedua <code>__init__.py</code> dan cari nama file-nya."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>addon adalah package Python?</li>
+      <li><code>__init__.py</code> akar berisi <code>from . import models</code>?</li>
+      <li><code>models/__init__.py</code> berisi <code>from . import service_request</code>?</li>
+      <li>titik = relative import, package yang sama?</li>
+      <li>kelas hanya didaftarkan kalau file-nya diimpor?</li>
+      <li>baris hilang = file tidak dijalankan, tanpa error?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — UTC dan exception</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Biaya servis negatif harus ditolak, dan tanggal batas garansi adalah 30 hari setelah barang diterima. Jelaskan exception mana yang Anda lempar, cara menghitung tanggalnya, dan satu jebakan zona waktu di Odoo." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Biaya negatif adalah pelanggaran constraint data, jadi saya lempar <code>ValidationError</code> dari <code>odoo.exceptions</code>, yang turunan <code>UserError</code>; pesannya tampil ke pengguna. Kalau saya perlu menangkapnya, saya tangkap kelas spesifik itu saja, bukan <code>Exception</code>. Tanggal batas dihitung <code>tanggal_terima + timedelta(days=30)</code>. Jebakannya: field <code>Datetime</code> disimpan naive dalam UTC, jadi jam yang dicetak langsung dari server bisa mundur 7 jam dari WIB. Untuk teks laporan, konversi dulu dengan <code>context_timestamp</code>, dan jangan menambah jam manual di data."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>ValidationError</code> untuk pelanggaran data/constraint?</li>
+      <li><code>ValidationError</code> turunan <code>UserError</code>, pesannya tampil ke pengguna?</li>
+      <li>tangkap exception spesifik, bukan <code>Exception</code>?</li>
+      <li><code>date + timedelta(days=30)</code>?</li>
+      <li><code>Datetime</code> disimpan naive dalam UTC?</li>
+      <li>konversi ke zona pengguna (<code>context_timestamp</code>), bukan menambah jam manual?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Idiom harian dan package seperti addon</h2>
+<p>Lab ini tidak butuh Odoo. Ada dua skrip:</p>
+<ul>
+  <li><a href="../lab/m01-python/idiom_harian.py">lab/m01-python/idiom_harian.py</a>: comprehension, unpacking, <code>timedelta</code>, konversi UTC ke WIB, exception tiruan <code>UserError</code>/<code>ValidationError</code>, dan logger.</li>
+  <li><a href="../lab/m01-python/package_demo.py">lab/m01-python/package_demo.py</a> mengimpor <a href="../lab/m01-python/sinar_demo/__init__.py">sinar_demo/</a>, package yang disusun seperti addon: <a href="../lab/m01-python/sinar_demo/models/__init__.py">models/__init__.py</a> dan <a href="../lab/m01-python/sinar_demo/models/service_request.py">models/service_request.py</a>.</li>
+</ul>
+<ol>
+  <li>Di <code>idiom_harian.py</code>, cocokkan setiap baris output dengan comprehension atau unpacking yang menghasilkannya.</li>
+  <li>Di <code>sinar_demo/</code>, ikuti rantai <code>from . import</code> dari akar ke file model, lalu lihat nama logger di output kedua.</li>
+  <li>Opsional: jalankan dari folder <code>odoo/lab/</code> dengan perintah di label output.</li>
+</ol>
+<pre><code>naive = datetime(2026, 12, 17, 2, 30)           # Odoo menyimpan Datetime naive dalam UTC
+local = naive.replace(tzinfo=timezone.utc).astimezone(timezone(timedelta(hours=7)))
+
+for vals in [*vals_list, {"name": "SRV/0004", "cost": -1}]:
+    try:
+        check_cost(vals)
+    except ValidationError as e:                 # tangkap yang spesifik saja
+        _logger.warning("ditolak: %s", e)</code></pre>
+<p class="output-label">Output (hasil sungguhan): <code>python3 m01-python/idiom_harian.py</code>, dijalankan dengan Python 3.12.16 dan 3.15.3, hasilnya sama</p>
+<pre class="output"><code>aktif: ['SRV/0001', 'SRV/0003']
+biaya: {'SRV/0001': 150000, 'SRV/0002': 0, 'SRV/0003': 275000}
+pelanggan unik: ['CV Kilat', 'PT Terang']
+pertama: SRV/0001 | sisanya: 2
+  1. SRV/0001 = 150,000
+  2. SRV/0002 = 0
+  3. SRV/0003 = 275,000
+gabung dict: {'state': 'baru', 'priority': '1'}
+batas garansi servis: 2027-01-16
+UTC naive -&gt; WIB: 2026-12-17T02:30:00 -&gt; 2026-12-17T09:30:00+07:00
+WARNING sinar_service.models.service_request: ditolak: Biaya SRV/0004 tidak boleh negatif
+ValidationError turunan UserError: True</code></pre>
+<pre><code># sinar_demo/__init__.py
+from . import models
+
+# sinar_demo/models/service_request.py
+from . import REGISTRY   # relative import: "." = paket sinar_demo.models
+_logger = logging.getLogger(__name__)   # nama logger = nama modul lengkap</code></pre>
+<p class="output-label">Output (hasil sungguhan): <code>python3 m01-python/package_demo.py</code>, dijalankan dengan Python 3.12.16 dan 3.15.3, hasilnya sama</p>
+<pre class="output"><code>INFO sinar_demo.models.service_request: model sinar.service.request dimuat
+paket: sinar_demo
+subpaket: sinar_demo.models
+kelas: ServiceRequest
+terdaftar: ['sinar.service.request']</code></pre>
+<p>Baris <code>INFO</code> muncul pertama karena log ditulis saat modul diimpor, sebelum <code>print</code> apa pun. Kelas "terdaftar" hanya karena rantai import sampai ke file-nya.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L395-L560">Dokumentasi Odoo 19.0, Coding guidelines: bagian "Python"</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0005: menyiapkan Odoo 19.0 dengan Docker Compose. Lesson itu belum tersedia; lihat <a href="../index.html">indeks</a>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Python untuk Odoo") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[1] Odoo 19.0 source: SaleOrder.create</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/datastructures.html#list-comprehensions">[2] Python 3.12 Tutorial: List Comprehensions</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L523-L534">[3] Odoo 19.0 docs: Coding guidelines, Learn list comprehensions</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/datastructures.html#sets">[4] Python 3.12 Tutorial: Sets</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/datastructures.html#dictionaries">[5] Python 3.12 Tutorial: Dictionaries</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L513-L521">[6] Odoo 19.0 docs: Coding guidelines, Know your builtins</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/datastructures.html#tuples-and-sequences">[7] Python 3.12 Tutorial: Tuples and Sequences</a> ·
+  <a href="https://docs.python.org/3.12/reference/expressions.html#dictionary-displays">[8] Python 3.12 Reference: Dictionary displays</a> ·
+  <a href="https://docs.python.org/3.12/library/datetime.html#timedelta-objects">[9] Python 3.12 Library: timedelta Objects</a> ·
+  <a href="https://docs.python.org/3.12/library/datetime.html#aware-and-naive-objects">[10] Python 3.12 Library: Aware and Naive Objects</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L197-L202">[11] Odoo 19.0 docs: ORM API, Date(time) Fields, catatan Timezones</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L196-L229">[12] Odoo 19.0 source: fields.Datetime.now dan context_timestamp</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/_monkeypatches/__init__.py#L81-L83">[13] Odoo 19.0 source: odoo/_monkeypatches/__init__.py, TZ=UTC</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/errors.html#handling-exceptions">[14] Python 3.12 Tutorial: Handling Exceptions</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L9-L21">[15] Odoo 19.0 source: odoo.exceptions.UserError</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L119-L124">[16] Odoo 19.0 source: odoo.exceptions.ValidationError</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L733-L749">[17] Odoo 19.0 docs: Coding guidelines, Avoid catching exceptions</a> ·
+  <a href="https://docs.python.org/3.12/howto/logging.html#advanced-logging-tutorial">[18] Python 3.12 Logging HOWTO: Advanced Logging Tutorial</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/mail/models/mail_thread.py#L55">[19] Odoo 19.0 source: addons/mail/models/mail_thread.py, _logger</a> ·
+  <a href="https://docs.python.org/3.12/howto/logging.html#optimization">[20] Python 3.12 Logging HOWTO: Optimization</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/modules.html#packages">[21] Python 3.12 Tutorial: Packages</a> ·
+  <a href="https://docs.python.org/3.12/tutorial/modules.html#intra-package-references">[22] Python 3.12 Tutorial: Intra-package References</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__init__.py#L4-L11">[23] Odoo 19.0 source: addons/sale/__init__.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/__init__.py">[24] Odoo 19.0 source: addons/sale/models/__init__.py</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0003-decorator-dan-closure.html" rel="prev">← 0003 · Decorator, closure, @property, @classmethod, @staticmethod</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0005 · Docker Compose, odoo.conf, bind mount, --dev (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0004.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>
