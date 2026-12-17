@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0030 · _inherit menambah field ke model standar, _inherits delegasi</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0030 · Odoo · Modul Kustomisasi app standar · ±20 menit + lab baca</div>
+  <h1>_inherit menambah field ke model standar, _inherits delegasi</h1>
+  <p class="subtitle">CV Sinar Teknik ingin sales order mencatat "perlu pemasangan" dan nama proyek, lalu otomatis membuat permintaan pemasangan di aplikasi Servis. Langkah pertamanya selalu sama: menambah field ke model milik addon lain tanpa menyentuh file addon itu.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membedakan tiga mekanisme pewarisan model Odoo (classical, extension, delegation), menulis <code>_inherit</code> yang menambah atau mengubah field model standar dari addon sendiri, menjelaskan peran <code>depends</code> di dalamnya, dan menjelaskan kapan field harus ditaruh di <code>product.template</code> dan bukan di <code>product.product</code> karena <code>_inherits</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0029-accounting-sisi-developer.html">lesson 0029</a>: alur accounting dari sisi developer, akhir modul Alur bisnis. Modul itu memetakan titik override di <a href="../reference/titik-override.html">reference titik override</a>; modul ini menulisnya. Anda sudah sekali memakai <code>_inherit = 'res.partner'</code> di lesson 0021 tanpa penjelasan lengkap; sekarang mekanismenya.</p>
+
+<h2>1. Tiga cara mewarisi model</h2>
+<p>Dokumentasi ORM menyebut tiga mekanisme untuk memperluas model secara modular:<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1161-L1173">[1]</a></sup></p>
+<ul>
+  <li><strong>Classical</strong>: <code>_name</code> baru plus <code>_inherit</code>. Lahir model baru dengan tabel sendiri yang menyalin field dan method induk; induk tidak berubah.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1175-L1221">[2]</a></sup> Pemakaian paling umum adalah mixin: <code>sale.order</code> sendiri ditulis <code>_name = 'sale.order'</code> dengan <code>_inherit = ['portal.mixin', ..., 'mail.thread', ...]</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L36">[3]</a></sup></li>
+  <li><strong>Extension</strong>: <code>_inherit</code> tanpa <code>_name</code>. Model yang sama diperluas di tempat: field, method, constraint, atau urutan baru, di tabel yang sama.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1223-L1261">[4]</a></sup> Tutorial resmi menyebut mekanisme ini "by far the most used".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst#L106-L163">[5]</a></sup></li>
+  <li><strong>Delegation</strong>: <code>_inherits = {'model.induk': 'field_m2o'}</code>. Model baru <em>punya satu</em> record induk ("has one" alih-alih "is one") dan menampilkan field induk seolah miliknya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1263-L1333">[6]</a></sup></li>
+</ul>
+<svg class="diagram" viewBox="0 0 640 170" role="img" aria-label="Tiga mekanisme pewarisan model">
+  <rect x="10" y="20" width="190" height="130" rx="8" fill="none" stroke="currentColor"/>
+  <text x="105" y="42" text-anchor="middle" font-weight="bold">Classical</text>
+  <text x="105" y="70" text-anchor="middle">_name='b', _inherit='a'</text>
+  <text x="105" y="100" text-anchor="middle">tabel a + tabel b</text>
+  <text x="105" y="128" text-anchor="middle">b = salinan a + tambahan</text>
+  <rect x="225" y="20" width="190" height="130" rx="8" fill="none" stroke="currentColor"/>
+  <text x="320" y="42" text-anchor="middle" font-weight="bold">Extension</text>
+  <text x="320" y="70" text-anchor="middle">_inherit='a' (tanpa _name)</text>
+  <text x="320" y="100" text-anchor="middle">tetap satu tabel a</text>
+  <text x="320" y="128" text-anchor="middle">kolom baru saat -u</text>
+  <rect x="440" y="20" width="190" height="130" rx="8" fill="none" stroke="currentColor"/>
+  <text x="535" y="42" text-anchor="middle" font-weight="bold">Delegation</text>
+  <text x="535" y="70" text-anchor="middle">_inherits={'a': 'a_id'}</text>
+  <text x="535" y="100" text-anchor="middle">tabel b → a_id → tabel a</text>
+  <text x="535" y="128" text-anchor="middle">field a terbaca dari b</text>
+</svg>
+
+<h2>2. Extension: menambah field ke <code>sale.order</code></h2>
+<p>Addon <code>sinar_sale</code> menambah dua field ke sales order. Konvensinya satu file per model yang di-extend, mis. <code>models/sale_order.py</code>:<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst#L106-L163">[5]</a></sup></p>
+<pre><code>from odoo import fields, models
+
+
+class SaleOrder(models.Model):
+    _inherit = 'sale.order'          # tanpa _name: model yang sama, tabel sale_order
+
+    sinar_needs_installation = fields.Boolean(string="Perlu pemasangan")
+    sinar_project_name = fields.Char(string="Nama proyek")</code></pre>
+<p>Kalau <code>_inherit</code> berupa string, metaclass mengisi <code>_name</code> dengan nilai yang sama, jadi kelas ini memang <code>sale.order</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L241-L244">[7]</a></sup> Saat registry dibangun, <code>add_to_registry</code> menyusun kelas model dari semua definisinya: definisi terbaru diletakkan paling depan, lalu definisi lama, lalu <code>base</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L152-L209">[8]</a></sup> Komentar di file yang sama menggambarkannya: MRO model <code>a</code> = <code>[a, A2, A1, Model]</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L55-L87">[9]</a></sup> Itulah sebabnya <code>super()</code> di lesson 0031 memanggil versi addon sebelumnya (MRO, lesson 0002). Field baru menjadi kolom baru di <code>sale_order</code> setelah <code>-u sinar_sale</code>.</p>
+<p>Supaya <code>sale.order</code> sudah ada di registry saat kelas Anda dimuat, addon yang mendefinisikannya harus masuk <code>depends</code>. Docs manifest: dependensi "must be loaded before this one, either because this module uses features they create or because it alters resources they define".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L75-L81">[10]</a></sup> Kalau tidak, <code>add_to_registry</code> berhenti dengan <code>TypeError</code> "Model %r does not exist in registry."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L172-L176">[11]</a></sup> <code>sinar_sale</code> memakai <code>'depends': ['sale', 'sinar_service']</code>: <code>sale</code> sendiri bergantung pada <code>account_payment</code> (lalu <code>account</code>), jadi <code>account.move</code> dan <code>product.template</code> ikut tersedia.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__manifest__.py#L11-L15">[12]</a></sup></p>
+<p>Addon seperti ini disebut <em>link module</em>: ia baru bermakna kalau dua app terpasang (di sini Sales dan Servis), sehingga keduanya tetap bisa dipasang sendiri-sendiri.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/13_other_module.rst#L25-L48">[13]</a></sup> Karena itu relasi <code>sale_order_id</code> ke sales order ditambahkan ke <code>sinar.service.request</code> dari <code>sinar_sale</code> (juga lewat <code>_inherit</code>), bukan dari <code>sinar_service</code>.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> klien minta "nomor PO pelanggan di sales order dan invoice". Developer menambah <code>x_po_number</code>, padahal <code>sale.order</code> sudah punya <code>client_order_ref</code> ("Customer Reference"), dan <code>_prepare_invoice</code> sudah menyalinnya ke <code>ref</code> invoice.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L85">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1431-L1471">[15]</a></sup> Hasilnya dua field berisi hal yang sama, dan laporan standar membaca yang lain. Sebelum menambah field, cari dulu di model (<code>_fields</code>, mode developer) apakah sudah ada; kalau hanya labelnya yang perlu berbeda, ubah atribut field yang ada (bagian 3). Field addon diberi prefiks nama addon (<code>sinar_</code>) supaya tidak bentrok dengan addon lain; prefiks <code>x_</code> justru wajib untuk field yang dibuat lewat UI (field <code>manual</code>): "Custom fields must have a name that starts with 'x_'!"<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L659-L662">[16]</a></sup>
+</aside>
+
+<h2>3. Mengubah field yang sudah ada</h2>
+<p>Extension juga bisa mendefinisikan ulang field yang sudah ada dengan nama dan tipe yang sama: atribut lama diambil dari definisi induk, lalu ditimpa atribut yang Anda tulis.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1335-L1360">[17]</a></sup> Misalnya hanya mengganti label dan tooltip:</p>
+<pre><code>class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    client_order_ref = fields.Char(string="Nomor PO pelanggan",
+                                   help="Ikut ke invoice sebagai referensi pelanggan.")</code></pre>
+<p>Jangan mengubah tipe field atau mengulang argumen yang tidak perlu diubah: setiap atribut yang ditulis menimpa nilai addon lain yang di-extend sebelum Anda.</p>
+
+<h2>4. Delegation: <code>_inherits</code></h2>
+<p>Contoh paling penting di app standar: <code>product.product</code> (varian) memakai <code>_inherits = {'product.template': 'product_tmpl_id'}</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L16-L19">[18]</a></sup> dengan <code>product_tmpl_id</code> required dan <code>ondelete="cascade"</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L52-L54">[19]</a></sup> <code>res.users</code> juga: <code>_inherits = {'res.partner': 'partner_id'}</code>, dengan <code>ondelete='restrict'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L165">[20]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L223-L224">[21]</a></sup> Cara kerjanya:</p>
+<ul>
+  <li>Many2one-nya wajib ada, <code>required</code>, dan <code>ondelete</code> <code>cascade</code> atau <code>restrict</code>; selain itu registry menolak dengan <code>TypeError</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L465-L477">[22]</a></sup> Field itu otomatis bertanda <code>delegate</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L253-L265">[23]</a></sup></li>
+  <li>Setiap field induk yang tidak didefinisikan ulang menjadi field <code>related</code> lewat Many2one itu (<code>related_sudo=False</code>, jadi hak akses tetap diperiksa). Nilainya tidak disimpan di tabel anak.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L480-L509">[24]</a></sup></li>
+  <li><code>create</code> pada anak membuat (atau menulis) record induk lebih dulu, baru record anak.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4698-L4717">[25]</a></sup></li>
+  <li>Method induk <strong>tidak</strong> diwarisi, hanya field. Docs bahkan memperingatkan: "<code>_inherits</code> is more or less implemented, avoid it if you can", dan <code>_inherits</code> berantai tidak dijamin.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1326-L1333">[26]</a></sup></li>
+</ul>
+<p>Akibat praktisnya untuk kustomisasi: field yang berlaku per produk (bukan per varian) ditaruh di <code>product.template</code>. <code>sinar_sale</code> menambah <code>sinar_warranty_months</code> ke template; dari varian, <code>variant.sinar_warranty_months</code> tetap terbaca, dan menulisnya dari varian menulis template, sehingga semua varian satu produk ikut berubah. Menambah field yang sama di <code>product.product</code> justru menghasilkan dua nilai yang bisa berbeda.</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Extension dengan _inherit</h2>
+  <div class="quiz" data-bank-lesson="0030" data-bank-topic="cust-inherit-extend" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Delegation dengan _inherits</h2>
+  <div class="quiz" data-bank-lesson="0030" data-bank-topic="cust-inherits-delegation" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: field di model standar</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: addon <code>sinar_partner</code> yang menambah field <code>sinar_region</code> (pilihan Jabodetabek/Jawa Barat/Lainnya) ke <code>res.partner</code> dan mengubah label <code>ref</code> menjadi 'Kode pelanggan'. Tulis <code>__manifest__.py</code> (cukup kunci penting) dan model-nya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code># __manifest__.py
+{'name': "Sinar Partner", 'version': '19.0.1.0.0', 'license': 'LGPL-3',
+ 'depends': ['base'], 'data': []}
+
+# models/res_partner.py
+from odoo import fields, models
+
+class ResPartner(models.Model):
+    _inherit = 'res.partner'
+
+    sinar_region = fields.Selection(
+        [('jabodetabek', "Jabodetabek"), ('jabar', "Jawa Barat"), ('other', "Lainnya")],
+        string="Wilayah")
+    ref = fields.Char(string="Kode pelanggan")</code></pre>
+    <p>"<code>res.partner</code> didefinisikan addon <code>base</code>, jadi <code>depends</code> cukup <code>base</code>. Kelasnya memakai <code>_inherit</code> tanpa <code>_name</code>, sehingga model dan tabelnya tetap <code>res.partner</code>; <code>sinar_region</code> menjadi kolom baru setelah <code>-i</code>/<code>-u</code>. Untuk <code>ref</code> saya hanya menulis ulang field dengan tipe sama dan atribut <code>string</code>; atribut lain tetap dari definisi asal. Field diberi prefiks addon. Tidak ada model baru, jadi tidak perlu ACL."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>depends</code> memuat addon pemilik model (<code>base</code>)?</li>
+      <li><code>_inherit = 'res.partner'</code> tanpa <code>_name</code>?</li>
+      <li>field baru = kolom baru di tabel yang sama, dibuat saat <code>-i</code>/<code>-u</code>?</li>
+      <li>ubah field yang ada dengan tipe sama, hanya atribut yang berubah?</li>
+      <li>prefiks nama addon pada field baru?</li>
+      <li>tidak ada model baru, jadi tidak perlu ACL baru?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Template atau varian?</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Klien minta field 'masa garansi' per produk, dan produknya punya varian warna. Di model mana Anda menaruh field-nya, dan apa yang terjadi kalau field itu dibaca atau ditulis dari varian? Jelaskan mekanisme di baliknya." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Di <code>product.template</code>, lewat <code>_inherit</code>. <code>product.product</code> memakai <code>_inherits</code> ke template lewat <code>product_tmpl_id</code>, jadi setiap field template muncul di varian sebagai field <code>related</code> yang tidak disimpan di tabel varian. Membaca dari varian mengambil nilai template; menulis dari varian menulis template, sehingga semua varian ikut berubah. Kalau saya menaruh field di <code>product.product</code>, setiap varian punya nilai sendiri, dan form template tidak menampilkannya. Method template tidak ikut ke varian, hanya field."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>field di <code>product.template</code>?</li>
+      <li><code>product.product</code> <code>_inherits</code> template lewat <code>product_tmpl_id</code>?</li>
+      <li>field induk muncul sebagai <code>related</code>, tidak disimpan di anak?</li>
+      <li>tulis dari varian = tulis template, semua varian berubah?</li>
+      <li>field di varian = nilai per varian (bukan yang diminta)?</li>
+      <li>method tidak diwarisi lewat <code>_inherits</code>, hanya field?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Addon sinar_sale dan snapshot m08</h2>
+<p>File lengkap: <a href="../lab/m08-kustomisasi/sinar_sale/__manifest__.py">sinar_sale/__manifest__.py</a>, <a href="../lab/m08-kustomisasi/sinar_sale/models/sale_order.py">models/sale_order.py</a>, <a href="../lab/m08-kustomisasi/sinar_sale/models/product_template.py">models/product_template.py</a>, dan <a href="../lab/m08-kustomisasi/sinar_sale/models/service_request.py">models/service_request.py</a>. Snapshot <code>m08-kustomisasi</code> = <code>sinar_service</code> dari <code>m06-security</code> (tidak berubah; modul Alur bisnis tidak punya snapshot) ditambah <code>sinar_sale</code> dan <code>sinar_stock</code>. Lesson ini membahas field-nya; override di lesson 0031, view di 0032, dan <code>sinar_stock</code> di 0033.</p>
+<p>Di <code>compose.yaml</code>, ganti bind mount ke <code>./m08-kustomisasi:/mnt/extra-addons</code>, lalu pasang addon ke database <code>sinar</code> yang dibuat dengan data demo (lab README). Memasang <code>sinar_sale</code> ikut memasang <code>sale</code> dan dependensinya:</p>
+<pre><code>$ docker compose run --rm odoo -- -d sinar -i sinar_sale --stop-after-init
+$ docker compose exec odoo odoo shell -d sinar</code></pre>
+<pre><code>SO = env['sale.order']
+'sinar_project_name' in SO._fields, SO._table
+flds = env['ir.model.fields'].search([('model', '=', 'sale.order'), ('name', '=like', 'sinar_%')])
+sorted(flds.mapped('name'))
+variant = env.ref('product.product_product_7')
+variant.sinar_warranty_months, variant.product_tmpl_id.sinar_warranty_months
+variant.sinar_warranty_months = 24
+variant.product_tmpl_id.sinar_warranty_months
+env['product.product']._fields['sinar_warranty_months'].related</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari kode lab dan source 19.0; <code>product_product_7</code> adalah produk demo Storage Box)</p>
+<pre class="output"><code>(True, 'sale_order')
+['sinar_needs_installation', 'sinar_project_name', 'sinar_service_request_count', 'sinar_service_request_ids']
+(12, 12)
+24
+'product_tmpl_id.sinar_warranty_months'</code></pre>
+<p>Tabelnya tetap <code>sale_order</code>: extension tidak membuat model atau tabel baru. Keempat field <code>sinar_</code> terdaftar di <code>ir.model.fields</code> milik <code>sale.order</code>. Nilai garansi ditulis lewat varian, tetapi tersimpan di template, dan field di varian adalah <code>related</code> ke <code>product_tmpl_id</code>. Shell me-rollback perubahan saat ditutup (lesson 0007). Di UI, field baru belum terlihat: view-nya dibahas di lesson 0032.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1161-L1360">Dokumentasi Odoo 19.0, ORM API</a>, bagian "Inheritance and extension". ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0031-override-method-sales.html">lesson 0031</a>: override method bisnis Sales (<code>action_confirm</code>, <code>_action_confirm</code>, <code>_prepare_invoice</code>) dengan <code>super()</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kustomisasi app standar") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1161-L1173">[1] Odoo 19.0 docs: ORM API, Inheritance and extension</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1175-L1221">[2] Odoo 19.0 docs: ORM API, Classical inheritance</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L34-L36">[3] Odoo 19.0 source: sale_order.py, class SaleOrder</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1223-L1261">[4] Odoo 19.0 docs: ORM API, Extension</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst#L106-L163">[5] Odoo 19.0 docs: Server framework 101, Chapter 12, Model Inheritance</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1263-L1333">[6] Odoo 19.0 docs: ORM API, Delegation</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L241-L244">[7] Odoo 19.0 source: models.py, MetaModel mengisi _name dari _inherit</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L152-L209">[8] Odoo 19.0 source: model_classes.py, add_to_registry</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L55-L87">[9] Odoo 19.0 source: model_classes.py, komentar model classes dan MRO</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L75-L81">[10] Odoo 19.0 docs: Module Manifests, depends</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L172-L176">[11] Odoo 19.0 source: model_classes.py, model induk tidak ada di registry</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__manifest__.py#L11-L15">[12] Odoo 19.0 source: sale __manifest__.py, depends</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/13_other_module.rst#L25-L48">[13] Odoo 19.0 docs: Server framework 101, Chapter 13, Link Module</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L85">[14] Odoo 19.0 source: sale_order.py, client_order_ref</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1431-L1471">[15] Odoo 19.0 source: sale_order.py, _prepare_invoice</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L659-L662">[16] Odoo 19.0 source: ir_model.py, constraint nama field kustom</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1335-L1360">[17] Odoo 19.0 docs: ORM API, Fields Incremental Definition</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L16-L19">[18] Odoo 19.0 source: product_product.py, _inherits product.template</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L52-L54">[19] Odoo 19.0 source: product_product.py, product_tmpl_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L165">[20] Odoo 19.0 source: res_users.py, _inherits res.partner</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L223-L224">[21] Odoo 19.0 source: res_users.py, partner_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L465-L477">[22] Odoo 19.0 source: model_classes.py, _check_inherits</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L253-L265">[23] Odoo 19.0 source: fields_relational.py, Many2one delegate</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L480-L509">[24] Odoo 19.0 source: model_classes.py, _add_inherited_fields</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4698-L4717">[25] Odoo 19.0 source: models.py, create membuat record induk _inherits</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1326-L1333">[26] Odoo 19.0 docs: ORM API, peringatan Delegation</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0029-accounting-sisi-developer.html" rel="prev">← 0029 · Accounting dari sisi developer: account.move, journal, pajak, payment, rekonsiliasi</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0031-override-method-sales.html" rel="next">0031 · Override method bisnis Sales dengan super() →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0030.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

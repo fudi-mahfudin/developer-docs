@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0033 · Hook Inventory: picking, move, _action_done, metode _prepare_*</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0033 · Odoo · Modul Kustomisasi app standar · ±20 menit + lab baca</div>
+  <h1>Hook Inventory: picking, move, _action_done, metode _prepare_*</h1>
+  <p class="subtitle">Gudang CV Sinar Teknik ingin melihat nama proyek di dokumen pengiriman, dan garansi pemasangan harus dihitung dari tanggal barang benar-benar dikirim, bukan tanggal pesanan. Dua kebutuhan itu masuk ke dua jenis titik di Inventory: method yang menyiapkan nilai sebelum record dibuat, dan hook sesudah transfer selesai.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menelusuri dari mana nilai sebuah picking berasal (sales order line → procurement → <code>stock.move</code> → <code>stock.picking</code>), menambah nilai lewat method prepare seperti <code>_get_new_picking_values</code>, menulis override <code>stock.picking._action_done</code> yang aman untuk backorder dan retur, dan menjelaskan kenapa <code>button_validate</code> bukan tempat yang tepat.
+</div>
+
+<p>Sebelumnya, di <a href="0032-extend-view-standar.html">lesson 0032</a>: XPath ke form Sales, invoice, produk, dan transfer. Alur picking, move, dan quant sudah ditelusuri di lesson 0028; tabel method Inventory ada di <a href="../reference/titik-override.html">reference titik override</a>.</p>
+
+<h2>1. Dua jenis titik: prepare dan hook sesudah aksi</h2>
+<p><strong>Method prepare</strong> mengembalikan dict nilai yang lalu dipakai untuk <code>create</code>; override-nya menambah kunci ke dict dari <code>super()</code>, persis <code>_prepare_invoice</code> di lesson 0031. <strong>Hook sesudah aksi</strong> dijalankan setelah sebuah transisi status selesai; override-nya menjalankan kode sesudah <code>super()</code>. Dari sales order sampai picking, nilai mengalir lewat beberapa method prepare:</p>
+<div class="flow">
+  <span class="box"><code>sale.order.line</code><br><code>_prepare_procurement_values</code></span><span class="arrow">→</span>
+  <span class="box"><code>stock.rule</code><br><code>_get_stock_move_values</code></span><span class="arrow">→</span>
+  <span class="box"><code>stock.move</code><br><code>_assign_picking</code></span><span class="arrow">→</span>
+  <span class="box"><code>_get_new_picking_values</code><br>→ <code>stock.picking</code></span>
+</div>
+<p>Docstring <code>_prepare_procurement_values</code> di <code>sale_stock</code> menyebut method ini "could be override in order to add other custom key that could be used in move/po creation".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L287-L314">[1]</a></sup> Kunci itu sampai ke move kalau terdaftar di <code>_get_custom_move_fields</code> rule, yang dibaca <code>_get_stock_move_values</code>;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L320-L387">[2]</a></sup> <code>sale_stock</code> mendaftarkan <code>sale_line_id</code> dengan cara itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L175-L181">[3]</a></sup> Untuk picking, Anda tidak perlu menyusuri rantai itu: setiap move delivery dari pesanan sudah membawa <code>sale_line_id</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L15-L17">[4]</a></sup></p>
+
+<h2>2. Prepare: <code>_get_new_picking_values</code></h2>
+<p>Saat move dikonfirmasi, <code>_assign_picking</code> mengelompokkan move (menurut referensi, lokasi asal dan tujuan, tipe operasi, partner), mencari picking terbuka yang cocok, dan kalau tidak ada membuat picking baru dengan <code>Picking.create(moves._get_new_picking_values())</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1541-L1601">[5]</a></sup> <code>_get_new_picking_values</code> menyusun <code>origin</code>, <code>company_id</code>, <code>partner_id</code>, tipe operasi, dan lokasi dari move-move itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1674-L1700">[6]</a></sup> Override <code>sinar_stock</code>:</p>
+<pre><code>class StockMove(models.Model):
+    _inherit = 'stock.move'
+
+    def _get_new_picking_values(self):
+        vals = super()._get_new_picking_values()
+        orders = self.sale_line_id.order_id       # self = move yang masuk satu picking
+        if len(orders) == 1 and orders.sinar_project_name:
+            vals['sinar_project_name'] = orders.sinar_project_name
+        return vals</code></pre>
+<p>Dua hal yang perlu diingat. Pertama, <code>self</code> adalah sekelompok move, bukan satu; tangani kasus lebih dari satu pesanan. Kedua, method ini hanya dipanggil untuk picking <em>baru</em>. Kalau move ditambahkan ke picking yang sudah ada, <code>_assign_picking_values</code> yang dipakai, dan nilai Anda tidak disentuh.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1603-L1613">[7]</a></sup> Alternatifnya field <code>related='sale_id.sinar_project_name'</code> di picking: lebih sederhana dan selalu sinkron, tapi ikut berubah kalau pesanan diedit setelah barang dikirim. Lab memilih menyalin saat picking dibuat supaya dokumen kirim mencatat nilai pada saat itu. Backorder dibuat dengan <code>copy()</code> picking asal,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1619-L1627">[8]</a></sup> dan field <code>Char</code> ikut disalin (<code>copy</code> bawaan <code>True</code> untuk field biasa),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L134-L137">[9]</a></sup> jadi backorder membawa nama proyek yang sama.</p>
+<p>Method prepare lain di Inventory: <code>_prepare_move_line_vals</code> (nilai <code>stock.move.line</code> saat reservasi),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1890-L1922">[10]</a></sup> dan, di sisi pembelian, <code>_prepare_picking</code> serta <code>_prepare_stock_moves</code> (lesson 0027).</p>
+
+<h2>3. Hook sesudah selesai: <code>stock.picking._action_done</code></h2>
+<p>Tombol <em>Validate</em> memanggil <code>button_validate</code>. Method itu menjalankan <code>_pre_action_done_hook</code> dulu, yang bisa mengembalikan <em>action wizard</em> (mis. konfirmasi backorder); kalau begitu, <code>button_validate</code> langsung mengembalikan wizard itu tanpa menyelesaikan apa pun. Baru setelah wizard dijawab, <code>_action_done</code> dipanggil.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1482">[11]</a></sup> <code>_action_done</code> menjalankan <code>_action_done</code> semua move, mengisi <code>date_done</code>, lalu mengembalikan <code>True</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1293-L1320">[12]</a></sup> Move yang tidak dikirim penuh dipindah ke backorder dari dalam <code>stock.move._action_done</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2269-L2338">[13]</a></sup> <code>sale_stock</code> sendiri meng-override <code>stock.picking._action_done</code> dengan pola <code>res = super()._action_done()</code> … <code>return res</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L236-L281">[14]</a></sup></p>
+<pre><code>class StockPicking(models.Model):
+    _inherit = 'stock.picking'
+
+    def _action_done(self):
+        res = super()._action_done()
+        deliveries = self.filtered(lambda p: p.picking_type_code == 'outgoing'
+                                   and p.sale_id and p.state == 'done')
+        for picking in deliveries:
+            delivered = fields.Date.context_today(picking, picking.date_done)
+            requests = self.env['sinar.service.request'].sudo().search([
+                ('sale_order_id', '=', picking.sale_id.id),
+                ('purchase_date', '=', False),
+            ])
+            requests.write({'purchase_date': delivered, 'date_request': delivered})
+        return res</code></pre>
+<ul>
+  <li><strong>Sesudah <code>super()</code></strong>: move sudah <code>done</code> dan <code>date_done</code> sudah terisi.</li>
+  <li><strong>Saring jenis transfer</strong>: <code>picking_type_code</code> adalah related ke kode tipe operasi;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L624-L626">[15]</a></sup> <code>'outgoing'</code> melewatkan receipt, transfer internal, dan retur dari pelanggan (masuk). <code>sale_id</code> ditambahkan <code>sale_stock</code> ke picking.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L184-L195">[16]</a></sup></li>
+  <li><strong>Tanggal</strong>: <code>date_done</code> adalah Datetime UTC; <code>fields.Date.context_today(record, timestamp)</code> mengubahnya ke tanggal di zona waktu user.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L119-L135">[17]</a></sup></li>
+  <li><strong>Akses</strong>: user gudang tidak punya ACL atas permintaan servis (modul Security), jadi <code>sudo()</code>, dibatasi ke pesanan picking itu.</li>
+  <li><strong>Idempoten</strong>: filter <code>purchase_date = False</code> membuat backorder (yang memanggil <code>_action_done</code> lagi) tidak menggeser tanggal garansi.</li>
+</ul>
+<p><code>date_request</code> ikut ditulis karena constraint <code>_check_purchase_date</code> di <code>sinar_service</code> menolak tanggal beli sesudah tanggal masuk (lesson 0015); hasilnya, garansi dan SLA pemasangan sama-sama dihitung dari tanggal kirim.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> developer meng-override <code>button_validate</code>: <code>res = super().button_validate()</code>, lalu menulis tanggal garansi. Untuk pengiriman sebagian, <code>button_validate</code> mengembalikan wizard backorder <em>sebelum</em> apa pun selesai, jadi tanggal garansi tertulis padahal barang belum keluar. Validasi lewat aksi massal atau kode lain yang memanggil <code>_action_done</code> langsung malah tidak tercatat sama sekali. Tombol adalah titik masuk UI; aturan bisnis "sesudah barang keluar" milik <code>_action_done</code>. Kalau hook perlu jalan juga untuk move tanpa picking (mis. konsumsi produksi), turunkan ke <code>stock.move._action_done(self, cancel_backorder=False)</code>, dengan signature yang sama dan mengembalikan move yang dikembalikan <code>super()</code>.
+</aside>
+
+<p><code>sinar_stock</code> adalah link module kedua: <code>'depends': ['sale_stock', 'sinar_sale']</code>. Klien yang memakai Sales dan Servis tanpa Inventory cukup memasang <code>sinar_sale</code>; hook gudang baru ikut kalau Inventory terpasang.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/13_other_module.rst#L25-L48">[18]</a></sup></p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Method prepare di Inventory</h2>
+  <div class="quiz" data-bank-lesson="0033" data-bank-topic="cust-stock-prepare" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Hook sesudah transfer selesai</h2>
+  <div class="quiz" data-bank-lesson="0033" data-bank-topic="cust-stock-done" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: catat petugas kirim</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: setiap delivery ke pelanggan yang selesai mencatat user yang memvalidasinya di field baru <code>sinar_validated_by_id</code> (Many2one <code>res.users</code>) pada picking. Receipt dan transfer internal tidak perlu." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class StockPicking(models.Model):
+    _inherit = 'stock.picking'
+
+    sinar_validated_by_id = fields.Many2one('res.users', string="Divalidasi oleh",
+                                            readonly=True, copy=False)
+
+    def _action_done(self):
+        res = super()._action_done()
+        self.filtered(lambda p: p.picking_type_code == 'outgoing'
+                      and p.state == 'done').write({'sinar_validated_by_id': self.env.user.id})
+        return res</code></pre>
+    <p>"Field baru di <code>stock.picking</code> lewat <code>_inherit</code>, <code>copy=False</code> supaya backorder dan duplikat tidak membawa nama orang yang belum memvalidasinya. Hook-nya <code>_action_done</code>, bukan <code>button_validate</code>, karena tombol bisa berhenti di wizard backorder dan tidak semua validasi lewat tombol. Kode jalan sesudah <code>super()</code>, menyaring <code>picking_type_code == 'outgoing'</code> dan status <code>done</code>, lalu satu <code>write</code> untuk semua picking. Hasil <code>super()</code> dikembalikan. Addon <code>depends</code> pada <code>stock</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>field di <code>stock.picking</code> dengan <code>_inherit</code>, <code>copy=False</code>?</li>
+      <li>override <code>_action_done</code>, bukan <code>button_validate</code> (alasan wizard)?</li>
+      <li>kode sesudah <code>super()</code>?</li>
+      <li>saring <code>picking_type_code == 'outgoing'</code> (dan <code>done</code>)?</li>
+      <li><code>self</code> bisa banyak picking: satu <code>write</code> / loop, bukan <code>ensure_one</code>?</li>
+      <li>kembalikan hasil <code>super()</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Prepare atau related?</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Nama proyek dari sales order harus tampil di delivery. Bandingkan dua cara: field <code>related</code> ke <code>sale_id</code> dan menyalin lewat <code>_get_new_picking_values</code>. Kapan nilai salinan tidak terisi, dan apa yang terjadi pada backorder?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>related</code> paling sederhana dan selalu sinkron, tapi berubah kalau pesanan diedit setelah barang dikirim, dan butuh <code>sale_id</code> yang ditambahkan <code>sale_stock</code>. Menyalin lewat <code>_get_new_picking_values</code> membekukan nilai saat picking dibuat: override-nya memanggil <code>super()</code>, membaca pesanan dari <code>sale_line_id</code> move, menambah kunci, dan mengembalikan dict. Method itu hanya dipanggil <code>_assign_picking</code> untuk picking baru; move yang digabung ke picking yang sudah ada tidak melewatinya, dan kalau move berasal dari lebih dari satu pesanan saya biarkan kosong. Backorder dibuat dengan <code>copy()</code>, jadi field <code>Char</code> dengan <code>copy</code> bawaan ikut tersalin."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>related</code>: sederhana, selalu ikut nilai pesanan terbaru?</li>
+      <li>salinan: nilai dibekukan saat picking dibuat?</li>
+      <li>override prepare: <code>super()</code>, tambah kunci, kembalikan dict?</li>
+      <li>hanya picking baru (<code>_assign_picking</code>), bukan move yang digabung ke picking lama?</li>
+      <li><code>self</code> = banyak move, bisa lebih dari satu pesanan?</li>
+      <li>backorder = <code>copy()</code>, field ikut tersalin?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Dari pesanan ke tanggal garansi</h2>
+<p>File lengkap: <a href="../lab/m08-kustomisasi/sinar_stock/models/stock_move.py">sinar_stock/models/stock_move.py</a>, <a href="../lab/m08-kustomisasi/sinar_stock/models/stock_picking.py">models/stock_picking.py</a>, dan <a href="../lab/m08-kustomisasi/sinar_stock/__manifest__.py">__manifest__.py</a>. Ini akhir modul Kustomisasi app standar: bandingkan <code>diff -ru m06-security m08-kustomisasi</code>. Setelah lab 0032 (<code>sinar_stock</code> terpasang), buka <code>docker compose exec odoo odoo shell -d sinar</code>. Storage Box punya stok demo di WH/Stock (lesson 0028).</p>
+<pre><code>from odoo import fields
+from odoo.fields import Command
+so = env['sale.order'].create({
+    'partner_id': env.ref('base.res_partner_12').id,
+    'sinar_needs_installation': True, 'sinar_project_name': "Gudang Cikarang",
+    'order_line': [Command.create({'product_id': env.ref('product.product_product_7').id,
+                                   'product_uom_qty': 2})],
+})
+so.action_confirm()
+picking = so.picking_ids
+picking.picking_type_code, picking.sinar_project_name
+req = so.sinar_service_request_ids
+req.purchase_date, req.warranty_end
+picking.button_validate()
+picking.state, req.purchase_date == req.date_request == fields.Date.context_today(picking, picking.date_done)
+req.warranty_end == fields.Date.add(req.purchase_date, months=req.warranty_months)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari kode lab dan source 19.0, dengan asumsi stok demo cukup sehingga kedua unit terkirim penuh dan tidak ada wizard backorder)</p>
+<pre class="output"><code>('outgoing', 'Gudang Cikarang')
+(False, False)
+True
+('done', True)
+True</code></pre>
+<p>Sebelum validasi, permintaan pemasangan yang lahir saat konfirmasi (lesson 0031) belum punya tanggal beli, jadi belum ada akhir garansi. <code>button_validate</code> mengembalikan <code>True</code> karena tidak ada wizard; <code>_action_done</code> versi <code>sinar_stock</code> lalu mengisi tanggal beli dan tanggal masuk dengan tanggal kirim, dan compute <code>warranty_end</code> (lesson 0014) menghitung ulang dari situ. Di UI: buka transfer pesanan itu, nama proyek tampil di bawah Source Document (lesson 0032).</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1543">Source Odoo 19.0, stock_picking.py</a>, <code>button_validate</code>, <code>_action_done</code>, dan <code>_pre_action_done_hook</code>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0034-review-security-alur.html">Review 4 (0034)</a>: modul Security dan Alur bisnis diuji bersama. Modul Kustomisasi app standar ini diuji di Review 5 (0042), bersama modul Workflow &amp; integrasi.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kustomisasi app standar" dan "Alur bisnis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L287-L314">[1] Odoo 19.0 source: sale_stock sale_order_line.py, _prepare_procurement_values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L320-L387">[2] Odoo 19.0 source: stock_rule.py, _get_custom_move_fields dan _get_stock_move_values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L175-L181">[3] Odoo 19.0 source: sale_stock stock.py, StockRule._get_custom_move_fields</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L15-L17">[4] Odoo 19.0 source: sale_stock stock.py, stock.move.sale_line_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1541-L1601">[5] Odoo 19.0 source: stock_move.py, _key_assign_picking dan _assign_picking</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1674-L1700">[6] Odoo 19.0 source: stock_move.py, _get_new_picking_values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1603-L1613">[7] Odoo 19.0 source: stock_move.py, _assign_picking_values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1619-L1627">[8] Odoo 19.0 source: stock_picking.py, _create_backorder_picking</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L134-L137">[9] Odoo 19.0 source: fields.py, parameter copy</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1890-L1922">[10] Odoo 19.0 source: stock_move.py, _prepare_move_line_vals</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1482">[11] Odoo 19.0 source: stock_picking.py, button_validate</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1293-L1320">[12] Odoo 19.0 source: stock_picking.py, _action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2269-L2338">[13] Odoo 19.0 source: stock_move.py, _action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L236-L281">[14] Odoo 19.0 source: sale_stock stock.py, StockPicking._action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L624-L626">[15] Odoo 19.0 source: stock_picking.py, picking_type_code</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L184-L195">[16] Odoo 19.0 source: sale_stock stock.py, stock.picking.sale_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L119-L135">[17] Odoo 19.0 source: fields_temporal.py, Date.context_today</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/13_other_module.rst#L25-L48">[18] Odoo 19.0 docs: Server framework 101, Chapter 13, Link Module</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0032-extend-view-standar.html" rel="prev">← 0032 · Extend view standar: XPath ke form Sales dan Inventory</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0034-review-security-alur.html" rel="next">0034 · Review 4: Security + Alur bisnis Odoo →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0033.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

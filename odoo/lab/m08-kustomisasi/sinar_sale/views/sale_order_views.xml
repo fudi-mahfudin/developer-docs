@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lesson 0032: extend form sales order. Induk: sale.view_order_form (addons/sale/views/sale_order_views.xml 19.0):
+     <div name="button_box">, <group name="order_details"> berisi payment_term_id, dan commitment_date di tab Other Info.
+     Semua selector memakai @name: atribut terjemahan (string) tidak boleh jadi selector. Kode lab belum dijalankan. -->
+<odoo>
+    <record id="view_order_form_inherit_sinar_sale" model="ir.ui.view">
+        <field name="name">sale.order.form.inherit.sinar_sale</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <!-- Smart button: hanya grup Servis; field-nya sendiri juga groups= (lihat models/sale_order.py). -->
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_sinar_service_requests" type="object" class="oe_stat_button" icon="fa-wrench"
+                        groups="sinar_service.group_sinar_service_technician"
+                        invisible="sinar_service_request_count == 0">
+                    <field name="sinar_service_request_count" string="Pemasangan" widget="statinfo"/>
+                </button>
+            </xpath>
+            <!-- Jalur lengkap, bukan locator field: payment_term_id bisa muncul juga di view turunan lain. -->
+            <xpath expr="//group[@name='order_details']/field[@name='payment_term_id']" position="after">
+                <field name="sinar_needs_installation" readonly="state in ('sale', 'cancel')"/>
+                <field name="sinar_project_name" invisible="not sinar_needs_installation"
+                       required="sinar_needs_installation" readonly="state in ('sale', 'cancel')"/>
+            </xpath>
+            <!-- Ubah atribut field standar tanpa menyalinnya: tanggal kirim wajib kalau perlu pemasangan.
+                 Hanya di form; aturan kerasnya (nama proyek) dicek action_confirm di server. -->
+            <xpath expr="//field[@name='commitment_date']" position="attributes">
+                <attribute name="required">sinar_needs_installation</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0031 · Override method bisnis Sales dengan super()</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0031 · Odoo · Modul Kustomisasi app standar · ±20 menit + lab baca</div>
+  <h1>Override method bisnis Sales dengan super()</h1>
+  <p class="subtitle">Field sudah ada; sekarang perilakunya. Pesanan yang perlu pemasangan tidak boleh dikonfirmasi tanpa nama proyek, konfirmasi harus melahirkan permintaan pemasangan, dan nama proyek harus ikut ke invoice. Semuanya lewat override dengan <code>super()</code>, di titik yang memang disediakan Sales.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis override method <code>sale.order</code> yang memanggil <code>super()</code> dan mengembalikan hasilnya, memilih antara <code>action_confirm</code>, <code>_confirmation_error_message</code>, dan <code>_action_confirm</code> untuk validasi dan dokumen tambahan, serta menambah data ke invoice lewat <code>_prepare_invoice</code> tanpa merusak penggabungan invoice.
+</div>
+
+<p>Sebelumnya, di <a href="0030-inherit-dan-inherits.html">lesson 0030</a>: <code>_inherit</code> dan field baru di <code>sale.order</code>. Alur konfirmasi dan invoice sudah ditelusuri di lesson 0026; tabel method-nya ada di <a href="../reference/titik-override.html">reference titik override</a>.</p>
+
+<h2>1. Anatomi override</h2>
+<p>Override ditulis di kelas <code>_inherit</code> yang sama: method bernama sama dengan signature sama. Karena definisi terbaru ada di depan MRO (lesson 0030), <code>super()</code> memanggil versi addon sebelumnya, terus sampai ke <code>sale</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L55-L87">[1]</a></sup> Tutorial resmi menulis dua aturan dalam kotak "danger": <em>selalu</em> panggil <code>super()</code>, kecuali kasus yang sangat khusus, dan selalu kembalikan data yang konsisten dengan method induk (induk mengembalikan dict, override juga dict).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst#L80-L88">[2]</a></sup></p>
+<pre><code>class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    def action_confirm(self):
+        # SEBELUM super(): validasi; raise = belum ada yang ditulis
+        for order in self:
+            if order.sinar_needs_installation and not order.sinar_project_name:
+                raise UserError(_("Pesanan %(order)s perlu pemasangan: isi dulu nama proyeknya.",
+                                  order=order.name))
+        return super().action_confirm()     # kembalikan hasil induk apa adanya (True)</code></pre>
+<p>Kode sebelum <code>super()</code> melihat record dalam keadaan lama (masih quotation); kode sesudahnya melihat hasil semua addon (sudah <code>'sale'</code>). Satu <code>UserError</code> di mana pun membatalkan seluruh transaksi, jadi validasi sebelum <code>super()</code> tidak meninggalkan data setengah jadi. Ingat, <code>self</code> bisa berisi banyak pesanan: loop, jangan <code>ensure_one()</code> kecuali induknya juga begitu.</p>
+
+<h2>2. Memilih titik override konfirmasi</h2>
+<p><code>action_confirm</code> sendiri memanggil beberapa method kecil yang lebih tepat untuk tujuan tertentu:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1181-L1250">[3]</a></sup></p>
+<table>
+  <tr><th>Method</th><th>Apa yang terjadi di sana</th><th>Override untuk</th></tr>
+  <tr><td><code>action_confirm</code></td><td>tombol Confirm: validasi, tulis status, panggil hook, kunci pesanan</td><td>pembungkus: sebelum/sesudah seluruh konfirmasi</td></tr>
+  <tr><td><code>_confirmation_error_message</code></td><td>kembalikan pesan error (atau <code>False</code>) per pesanan</td><td>syarat tambahan agar pesanan boleh dikonfirmasi</td></tr>
+  <tr><td><code>_prepare_confirmation_values</code></td><td>dict yang ditulis: <code>state='sale'</code>, <code>date_order</code></td><td>field tambahan yang ditulis saat konfirmasi</td></tr>
+  <tr><td><code>_action_confirm</code></td><td>hook kosong, dipanggil sesudah status ditulis</td><td>dokumen lain yang lahir dari konfirmasi</td></tr>
+</table>
+<p>Docstring <code>_action_confirm</code> eksplisit: "This method should be extended when the confirmation should generated other documents", dan saat itu pesanan sudah berstatus <code>'sale'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1246-L1250">[4]</a></sup> <code>sale_stock</code> memakai hook yang sama untuk membuat delivery.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order.py#L224-L226">[5]</a></sup> Ada alasan teknis lain: sebelum memanggil hook, <code>action_confirm</code> membuang <code>default_name</code> dan <code>default_user_id</code> dari salinan context lalu memanggil <code>self.with_context(context)._action_confirm()</code>, dengan komentar bahwa kunci itu "creates issues in the creation of linked records".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1197-L1205">[6]</a></sup> Kunci <code>default_&lt;field&gt;</code> di context dibaca <code>default_get</code> model apa pun yang dibuat dengan context itu (lesson 0014, 0016),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1271-L1312">[7]</a></sup> jadi permintaan servis yang dibuat sesudah <code>super().action_confirm()</code> bisa ikut menerima <code>user_id</code> default milik sales order. Di <code>_action_confirm</code>, context itu sudah bersih. Potongan lab (dipangkas; file lengkap mengisi juga <code>warranty_months</code> dari produk):</p>
+<pre><code>    def _action_confirm(self):
+        res = super()._action_confirm()
+        self._sinar_create_installation_requests()
+        return res
+
+    def _sinar_create_installation_requests(self):
+        todo = self.filtered(lambda o: o.sinar_needs_installation
+                             and not o.sudo().sinar_service_request_ids)
+        vals_list = [{
+            'subject': _("Pemasangan %(project)s", project=o.sinar_project_name),
+            'partner_id': o.partner_shipping_id.id,
+            'sale_order_id': o.id,
+            'company_id': o.company_id.id,      # sudo() tidak memeriksa company
+        } for o in todo]
+        return self.env['sinar.service.request'].sudo().create(vals_list)</code></pre>
+<p>Salesperson tidak punya ACL create atas <code>sinar.service.request</code> (hanya grup Servis, modul Security), jadi pembuatan memakai <code>sudo()</code>, dibatasi ke pesanan yang sedang dikonfirmasi, dengan <code>company_id</code> eksplisit karena <code>sudo()</code> melewati record rule multi-company (lesson 0024). Helper-nya privat (awalan <code>_</code>) dan berprefiks addon, jadi tidak bisa dipanggil lewat RPC dan tidak bentrok dengan addon lain. Validasi nama proyek juga bisa ditaruh di <code>_confirmation_error_message</code>; lab memakai <code>action_confirm</code> supaya pola "sebelum <code>super()</code>" terlihat. Kalau Anda memilih <code>_confirmation_error_message</code>, kembalikan pesan induk dulu kalau ada, baru pesan Anda.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> override <code>_prepare_invoice</code> menambah kunci, tapi lupa <code>return vals</code>. Method mengembalikan <code>None</code>, dan <code>_create_invoices</code> langsung gagal saat menambah baris ke <code>invoice_vals['invoice_line_ids']</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1595-L1632">[8]</a></sup> dengan <code>TypeError</code> Python yang tidak menyebut addon Anda. Variasi yang lebih senyap: override yang tidak memanggil <code>super()</code> dan menyusun dict sendiri. Tidak ada error, tetapi kunci dari addon lain (transaksi pembayaran, fiscal position, analitik) hilang dari invoice. Saat review kode, cek tiga hal di setiap override: nama dan signature sama dengan 19.0, <code>super()</code> dipanggil sekali, hasilnya dikembalikan.
+</aside>
+
+<h2>3. Menambah data ke invoice: <code>_prepare_invoice</code></h2>
+<p>Docstring-nya: "This method may be overridden to implement custom invoice generation (making sure to call super() to establish a clean extension chain)."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1431-L1471">[9]</a></sup> Pola yang aman: ambil dict dari <code>super()</code>, tambah kunci, kembalikan.</p>
+<pre><code>    def _prepare_invoice(self):
+        vals = super()._prepare_invoice()
+        vals['sinar_project_name'] = self.sinar_project_name or ''
+        return vals</code></pre>
+<p>Dict itu dipakai <code>_create_account_invoices</code> untuk <code>account.move.create(...)</code>, dengan <code>sudo()</code> karena salesperson boleh membuat invoice dari pesanan tanpa hak billing.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1564-L1568">[10]</a></sup> Setiap kunci harus berupa field <code>account.move</code>; kunci yang tidak dikenal membuat <code>create</code> gagal dengan <code>ValueError</code> "Invalid field %r on model %r".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4676-L4679">[11]</a></sup> Karena itu <code>sinar_sale</code> juga meng-extend <code>account.move</code> dengan field <code>sinar_project_name</code>.</p>
+<p>Ada jebakan kedua. Tanpa opsi "per pesanan", <code>_create_invoices</code> menggabungkan pesanan yang nilai kunci <code>_get_invoice_grouping_keys</code>-nya sama (company, partner, alamat kirim, mata uang, fiscal position) ke satu invoice.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1501-L1502">[12]</a></sup> Saat menggabung, hanya <code>ref</code>, <code>invoice_origin</code>, dan <code>payment_reference</code> yang digabung; kunci lain diambil dari dict pesanan pertama.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1638-L1666">[13]</a></sup> Dua pesanan beda proyek untuk pelanggan yang sama akan menjadi satu invoice dengan nama proyek pesanan pertama. Solusinya, tambahkan kunci Anda ke daftar itu:</p>
+<pre><code>    def _get_invoice_grouping_keys(self):
+        return super()._get_invoice_grouping_keys() + ['sinar_project_name']</code></pre>
+<p>Sebelum dikelompokkan, daftar dict diurutkan menurut nilai grouping key.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1638-L1666">[13]</a></sup> Kunci lama berupa id (angka atau <code>False</code>, yang di Python bisa dibandingkan); nama proyek berupa string, dan membandingkan <code>False</code> dengan string membuat Python melempar <code>TypeError</code>. Itulah sebabnya <code>_prepare_invoice</code> di atas mengisi <code>''</code>, bukan <code>False</code>, untuk pesanan tanpa proyek. Detail kecil seperti ini hanya terlihat kalau Anda membaca method yang memakai nilai Anda, bukan hanya method yang Anda override.</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Override dengan super()</h2>
+  <div class="quiz" data-bank-lesson="0031" data-bank-topic="cust-override-super" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Titik override Sales</h2>
+  <div class="quiz" data-bank-lesson="0031" data-bank-topic="cust-sale-hooks" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: plafon kredit saat konfirmasi</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: pesanan dengan <code>amount_total</code> di atas 100 juta tidak boleh dikonfirmasi kecuali user punya group <code>sales_team.group_sale_manager</code>. Pakai titik override yang paling sempit, dan jelaskan kenapa." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    def _confirmation_error_message(self):
+        error = super()._confirmation_error_message()
+        if error:
+            return error
+        if (self.amount_total &gt; 100_000_000
+                and not self.env.user.has_group('sales_team.group_sale_manager')):
+            return _("Pesanan di atas 100 juta harus dikonfirmasi Sales Manager.")
+        return False</code></pre>
+    <p>"<code>_confirmation_error_message</code> dipanggil <code>action_confirm</code> per pesanan dan khusus untuk syarat konfirmasi, jadi lebih sempit daripada membungkus <code>action_confirm</code>. Saya panggil <code>super()</code> dulu dan mengembalikan pesannya kalau ada, supaya syarat standar tetap menang. Method ini per record (<code>ensure_one</code> di induknya), mengembalikan string atau <code>False</code> seperti induk; <code>action_confirm</code> yang mengubahnya jadi <code>UserError</code>. Group diperiksa di server, bukan hanya menyembunyikan tombol."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>_inherit = 'sale.order'</code>, method nama dan signature sama?</li>
+      <li>titik sempit: <code>_confirmation_error_message</code> (atau alasan jelas kalau memilih <code>action_confirm</code>)?</li>
+      <li><code>super()</code> dipanggil dan pesannya didahulukan?</li>
+      <li>nilai kembali sama tipe dengan induk (pesan atau <code>False</code>)?</li>
+      <li><code>has_group</code> di server, bukan sekadar <code>groups</code> di tombol?</li>
+      <li>error membatalkan seluruh konfirmasi (transaksi)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Data ke invoice</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Nama proyek di sales order harus muncul di invoice. Jelaskan langkahnya dari model sampai method, dan dua hal yang membuat implementasi naif gagal atau salah diam-diam." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Tambah field di <code>account.move</code> lewat <code>_inherit</code>, karena dict invoice dipakai untuk <code>create</code> dan kunci yang bukan field ditolak. Override <code>_prepare_invoice</code>: panggil <code>super()</code>, tambah kunci, kembalikan dict. Gagal kalau lupa <code>return</code> (None, <code>_create_invoices</code> error) atau menyusun dict sendiri tanpa <code>super()</code> (kunci addon lain hilang). Salah diam-diam saat beberapa pesanan digabung ke satu invoice: kunci saya diambil dari pesanan pertama. Jadi saya tambahkan field ke <code>_get_invoice_grouping_keys</code> supaya proyek berbeda menjadi invoice berbeda. Terakhir, tampilkan field di form invoice."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>field di <code>account.move</code> (kunci harus field)?</li>
+      <li>override <code>_prepare_invoice</code> dengan <code>super()</code>?</li>
+      <li>tambah kunci ke dict lalu <code>return</code>?</li>
+      <li>tanpa <code>return</code> / tanpa <code>super()</code> = error atau kunci addon lain hilang?</li>
+      <li>penggabungan invoice mengambil nilai pesanan pertama?</li>
+      <li><code>_get_invoice_grouping_keys</code> ditambah kunci baru?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Konfirmasi dengan permintaan pemasangan</h2>
+<p>File lengkap: <a href="../lab/m08-kustomisasi/sinar_sale/models/sale_order.py">sinar_sale/models/sale_order.py</a> (semua override) dan <a href="../lab/m08-kustomisasi/sinar_sale/models/account_move.py">models/account_move.py</a>. Setelah <code>-i sinar_sale</code> (lab 0030), buka <code>docker compose exec odoo odoo shell -d sinar</code>. Shell berjalan sebagai superuser (lesson 0007), jadi ACL tidak menghalangi; yang diuji di sini adalah alurnya.</p>
+<pre><code>from odoo.fields import Command
+so = env['sale.order'].create({
+    'partner_id': env.ref('base.res_partner_12').id,
+    'sinar_needs_installation': True,
+    'order_line': [Command.create({'product_id': env.ref('product.product_product_7').id,
+                                   'product_uom_qty': 2})],
+})
+so.action_confirm()
+so.state
+so.sinar_project_name = "Gudang Cikarang"
+so.action_confirm(), so.state
+so.sinar_service_request_ids.mapped('subject'), so.sinar_service_request_ids.partner_id == so.partner_shipping_id
+so._prepare_invoice()['sinar_project_name']
+so._get_invoice_grouping_keys()[-1]</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Pesan error berasal dari kode lab; nomor pesanan berbeda di setiap database; traceback dipotong)</p>
+<pre class="output"><code>odoo.exceptions.UserError: Pesanan S00023 perlu pemasangan: isi dulu nama proyeknya.
+'draft'
+(True, 'sale')
+(['Pemasangan Gudang Cikarang'], True)
+'Gudang Cikarang'
+'sinar_project_name'</code></pre>
+<p>Percobaan pertama berhenti sebelum <code>super()</code>, jadi status tetap <code>'draft'</code>. Percobaan kedua melewati validasi; <code>action_confirm</code> induk mengembalikan <code>True</code>, dan hook <code>_action_confirm</code> membuat satu permintaan pemasangan untuk alamat kirim pesanan. <code>_prepare_invoice</code> dipanggil langsung karena Storage Box ditagih menurut jumlah terkirim (lesson 0026): invoice sungguhan baru bisa dibuat setelah delivery divalidasi di lab 0033.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/13_other_module.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 13: Interact With Other Modules</a> (link module, override action dan pembuatan invoice). ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0032-extend-view-standar.html">lesson 0032</a>: menampilkan field baru di form sales order, invoice, produk, dan transfer dengan XPath.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kustomisasi app standar") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L55-L87">[1] Odoo 19.0 source: model_classes.py, komentar model classes dan MRO</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst#L80-L88">[2] Odoo 19.0 docs: Server framework 101, Chapter 12, super() dan nilai kembali</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1181-L1250">[3] Odoo 19.0 source: sale_order.py, action_confirm dan method pembantunya</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1246-L1250">[4] Odoo 19.0 source: sale_order.py, _action_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order.py#L224-L226">[5] Odoo 19.0 source: sale_stock sale_order.py, _action_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1197-L1205">[6] Odoo 19.0 source: sale_order.py, context dibersihkan sebelum _action_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1271-L1312">[7] Odoo 19.0 source: models.py, default_get</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1595-L1632">[8] Odoo 19.0 source: sale_order.py, _create_invoices menyusun invoice_vals</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1431-L1471">[9] Odoo 19.0 source: sale_order.py, _prepare_invoice</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1564-L1568">[10] Odoo 19.0 source: sale_order.py, _create_account_invoices</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4676-L4679">[11] Odoo 19.0 source: models.py, create menolak field tidak dikenal</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1501-L1502">[12] Odoo 19.0 source: sale_order.py, _get_invoice_grouping_keys</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1638-L1666">[13] Odoo 19.0 source: sale_order.py, penggabungan invoice per grouping key</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0030-inherit-dan-inherits.html" rel="prev">← 0030 · _inherit menambah field ke model standar, _inherits delegasi</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0032-extend-view-standar.html" rel="next">0032 · Extend view standar: XPath ke form Sales dan Inventory →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0031.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

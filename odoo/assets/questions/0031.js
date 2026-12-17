@@ -1,0 +1,73 @@
+// Soal lesson 0031 (track Odoo, modul Kustomisasi app standar): anatomi override dengan super() (nama, signature,
+// nilai kembali, sebelum/sesudah super), titik override konfirmasi Sales (action_confirm, _confirmation_error_message,
+// _action_confirm, context default_*), _prepare_invoice dan _get_invoice_grouping_keys. Sumber: docs 19.0 Server
+// framework 101 ch. 12-13; addons/sale/models/sale_order.py, odoo/orm/models.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "cust-override-super": "Kustomisasi: override method dengan super()",
+  "cust-sale-hooks": "Kustomisasi: titik override Sales (konfirmasi dan invoice)",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0031-01", lesson: "0031", topic: "cust-override-super", type: "mc",
+    prompt: "Override <code>_prepare_invoice</code> menulis <code>vals = super()._prepare_invoice()</code> lalu <code>vals['x'] = ...</code>, tapi lupa <code>return vals</code>. Apa akibatnya?",
+    options: {
+      a: "Odoo memakai dict induk, karena None diabaikan oleh ORM",
+      b: "Invoice dibuat tanpa kunci x, tanpa error sama sekali",
+      c: "Odoo menampilkan peringatan di log lalu memakai dict kosong",
+      d: "Method mengembalikan None dan _create_invoices gagal dengan error Python",
+    },
+    answer: "d",
+    explain: "sale_order.py 19.0 _create_invoices: invoice_vals = order._prepare_invoice(), lalu invoice_vals['invoice_line_ids'] += ...; None tidak bisa diindeks, jadi TypeError. Tutorial ch. 12: selalu kembalikan data yang konsisten dengan method induk." },
+  { id: "0031-02", lesson: "0031", topic: "cust-sale-hooks", type: "mc",
+    prompt: "Konfirmasi pesanan harus otomatis membuat dokumen lain (di lab: permintaan pemasangan). Method mana yang menurut docstring 19.0 memang untuk itu?",
+    options: {
+      a: "<code>_prepare_confirmation_values</code>, karena mengembalikan dict nilai yang akan ditulis",
+      b: "<code>_action_confirm</code>, hook yang jalan sesudah status menjadi sale",
+      c: "<code>_confirmation_error_message</code>, karena dipanggil satu kali untuk setiap pesanan",
+      d: "<code>action_lock</code>, karena dipanggil paling akhir dalam proses konfirmasi",
+    },
+    answer: "b",
+    explain: "sale_order.py 19.0 _action_confirm: 'This method should be extended when the confirmation should generated other documents. In this method, the SO are in 'sale' state'. sale_stock membuat delivery di hook yang sama." },
+  { id: "0031-03", lesson: "0031", topic: "cust-override-super", type: "mc",
+    prompt: "Dalam override <code>action_confirm</code>, kode validasi yang me-raise <code>UserError</code> ditaruh <em>sebelum</em> <code>super().action_confirm()</code>. Apa keuntungannya?",
+    options: {
+      a: "Pesanan masih quotation dan belum ada dokumen yang dibuat",
+      b: "Validasi jalan lebih cepat karena belum ada query database",
+      c: "Error otomatis berubah menjadi peringatan yang bisa dilewati user",
+      d: "Addon lain tidak bisa lagi meng-override action_confirm sesudah itu",
+    },
+    answer: "a",
+    explain: "Kode sebelum super() melihat record dalam keadaan lama (draft/sent); raise di sana menghentikan konfirmasi sebelum status ditulis dan sebelum _action_confirm membuat delivery atau dokumen lain. Pengecualian juga membatalkan transaksi." },
+  { id: "0031-04", lesson: "0031", topic: "cust-sale-hooks", type: "mc",
+    prompt: "Dua pesanan untuk pelanggan yang sama, proyek berbeda, di-invoice bersama tanpa opsi per pesanan. Kunci <code>sinar_project_name</code> sudah ditambahkan lewat <code>_prepare_invoice</code>. Apa yang terjadi tanpa override lain?",
+    options: {
+      a: "Dua invoice terbentuk, karena nama proyek kedua pesanan memang berbeda",
+      b: "Odoo menolak membuat invoice karena nilai kunci itu saling bertentangan",
+      c: "Satu invoice dengan nama proyek pesanan pertama; yang kedua hilang",
+      d: "Satu invoice dengan kedua nama proyek digabung memakai tanda koma",
+    },
+    answer: "c",
+    explain: "sale_order.py 19.0 _create_invoices (grouped=False): pesanan dikelompokkan menurut _get_invoice_grouping_keys; saat digabung hanya ref, invoice_origin, dan payment_reference yang digabung, kunci lain dari dict pertama. Tambahkan kunci ke _get_invoice_grouping_keys." },
+  { id: "0031-oral-1", lesson: "0031", topic: "cust-sale-hooks", type: "oral",
+    prompt: "\"Tulis kode: pesanan dengan <code>amount_total</code> di atas 100 juta tidak boleh dikonfirmasi kecuali user punya group <code>sales_team.group_sale_manager</code>. Pakai titik override yang paling sempit, dan jelaskan kenapa.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "class SaleOrder(models.Model):\n    _inherit = 'sale.order'\n\n    def _confirmation_error_message(self):\n        error = super()._confirmation_error_message()\n        if error:\n            return error\n        if (self.amount_total > 100_000_000\n                and not self.env.user.has_group('sales_team.group_sale_manager')):\n            return _(\"Pesanan di atas 100 juta harus dikonfirmasi Sales Manager.\")\n        return False\n\n_confirmation_error_message dipanggil action_confirm per pesanan khusus untuk syarat konfirmasi, lebih sempit dari membungkus action_confirm. super() dulu dan pesannya didahulukan. Kembalikan string atau False seperti induk; action_confirm yang me-raise UserError. Group dicek di server.",
+    checklist: [
+      "_inherit = 'sale.order', method nama dan signature sama",
+      "titik sempit: _confirmation_error_message (atau alasan jelas kalau action_confirm)",
+      "super() dipanggil dan pesannya didahulukan",
+      "nilai kembali sama tipe dengan induk (pesan atau False)",
+      "has_group di server, bukan sekadar groups di tombol",
+      "error membatalkan seluruh konfirmasi (transaksi)",
+    ] },
+  { id: "0031-oral-2", lesson: "0031", topic: "cust-override-super", type: "oral",
+    prompt: "\"Nama proyek di sales order harus muncul di invoice. Jelaskan langkahnya dari model sampai method, dan dua hal yang membuat implementasi naif gagal atau salah diam-diam.\" (90 detik)",
+    sample: "Field di account.move lewat _inherit, karena dict invoice dipakai untuk create dan kunci non-field ditolak. Override _prepare_invoice: super(), tambah kunci, return dict. Gagal kalau lupa return (None, _create_invoices error) atau dict disusun sendiri tanpa super() (kunci addon lain hilang). Salah diam-diam saat beberapa pesanan digabung ke satu invoice: kunci diambil dari pesanan pertama, jadi tambahkan ke _get_invoice_grouping_keys. Lalu tampilkan field di form invoice.",
+    checklist: [
+      "field di account.move (kunci harus field)",
+      "override _prepare_invoice dengan super()",
+      "tambah kunci ke dict lalu return",
+      "tanpa return / tanpa super() = error atau kunci addon lain hilang",
+      "penggabungan invoice mengambil nilai pesanan pertama",
+      "_get_invoice_grouping_keys ditambah kunci baru",
+    ] },
+]);

@@ -320,3 +320,40 @@ Satu model untuk invoice, bill, refund, dan jurnal umum (`move_type`); `state` `
 **Payment, rekonsiliasi, `payment_state`**:
 `account.payment` (lewat wizard `account.payment.register`) punya journal entry sendiri; `reconcile()` membuat `account.partial.reconcile` dan, kalau sisa nol, `account.full.reconcile`. `payment_state` invoice adalah compute tersimpan dari rekonsiliasi; di Community `_get_invoice_in_payment_state` memberi `paid`, modul accountant memberi `in_payment` (lesson 0029).
 _Avoid_: menulis `payment_state` langsung
+
+## Kustomisasi app standar
+
+Slug topik bank soal modul ini: `cust-inherit-extend` (0030), `cust-inherits-delegation` (0030), `cust-override-super` (0031), `cust-sale-hooks` (0031), `cust-view-xpath` (0032), `cust-view-robust` (0032), `cust-stock-prepare` (0033), `cust-stock-done` (0033).
+
+**Extension (`_inherit` tanpa `_name`)**:
+Memperluas model yang sudah ada di tempat: field, method, atau constraint baru masuk ke model dan tabel yang sama. Definisi terbaru diletakkan paling depan di MRO, jadi `super()` memanggil versi addon sebelumnya. Addon pemilik model wajib ada di `depends` (lesson 0030).
+_Avoid_: menyalin model standar; menambah field yang sudah ada dengan nama lain (cek `client_order_ref` dkk. dulu)
+
+**Classical inheritance (`_name` + `_inherit`)**:
+Model baru dengan tabel sendiri yang mewarisi field dan method induk; induk tidak berubah. Bentuk yang paling sering ditemui adalah mixin (`_inherit = ['mail.thread', ...]`) (lesson 0030).
+
+**Delegation (`_inherits`)**:
+Model "punya satu" record induk lewat Many2one wajib (`ondelete` `cascade`/`restrict`, otomatis `delegate`); field induk tampil sebagai field `related`, method tidak diwarisi. Contoh: `product.product` → `product.template`, `res.users` → `res.partner`. Field per produk ditaruh di template (lesson 0030).
+
+**Field incremental definition**:
+Mendefinisikan ulang field yang ada (nama dan tipe sama) di kelas `_inherit` untuk mengubah sebagian atributnya, mis. `string` atau `help` (lesson 0030).
+
+**Link module**:
+Addon yang menghubungkan dua app dan hanya bermakna kalau keduanya terpasang, mis. `sale_stock`, `sinar_sale` (Sales + Servis), `sinar_stock` (`sale_stock` + `sinar_sale`) (lesson 0030, 0033).
+
+**Override dengan `super()`**:
+Method bernama dan bersignature sama di kelas `_inherit`; kode sebelum `super()` melihat keadaan lama (tempat validasi), kode sesudahnya melihat hasil semua addon. Selalu panggil `super()` dan kembalikan nilai yang konsisten dengan induk (lesson 0031).
+_Avoid_: menyusun ulang dict hasil method prepare tanpa `super()`; lupa `return`
+
+**Method prepare**:
+Method yang mengembalikan dict nilai untuk `create`, mis. `_prepare_invoice`, `_prepare_confirmation_values`, `_get_new_picking_values`, `_prepare_procurement_values`, `_prepare_move_line_vals`. Override: ambil dict dari `super()`, tambah kunci, kembalikan; setiap kunci harus field model tujuan (lesson 0031, 0033).
+
+**Invoice grouping keys**:
+`_get_invoice_grouping_keys` menentukan pesanan mana yang digabung ke satu invoice; saat digabung, kunci selain `ref`/`invoice_origin`/`payment_reference` diambil dari pesanan pertama. Kunci baru di `_prepare_invoice` yang harus terpisah per invoice ditambahkan ke daftar ini (lesson 0031).
+
+**Anchor view**:
+Elemen view induk yang ditempeli XPath. Pilih elemen ber-`name`/`id` yang unik (`button_box`, `order_details`, `sale_info_group`), bukan `@string` atau posisi; locator memilih kecocokan pertama, dan anchor yang hilang memecah upgrade ("cannot be located in parent view") (lesson 0032).
+
+**Hook sesudah aksi (`_action_done`)**:
+Method yang dijalankan setelah transisi status selesai, mis. `stock.picking._action_done` (move sudah `done`, `date_done` terisi). Kode setelah `super()`, saring jenis transfer (`picking_type_code`), dan buat idempoten karena backorder memanggilnya lagi (lesson 0033).
+_Avoid_: override `button_validate` untuk aturan "sesudah barang keluar" (bisa berhenti di wizard backorder)

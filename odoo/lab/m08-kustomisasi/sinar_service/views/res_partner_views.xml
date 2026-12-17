@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- View turunan form kontak (lesson 0021): smart button jumlah servis + tab "Servis".
+     Induk: base.view_partner_form (odoo/addons/base/views/res_partner_views.xml 19.0, punya
+     <div name="button_box"> dan <page name="internal_notes">). Pola smart button: addons/sale/views/res_partner_views.xml.
+     Kode lab belum dijalankan di Odoo. Modul 6: tombol dan tab diberi groups= Teknisi. -->
+<odoo>
+    <record id="view_partner_form_inherit_sinar_service" model="ir.ui.view">
+        <field name="name">res.partner.form.inherit.sinar_service</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <!-- Locator "elemen lain": cocok dengan elemen pertama yang tag dan atributnya sama. -->
+            <div name="button_box" position="inside">
+                <!-- groups= (lesson 0024): tombol dan tab hanya untuk grup Servis; field-nya sendiri juga groups=. -->
+                <button class="oe_stat_button" type="object" name="action_view_service_requests" icon="fa-wrench"
+                        groups="sinar_service.group_sinar_service_technician">
+                    <field name="service_request_count" string="Servis" widget="statinfo"/>
+                </button>
+            </div>
+            <!-- Pakai @name, bukan @string: atribut terjemahan tidak boleh jadi selector. -->
+            <xpath expr="//page[@name='internal_notes']" position="before">
+                <page string="Servis" name="sinar_service" groups="sinar_service.group_sinar_service_technician">
+                    <field name="service_request_ids" readonly="1">
+                        <list>
+                            <field name="name"/>
+                            <field name="subject"/>
+                            <field name="product_id"/>
+                            <field name="date_request"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

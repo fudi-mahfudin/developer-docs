@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group dan record rule sinar_service (lesson 0022, 0023). Kode lab belum dijalankan di Odoo.
+     Pola: addons/sales_team/security/sales_team_security.xml dan addons/sale/security/ir_rules.xml (19.0).
+     Model: odoo/addons/base/models/res_groups.py, res_groups_privilege.py, ir_rule.py (19.0).
+     File ini dimuat PERTAMA: ir.model.access.csv mereferensikan group di bawah. -->
+<odoo>
+    <!-- ===== Privilege + group (lesson 0022) ===== -->
+    <!-- 19.0: group dikelompokkan lewat res.groups.privilege (privilege_id); di 18.0 lewat category_id. -->
+    <record id="res_groups_privilege_sinar_service" model="res.groups.privilege">
+        <field name="name">Servis</field>
+        <field name="sequence">40</field>
+        <field name="category_id" ref="base.module_category_services"/>
+    </record>
+
+    <record id="group_sinar_service_technician" model="res.groups">
+        <field name="name">Teknisi</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_sinar_service"/>
+        <!-- Setiap teknisi juga user internal (akses menu utama). -->
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+        <field name="comment">Melihat dan mengerjakan permintaan servis yang ditugaskan kepadanya.</field>
+    </record>
+
+    <record id="group_sinar_service_manager" model="res.groups">
+        <field name="name">Manajer Servis</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_sinar_service"/>
+        <!-- Manajer otomatis juga Teknisi: semua hak Teknisi + haknya sendiri (ACL bersifat additive). -->
+        <field name="implied_ids" eval="[Command.link(ref('group_sinar_service_technician'))]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+        <field name="comment">Mengelola semua permintaan servis, label, dan konfigurasi.</field>
+    </record>
+
+    <!-- ===== Record rule (lesson 0023) =====
+         noupdate="1": rule yang diubah admin di UI tidak ditimpa saat -u (pola addons/sale/security/ir_rules.xml).
+         Rule group (punya groups) di-OR antar sesamanya; rule global (tanpa groups) di-AND dengan semuanya. -->
+    <data noupdate="1">
+        <!-- Global: user hanya melihat permintaan milik company yang sedang aktif di pemilih company. -->
+        <record id="sinar_service_request_comp_rule" model="ir.rule">
+            <field name="name">Permintaan servis: multi-company</field>
+            <field name="model_id" ref="model_sinar_service_request"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+
+        <record id="sinar_service_line_comp_rule" model="ir.rule">
+            <field name="name">Suku cadang servis: multi-company</field>
+            <field name="model_id" ref="model_sinar_service_line"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+
+        <!-- Teknisi hanya melihat tugasnya sendiri. -->
+        <record id="sinar_service_request_technician_rule" model="ir.rule">
+            <field name="name">Permintaan servis: tugas sendiri</field>
+            <field name="model_id" ref="model_sinar_service_request"/>
+            <field name="domain_force">[('user_id', '=', user.id)]</field>
+            <field name="groups" eval="[Command.link(ref('group_sinar_service_technician'))]"/>
+        </record>
+
+        <record id="sinar_service_line_technician_rule" model="ir.rule">
+            <field name="name">Suku cadang servis: tugas sendiri</field>
+            <field name="model_id" ref="model_sinar_service_line"/>
+            <field name="domain_force">[('request_id.user_id', '=', user.id)]</field>
+            <field name="groups" eval="[Command.link(ref('group_sinar_service_technician'))]"/>
+        </record>
+
+        <!-- Manajer: rule "semua" untuk grupnya. Tanpa rule ini manajer (yang juga Teknisi lewat implied_ids)
+             hanya akan melihat tugasnya sendiri. -->
+        <record id="sinar_service_request_manager_rule" model="ir.rule">
+            <field name="name">Permintaan servis: semua</field>
+            <field name="model_id" ref="model_sinar_service_request"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[Command.link(ref('group_sinar_service_manager'))]"/>
+        </record>
+
+        <record id="sinar_service_line_manager_rule" model="ir.rule">
+            <field name="name">Suku cadang servis: semua</field>
+            <field name="model_id" ref="model_sinar_service_line"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[Command.link(ref('group_sinar_service_manager'))]"/>
+        </record>
+    </data>
+</odoo>

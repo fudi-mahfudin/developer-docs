@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0032 · Extend view standar: XPath ke form Sales dan Inventory</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0032 · Odoo · Modul Kustomisasi app standar · ±20 menit + lab baca</div>
+  <h1>Extend view standar: XPath ke form Sales dan Inventory</h1>
+  <p class="subtitle">Field baru belum berguna kalau tidak terlihat. Form standar Sales, Invoicing, dan Inventory besar dan dipakai bersama banyak addon; XPath yang menempel ke elemen yang salah akan diam-diam menaruh field di tempat tersembunyi, atau memecah upgrade.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membaca view standar 19.0 untuk menemukan anchor yang stabil, menulis view turunan ke <code>sale.view_order_form</code>, <code>account.view_move_form</code>, dan <code>stock.view_picking_form</code> dengan <code>position</code> yang tepat, dan menjelaskan kenapa sebuah XPath gagal atau menempel di tempat yang salah.
+</div>
+
+<p>Sebelumnya, di <a href="0031-override-method-sales.html">lesson 0031</a>: override method Sales. Mekanisme view inheritance (locator, enam <code>position</code>, <code>priority</code>, <code>mode</code>) sudah dibahas di lesson 0021 untuk form kontak; lesson ini memakainya pada form yang jauh lebih besar.</p>
+
+<h2>1. Baca view induk dulu</h2>
+<p>Langkah pertama bukan menulis XPath, melainkan membuka XML view induk di source 19.0. Di UI, mode developer membuka menu alat developer (ikon bug) yang isinya bergantung pada tempat menu dibuka, mis. data teknis view dan field di form itu.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/developer_mode.rst#L22-L64">[1]</a></sup> Form sales order adalah <code>sale.view_order_form</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L252-L255">[2]</a></sup> Cari elemen yang punya <code>name</code> atau <code>id</code>, karena atribut itu dibuat justru supaya bisa dijadikan kait:</p>
+<ul>
+  <li><code>&lt;div class="oe_button_box" name="button_box"&gt;</code> untuk smart button;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L411-L419">[3]</a></sup></li>
+  <li><code>&lt;group name="order_details"&gt;</code> berisi tanggal, pricelist, dan <code>payment_term_id</code>;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L447-L495">[4]</a></sup></li>
+  <li><code>commitment_date</code> di grup <code>sale_shipping</code>, tab Other Info.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L896-L901">[5]</a></sup></li>
+</ul>
+<p>Perhatikan juga yang <em>tidak</em> unik: di grup <code>order_details</code> ada dua <code>&lt;field name="date_order"&gt;</code>, satu untuk "Quotation Date" (hanya mode developer, sebelum konfirmasi) dan satu untuk "Order Date".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L449-L466">[6]</a></sup> Locator <code>field</code> dan XPath memilih kecocokan <strong>pertama</strong>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L71-L107">[7]</a></sup> jadi <code>&lt;field name="date_order" position="after"&gt;</code> menempel ke baris yang biasanya tersembunyi.</p>
+
+<h2>2. View turunan ke form sales order</h2>
+<pre><code>&lt;record id="view_order_form_inherit_sinar_sale" model="ir.ui.view"&gt;
+    &lt;field name="model"&gt;sale.order&lt;/field&gt;
+    &lt;field name="inherit_id" ref="sale.view_order_form"/&gt;
+    &lt;field name="arch" type="xml"&gt;
+        &lt;xpath expr="//div[@name='button_box']" position="inside"&gt;
+            &lt;button name="action_view_sinar_service_requests" type="object" class="oe_stat_button"
+                    icon="fa-wrench" groups="sinar_service.group_sinar_service_technician"&gt;…&lt;/button&gt;
+        &lt;/xpath&gt;
+        &lt;xpath expr="//group[@name='order_details']/field[@name='payment_term_id']" position="after"&gt;
+            &lt;field name="sinar_needs_installation" readonly="state in ('sale', 'cancel')"/&gt;
+            &lt;field name="sinar_project_name" invisible="not sinar_needs_installation"
+                   required="sinar_needs_installation"/&gt;
+        &lt;/xpath&gt;
+        &lt;xpath expr="//field[@name='commitment_date']" position="attributes"&gt;
+            &lt;attribute name="required"&gt;sinar_needs_installation&lt;/attribute&gt;
+        &lt;/xpath&gt;
+    &lt;/field&gt;
+&lt;/record&gt;</code></pre>
+<p>Tiga <code>position</code> di satu view: <code>position="inside"</code> menambah tombol di akhir <code>button_box</code>, <code>position="after"</code> menaruh dua field sebagai saudara <code>payment_term_id</code>, dan <code>position="attributes"</code> menyetel atribut field standar tanpa menyalin atau mengganti field-nya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L250-L347">[8]</a></sup> Jalur <code>//group[@name='order_details']/field[@name='payment_term_id']</code> lebih panjang dari yang perlu hari ini, tapi tetap benar kalau addon lain menambah <code>payment_term_id</code> di tempat lain. <code>required</code> dan <code>invisible</code> di view hanya aturan form; aturan kerasnya (nama proyek wajib) tetap di <code>action_confirm</code> (lesson 0031). Smart button memakai <code>groups</code> karena field jumlahnya juga ber-<code>groups</code>: elemen ber-<code>groups</code> dihapus dari arch untuk user di luar grup sebelum dikirim ke browser.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1339-L1366">[9]</a></sup></p>
+
+<h2>3. Form invoice, produk, dan transfer</h2>
+<p><strong>Invoice.</strong> <code>account.view_move_form</code> punya <em>dua</em> <code>&lt;page name="other_info"&gt;</code>: satu untuk invoice (<code>id="other_tab"</code>) dan satu untuk journal entry (<code>id="other_tab_entry"</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_move_views.xml#L1520-L1531">[10]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_move_views.xml#L1581-L1582">[11]</a></sup> Anchor yang tidak ambigu adalah grup bernama di dalamnya: <code>//group[@name='sale_info_group']/field[@name='invoice_user_id']</code>.</p>
+<p><strong>Produk.</strong> Field garansi ditaruh di <code>&lt;group name="extra_info"&gt;</code> tab Sales form <code>product.product_template_form_view</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/views/product_views.xml#L141-L154">[12]</a></sup> Tab itu di addon <code>product</code> ditulis <code>invisible="1 or not sale_ok"</code>, dan addon <code>sale</code> menghapus <code>1</code> lewat <code>&lt;attribute name="invisible" remove="1" separator="or"/&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/product_views.xml#L4-L11">[13]</a></sup> Contoh bagus <code>position="attributes"</code> dengan <code>remove</code>, sekaligus pengingat bahwa view akhir bergantung pada addon apa saja yang terpasang.</p>
+<p><strong>Transfer.</strong> Di <code>stock.view_picking_form</code>, <code>&lt;field name="origin"&gt;</code> (Source Document) hanya muncul sekali,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L110-L113">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L255-L256">[15]</a></sup> jadi <code>//field[@name='origin']</code> cukup. <code>sale_stock</code> sendiri meng-extend form yang sama dengan pola serupa (<code>//field[@name='move_type']</code> untuk menaruh <code>sale_id</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/views/stock_picking_views.xml#L20-L32">[16]</a></sup> Addon <code>sinar_stock</code> menaruh <code>sinar_project_name</code> sesudah <code>origin</code>.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> addon <code>sinar_warranty</code> hanya <code>depends: ['product']</code> dan menaruh field garansi di grup <code>extra_info</code> tab Sales form produk. Di database pengembang (Sales terpasang) field-nya tampil. Di klien yang hanya memakai Purchase dan Inventory, field itu tidak pernah terlihat, tanpa error: tab Sales tetap <code>invisible="1 or ..."</code> karena view <code>sale</code> yang menghapus <code>1</code> tidak terpasang. Aturannya: kalau anchor atau perilakunya berasal dari view addon X, X masuk <code>depends</code>. Kalau tidak ingin bergantung pada Sales, pilih anchor yang selalu terlihat, mis. tab <code>general_information</code>.
+</aside>
+
+<h2>4. Supaya tetap jalan saat upgrade</h2>
+<ul>
+  <li><strong>Selector pakai <code>@name</code>/<code>@id</code>, bukan <code>@string</code>.</strong> Atribut terjemahan seperti <code>string</code> ditolak sebagai selector ("View inheritance may not use attribute %r as a selector.").<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L405-L426">[17]</a></sup> Untuk kelas CSS, pakai <code>hasclass('…')</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L80-L84">[18]</a></sup></li>
+  <li><strong>Anchor hilang = upgrade gagal</strong> dengan "Element '%s' cannot be located in parent view".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L335-L343">[19]</a></sup> Ini sebabnya anchor bernama lebih aman daripada posisi (<code>//group[2]</code>): saat Odoo memindah elemen antarversi, <code>name</code> biasanya ikut pindah.</li>
+  <li><strong>Field harus ada di model.</strong> Field yang ditambahkan view tapi tidak ada di model membuat validasi view gagal: 'Field "%(field_name)s" does not exist in model "%(model_name)s"'.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1986-L1991">[20]</a></sup></li>
+  <li><strong>Urutan antar view turunan</strong> ditentukan <code>priority</code> lalu id (lesson 0021).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L726-L776">[21]</a></sup> Kalau XPath Anda mencari elemen yang ditambahkan view addon lain, addon itu harus ada di <code>depends</code>.</li>
+  <li><strong>Iterasi cepat:</strong> <code>--dev xml</code> membaca arch view dari file, bukan dari database, sehingga perubahan XML terlihat tanpa <code>-u</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L428-L437">[22]</a></sup> Sebelum commit, tetap jalankan <code>-u</code> sekali supaya validasi view berjalan.</li>
+</ul>
+
+<section class="exercise">
+  <h2>Latihan 1 — XPath ke view standar</h2>
+  <div class="quiz" data-bank-lesson="0032" data-bank-topic="cust-view-xpath" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — XPath yang tahan upgrade</h2>
+  <div class="quiz" data-bank-lesson="0032" data-bank-topic="cust-view-robust" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: field di form transfer</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0042.</p>
+  <blockquote>"Tulis kode: view turunan <code>stock.view_picking_form</code> yang menaruh field <code>sinar_project_name</code> sesudah Source Document (hanya tampil kalau terisi), dan membuat <code>origin</code> tidak bisa diubah setelah transfer bukan draft lagi." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>&lt;record id="view_picking_form_inherit_sinar_stock" model="ir.ui.view"&gt;
+    &lt;field name="name"&gt;stock.picking.form.inherit.sinar_stock&lt;/field&gt;
+    &lt;field name="model"&gt;stock.picking&lt;/field&gt;
+    &lt;field name="inherit_id" ref="stock.view_picking_form"/&gt;
+    &lt;field name="arch" type="xml"&gt;
+        &lt;xpath expr="//field[@name='origin']" position="after"&gt;
+            &lt;field name="sinar_project_name" invisible="not sinar_project_name"/&gt;
+        &lt;/xpath&gt;
+        &lt;xpath expr="//field[@name='origin']" position="attributes"&gt;
+            &lt;attribute name="readonly" add="state != 'draft'" separator="or"/&gt;
+        &lt;/xpath&gt;
+    &lt;/field&gt;
+&lt;/record&gt;</code></pre>
+    <p>"Induknya <code>stock.view_picking_form</code>, ditulis dengan nama addon. <code>origin</code> hanya muncul sekali di form itu, jadi XPath ke <code>@name</code> cukup. Field baru sebagai saudara lewat <code>position="after"</code>, dengan <code>invisible</code> berupa ekspresi. Untuk <code>readonly</code>, field standar sudah punya ekspresi, jadi saya menambah syarat dengan <code>add</code> dan <code>separator="or"</code>, bukan menimpanya. Addon harus <code>depends</code> pada addon pemilik view (<code>stock</code>, atau <code>sale_stock</code> yang membawanya), dan <code>sinar_project_name</code> harus ada di model."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>inherit_id ref="stock.view_picking_form"</code>?</li>
+      <li>XPath ke <code>@name</code> (bukan <code>@string</code>), dicek unik di view induk?</li>
+      <li><code>position="after"</code> untuk field baru?</li>
+      <li><code>position="attributes"</code> dengan <code>add</code> + <code>separator="or"</code> (tidak menimpa ekspresi lama)?</li>
+      <li>field harus ada di model, addon pemilik view di <code>depends</code>?</li>
+      <li><code>invisible</code>/<code>readonly</code> di view hanya aturan form, bukan keamanan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Field yang tidak muncul</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Setelah <code>-u</code>, field baru Anda tidak terlihat di form sales order, padahal tidak ada error. Sebutkan langkah memeriksanya dan tiga penyebab yang mungkin." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Saya buka form dengan mode developer dan lihat arch gabungan (atau <code>get_view</code> di shell) untuk memastikan view turunan saya terpasang dan di mana field-nya mendarat. Penyebab umum: locator memilih kecocokan pertama yang ternyata tersembunyi, mis. <code>date_order</code> versi mode developer; anchor ada di tab atau grup yang tidak terlihat karena addon yang memunculkannya tidak terpasang (kurang <code>depends</code>); elemen atau field ber-<code>groups</code> yang tidak dimiliki user, sehingga dihapus dari arch; atau ekspresi <code>invisible</code> saya sendiri bernilai benar. Perbaikannya: anchor bernama yang unik dan jalur lengkap, <code>depends</code> yang benar, dan cek ulang <code>groups</code>/<code>invisible</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>periksa arch gabungan (mode developer atau <code>get_view</code>)?</li>
+      <li>locator memilih kecocokan pertama (yang tersembunyi)?</li>
+      <li>anchor di elemen yang disembunyikan karena addon lain tidak terpasang / kurang <code>depends</code>?</li>
+      <li><code>groups</code> menghapus elemen dari arch untuk user di luar grup?</li>
+      <li>ekspresi <code>invisible</code> sendiri?</li>
+      <li>perbaikan: anchor bernama unik / jalur lengkap?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — View turunan sinar_sale dan sinar_stock</h2>
+<p>File lengkap: <a href="../lab/m08-kustomisasi/sinar_sale/views/sale_order_views.xml">sinar_sale/views/sale_order_views.xml</a>, <a href="../lab/m08-kustomisasi/sinar_sale/views/account_move_views.xml">views/account_move_views.xml</a>, <a href="../lab/m08-kustomisasi/sinar_sale/views/product_template_views.xml">views/product_template_views.xml</a>, <a href="../lab/m08-kustomisasi/sinar_sale/views/service_request_views.xml">views/service_request_views.xml</a> (turunan form <code>sinar_service</code> sendiri), dan <a href="../lab/m08-kustomisasi/sinar_stock/views/stock_picking_views.xml">sinar_stock/views/stock_picking_views.xml</a>. Setelah <code>-u sinar_sale</code> dan <code>-i sinar_stock</code> (yang ikut memasang <code>sale_stock</code>), buka shell:</p>
+<pre><code>$ docker compose run --rm odoo -- -d sinar -u sinar_sale -i sinar_stock --stop-after-init
+$ docker compose exec odoo odoo shell -d sinar</code></pre>
+<pre><code>from odoo.fields import Command
+form = env.ref('sale.view_order_form')
+arch = env['sale.order'].get_view(form.id, 'form')['arch']
+arch.index('name="payment_term_id"') &lt; arch.index('name="sinar_needs_installation"')
+'action_view_sinar_service_requests' in arch
+sari = env['res.users'].create({'name': "Sari", 'login': 'sari',
+    'group_ids': [Command.link(env.ref('sales_team.group_sale_salesman').id)]})
+arch_sari = env['sale.order'].with_user(sari).get_view(form.id, 'form')['arch']
+'sinar_needs_installation' in arch_sari, 'action_view_sinar_service_requests' in arch_sari
+ext = env['ir.ui.view'].search([('inherit_id', '=', form.id), ('model', '=', 'sale.order')])
+'sinar_sale.view_order_form_inherit_sinar_sale' in ext.mapped('xml_id')</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari XML lab dan source 19.0)</p>
+<pre class="output"><code>True
+True
+(True, False)
+True</code></pre>
+<p><code>get_view</code> mengembalikan arch gabungan (lesson 0021), jadi posisi field baru bisa diperiksa tanpa membuka browser. Untuk shell (superuser) smart button ada; untuk Sari, salesperson tanpa grup Servis, tombol itu dihapus dari arch, sedangkan field pemasangan tetap ada. View turunan Anda tercatat sebagai salah satu turunan <code>sale.view_order_form</code>, bersama turunan dari addon lain yang terpasang, mis. <code>sale_stock</code>. Di UI: buka quotation, centang "Perlu pemasangan", dan field "Nama proyek" serta "Delivery Date" menjadi wajib. Shell me-rollback user Sari saat ditutup.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 12: Inheritance</a>, bagian "View Inheritance". ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0033-hook-inventory.html">lesson 0033</a>: hook Inventory, yaitu method prepare <code>_get_new_picking_values</code> dan <code>_action_done</code> picking di addon <code>sinar_stock</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kustomisasi app standar" dan "View &amp; UI") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/developer_mode.rst#L22-L64">[1] Odoo 19.0 docs: Developer mode</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L252-L255">[2] Odoo 19.0 source: sale_order_views.xml, view_order_form</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L411-L419">[3] Odoo 19.0 source: sale_order_views.xml, button_box</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L447-L495">[4] Odoo 19.0 source: sale_order_views.xml, group order_details</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L896-L901">[5] Odoo 19.0 source: sale_order_views.xml, group sale_shipping</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L449-L466">[6] Odoo 19.0 source: sale_order_views.xml, dua field date_order</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L71-L107">[7] Odoo 19.0 source: template_inheritance.py, locate_node</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L250-L347">[8] Odoo 19.0 docs: View records, Inheritance position</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1339-L1366">[9] Odoo 19.0 source: ir_ui_view.py, _postprocess_access_rights</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_move_views.xml#L1520-L1531">[10] Odoo 19.0 source: account_move_views.xml, page other_tab dan sale_info_group</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/views/account_move_views.xml#L1581-L1582">[11] Odoo 19.0 source: account_move_views.xml, page other_tab_entry</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/views/product_views.xml#L141-L154">[12] Odoo 19.0 source: product_views.xml, page sales dan group extra_info</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/product_views.xml#L4-L11">[13] Odoo 19.0 source: sale product_views.xml, page sales dimunculkan</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L110-L113">[14] Odoo 19.0 source: stock_picking_views.xml, view_picking_form</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L255-L256">[15] Odoo 19.0 source: stock_picking_views.xml, date_done dan origin</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/views/stock_picking_views.xml#L20-L32">[16] Odoo 19.0 source: sale_stock stock_picking_views.xml</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L405-L426">[17] Odoo 19.0 source: ir_ui_view.py, _valid_inheritance</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L80-L84">[18] Odoo 19.0 source: ir_ui_view.py, hasclass</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L335-L343">[19] Odoo 19.0 source: template_inheritance.py, elemen tidak ditemukan</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1986-L1991">[20] Odoo 19.0 source: ir_ui_view.py, field tidak ada di model</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L726-L776">[21] Odoo 19.0 source: ir_ui_view.py, _get_inheriting_views</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L428-L437">[22] Odoo 19.0 source: config.py, opsi --dev</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0031-override-method-sales.html" rel="prev">← 0031 · Override method bisnis Sales dengan super()</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0033-hook-inventory.html" rel="next">0033 · Hook Inventory: picking, move, _action_done, metode _prepare_* →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0032.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -22,9 +22,9 @@ const LESSONS = {
   "0028": { file: "0028-inventory-picking-dan-move.html", topics: ["flow-stock-move", "flow-stock-replenish"] },
   "0029": { file: "0029-accounting-sisi-developer.html", topics: ["flow-account-move", "flow-account-payment"] },
 };
-// 0026 datang dari Review 3 (0025); 0030 (modul Kustomisasi app standar) belum ada, jadi 0029 memakai slot disabled.
+// 0026 datang dari Review 3 (0025); 0029 lanjut ke 0030 (modul Kustomisasi app standar).
 const PREV_FILE = "0025-review-logic-view.html";
-const NEXT_FILE = null;
+const NEXT_FILE = "0030-inherit-dan-inherits.html";
 const KEYWORDS = {
   "0026": ["sale.order", "sale.order.line", "action_confirm", "_action_confirm", "_confirmation_error_message",
     "_prepare_confirmation_values", "state", "'draft'", "'sent'", "'sale'", "locked", "_action_launch_stock_rule",
@@ -133,11 +133,6 @@ test("0025 now links forward to 0026", () => {
   const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
   assert.match(nav, new RegExp(`<a href="${LESSONS["0026"].file}" rel="next">`));
   assert.doesNotMatch(nav, /\(segera\)/);
-});
-
-test("0029 marks 0030 as coming soon in the nav", () => {
-  const nav = (od.readLesson("0029").match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-  assert.match(nav, /<span class="disabled">0030 · [^<]+\(segera\) →<\/span>/);
 });
 
 const cites = (n, quote, file) => assert.match(od.readLesson(n),

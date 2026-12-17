@@ -21,6 +21,7 @@ const REVIEWS = [
   { num: "0008", title: "Review 1", sources: lessonRange(1, 4), prefixes: ["python-"], prev: "0007", next: "Review 2 (0017)" },
   { num: "0017", title: "Review 2", sources: [...lessonRange(5, 7), ...lessonRange(9, 12)], prefixes: ["setup-", "orm-"], prev: "0016", next: "Review 3 (0025)" },
   { num: "0025", title: "Review 3", sources: [...lessonRange(13, 16), ...lessonRange(18, 21)], prefixes: ["logic-", "view-"], prev: "0024", next: "Review 4 (0034)" },
+  { num: "0034", title: "Review 4", sources: [...lessonRange(22, 24), ...lessonRange(26, 29)], prefixes: ["sec-", "flow-"], prev: "0033", next: "Review 5 (0042)" },
 
 ];
 
@@ -109,4 +110,12 @@ test("odoo review 0025 carries Review 2 topics in data-topics and explains why",
   const topics = ((html.match(/<div class="review"[^>]*data-topics="([^"]*)"/) || [])[1] || "").split(",").filter(Boolean);
   assert.ok(topics.length >= 2 && topics.every(t => /^(setup|orm)-/.test(t)), `data-topics 0025: ${topics}`);
   assert.match(html, /Topik lemah Odoo 0017/);
+});
+
+// Tiket 09: Review 4 menarik ulang topik Review 3 (lemah, atau acak logic-/view- kalau belum ada hasil) lewat data-topics.
+test("odoo review 0034 carries Review 3 topics in data-topics and explains why", () => {
+  const html = fs.readFileSync(path.join(ROOT, TRACK, "lessons", lessonFile("0034")), "utf8");
+  const topics = ((html.match(/<div class="review"[^>]*data-topics="([^"]*)"/) || [])[1] || "").split(",").filter(Boolean);
+  assert.ok(topics.length >= 2 && topics.every(t => /^(logic|view)-/.test(t)), `data-topics 0034: ${topics}`);
+  assert.match(html, /Topik lemah Odoo 0025/);
 });

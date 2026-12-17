@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- View permintaan servis: form + list (lesson 0018), search + kanban (lesson 0019), action window (lesson 0020).
+     Tombol status di <header> memanggil method action_* (lesson 0020). groups= di view hanya mengatur
+     visibilitas; keamanan ada di ACL, record rule, field groups, dan cek di method (lesson 0022-0024). Docs 19.0:
+     user_interface/view_records.rst, user_interface/view_architectures.rst, backend/actions.rst.
+     Kode lab belum dijalankan di Odoo. -->
+<odoo>
+    <!-- ===== Form (lesson 0018, tombol dan ekspresi: lesson 0020) ===== -->
+    <record id="sinar_service_request_view_form" model="ir.ui.view">
+        <field name="name">sinar.service.request.form</field>
+        <field name="model">sinar.service.request</field>
+        <field name="arch" type="xml">
+            <form string="Permintaan Servis">
+                <header>
+                    <button name="action_start" type="object" string="Mulai kerjakan" class="btn-primary"
+                            invisible="state != 'draft'"/>
+                    <button name="action_done" type="object" string="Selesai" class="btn-primary"
+                            invisible="state != 'progress'"/>
+                    <!-- Hanya terlihat untuk manajer; method-nya tetap memeriksa group di server. -->
+                    <button name="action_cancel" type="object" string="Batalkan"
+                            groups="sinar_service.group_sinar_service_manager"
+                            invisible="state not in ('draft', 'progress')"
+                            confirm="Batalkan permintaan servis ini?"/>
+                    <button name="action_draft" type="object" string="Buka lagi"
+                            groups="sinar_service.group_sinar_service_manager"
+                            invisible="state != 'cancel'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,progress,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                        <field name="subject" placeholder="Keluhan pelanggan"
+                               readonly="state in ('done', 'cancel')"/>
+                    </div>
+                    <group>
+                        <group string="Pelanggan dan unit">
+                            <field name="partner_id" readonly="state in ('done', 'cancel')"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                            <!-- Klaim garansi butuh nomor seri. Hanya dicek di form, bukan di server. -->
+                            <field name="serial_number" required="under_warranty"/>
+                            <field name="purchase_date"/>
+                            <field name="warranty_end"/>
+                            <field name="under_warranty"/>
+                        </group>
+                        <group string="Pengerjaan">
+                            <field name="user_id"/>
+                            <!-- Disembunyikan bagi user satu company (docs 19.0 Multi-company Guidelines, Views). -->
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="priority" widget="priority"/>
+                            <field name="date_request"/>
+                            <field name="date_deadline"/>
+                            <field name="is_overdue" invisible="not is_overdue"/>
+                            <field name="tag_ids" widget="many2many_tags" options="{'color_field': 'color'}"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Suku cadang" name="lines">
+                            <field name="line_ids" readonly="state in ('done', 'cancel')">
+                                <list editable="bottom">
+                                    <field name="product_id"/>
+                                    <field name="quantity"/>
+                                    <field name="price_unit"/>
+                                    <field name="price_subtotal" sum="Total"/>
+                                </list>
+                            </field>
+                            <group>
+                                <field name="labor_cost"/>
+                                <field name="parts_cost"/>
+                                <field name="cost"/>
+                            </group>
+                        </page>
+                        <page string="Rincian" name="description">
+                            <field name="description" placeholder="Catatan pemeriksaan dan pekerjaan"/>
+                        </page>
+                        <!-- manager_note punya groups= di Python: untuk non-manajer field dihapus dari view
+                             saat view disusun; groups= pada page hanya agar tab kosong tidak tampil. -->
+                        <page string="Catatan manajer" name="manager_note"
+                              groups="sinar_service.group_sinar_service_manager">
+                            <field name="manager_note"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ===== List (lesson 0018) ===== -->
+    <record id="sinar_service_request_view_list" model="ir.ui.view">
+        <field name="name">sinar.service.request.list</field>
+        <field name="model">sinar.service.request</field>
+        <field name="arch" type="xml">
+            <list string="Permintaan Servis" decoration-danger="is_overdue" decoration-muted="state == 'cancel'">
+                <field name="name"/>
+                <field name="subject"/>
+                <field name="partner_id"/>
+                <field name="product_id" optional="show"/>
+                <field name="user_id" optional="show"/>
+                <field name="company_id" optional="show" groups="base.group_multi_company"/>
+                <field name="date_deadline" optional="hide"/>
+                <field name="cost" sum="Total biaya" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'"
+                       decoration-warning="state == 'progress'" decoration-success="state == 'done'"/>
+                <!-- Dipakai decoration-danger di atas; 19.0 juga menambahkannya otomatis kalau lupa. -->
+                <field name="is_overdue" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ===== Search (lesson 0019) ===== -->
+    <record id="sinar_service_request_view_search" model="ir.ui.view">
+        <field name="name">sinar.service.request.search</field>
+        <field name="model">sinar.service.request</field>
+        <field name="arch" type="xml">
+            <search string="Cari permintaan servis">
+                <field name="subject" string="Keluhan atau nomor"
+                       filter_domain="['|', ('subject', 'ilike', self), ('name', 'ilike', self)]"/>
+                <field name="partner_id"/>
+                <field name="serial_number"/>
+                <field name="user_id"/>
+                <filter name="my_requests" string="Tugas saya" domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <!-- Dua filter berurutan tanpa separator digabung dengan OR. -->
+                <filter name="open" string="Terbuka" domain="[('state', 'in', ('draft', 'progress'))]"/>
+                <filter name="done" string="Selesai" domain="[('state', '=', 'done')]"/>
+                <separator/>
+                <!-- is_overdue tidak disimpan, tapi punya method search (lesson 0013), jadi bisa difilter. -->
+                <filter name="overdue" string="Terlambat" domain="[('is_overdue', '=', True)]"/>
+                <separator/>
+                <filter name="warranty" string="Garansi" domain="[('under_warranty', '=', True)]"/>
+                <separator/>
+                <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                <filter name="group_user" string="Teknisi" context="{'group_by': 'user_id'}"/>
+                <filter name="group_date_request" string="Tanggal masuk" context="{'group_by': 'date_request:month'}"/>
+            </search>
+        </field>
+    </record>
+
+    <!-- ===== Kanban (lesson 0019) ===== -->
+    <record id="sinar_service_request_view_kanban" model="ir.ui.view">
+        <field name="name">sinar.service.request.kanban</field>
+        <field name="model">sinar.service.request</field>
+        <field name="arch" type="xml">
+            <!-- records_draggable="false": pindah kolom = write state langsung, melewati aturan action_done. -->
+            <kanban default_group_by="state" records_draggable="false" quick_create="false">
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex">
+                            <field name="subject" class="fw-bold"/>
+                            <field name="priority" widget="priority" class="ms-auto"/>
+                        </div>
+                        <field name="partner_id"/>
+                        <field name="tag_ids" widget="many2many_tags" options="{'color_field': 'color'}"/>
+                        <footer>
+                            <field name="name"/>
+                            <field name="user_id" widget="many2one_avatar_user" class="ms-auto"/>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- ===== Action window (lesson 0020): menu → action → view ===== -->
+    <record id="sinar_service_request_action" model="ir.actions.act_window">
+        <field name="name">Permintaan servis</field>
+        <field name="res_model">sinar.service.request</field>
+        <field name="view_mode">kanban,list,form</field>
+        <!-- Filter "Terbuka" aktif saat menu dibuka. -->
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Belum ada permintaan servis</p>
+            <p>Catat keluhan pelanggan, unit, dan nomor seri di sini.</p>
+        </field>
+    </record>
+</odoo>
