@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sinar_service_request_technician,sinar.service.request.technician,model_sinar_service_request,group_sinar_service_technician,1,0,0,0
+access_sinar_service_request_manager,sinar.service.request.manager,model_sinar_service_request,group_sinar_service_manager,1,1,1,1
+access_sinar_service_line_technician,sinar.service.line.technician,model_sinar_service_line,group_sinar_service_technician,1,1,1,1
+access_sinar_service_line_manager,sinar.service.line.manager,model_sinar_service_line,group_sinar_service_manager,1,1,1,1
+access_sinar_service_tag_technician,sinar.service.tag.technician,model_sinar_service_tag,group_sinar_service_technician,1,0,0,0
+access_sinar_service_tag_manager,sinar.service.tag.manager,model_sinar_service_tag,group_sinar_service_manager,1,1,1,1
+access_sinar_service_close_wizard_technician,sinar.service.close.wizard.technician,model_sinar_service_close_wizard,group_sinar_service_technician,1,1,1,0
+access_sinar_service_close_wizard_manager,sinar.service.close.wizard.manager,model_sinar_service_close_wizard,group_sinar_service_manager,1,1,1,1

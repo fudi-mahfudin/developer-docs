@@ -25,7 +25,7 @@ Review adalah **seam penguasaan**: hanya hasil review yang dicatat sebagai bukti
 | Workflow & integrasi | 0035–0038 | Wizard (`TransientModel`), data XML + `ir.sequence` + cron, `mail.thread` dan chatter, controller HTTP + XML-RPC/JSON-RPC |
 | Report & testing | 0039–0041 | QWeb PDF report, `TransactionCase` + `Form` + `tagged`, debugging dan profiling (log SQL, N+1, prefetch) |
 | **Review 5** (seam) | 0042 | Kustomisasi app standar + Workflow & integrasi |
-| Produksi | 0043–0045 | Compose dev vs produksi (`--workers`, `proxy_mode`, volume, secret, reverse proxy), migration script `pre`/`post` dan upgrade, backup/restore, mengenal OWL |
+| Produksi | 0043–0045 | Compose dev vs produksi (`--workers`, `proxy_mode`, volume, secret, reverse proxy; `lab/compose.prod.yaml` untuk dibaca), versi manifest, migration script `pre`/`post` dan upgrade, backup/restore + neutralize, mengenal OWL (asset bundle, patch widget). Lab: snapshot `m11-produksi` |
 | Kasus nyata | 0046–0049 | Satu addon kecil per kasus fiktif: approval diskon, larangan stok negatif per gudang, nomor dokumen per cabang, field tambahan di PDF invoice. **Tanpa review terpisah**, diuji lewat capstone 0051 |
 | **Review 6** (seam) | 0050 | Report & testing + Produksi |
 | Capstone | 0051 | Brief klien fiktif → latihan desain di kertas (model, method yang di-override, view, security, rencana test) dinilai dengan checklist → walkthrough solusi. **Pengecualian durasi**, menggantikan mock interview. Kode solusi di `lab/capstone-solusi/`; mengerjakannya sungguhan di Docker opsional |

@@ -64,11 +64,12 @@ test("sinar_service manifest is a literal dict with name, author, license, depen
 
 // Spec, bagian Lingkungan. odoo.conf memuat koneksi database supaya `docker compose exec odoo odoo shell` (yang tidak
 // lewat entrypoint.sh) tetap tersambung ke service db.
-test("lab compose bind-mounts m02-setup and odoo.conf, keeps the filestore in a volume, and passes --dev=all", () => {
+test("lab compose bind-mounts a snapshot (default m02-setup) and odoo.conf, keeps the filestore in a volume, and passes --dev=all", () => {
   const compose = readLab("compose.yaml");
   assert.match(compose, /image: odoo:19\.0-20261215/);
   assert.match(compose, /image: postgres:16/);
-  assert.match(compose, /- \.\/m02-setup:\/mnt\/extra-addons/);
+  // Snapshot dipilih lewat interpolasi Compose (lesson 0043); default tetap m02-setup.
+  assert.match(compose, /- \.\/\$\{SNAPSHOT:-m02-setup\}:\/mnt\/extra-addons/);
   assert.match(compose, /- \.\/odoo\.conf:\/etc\/odoo\/odoo\.conf/);
   assert.match(compose, /- odoo-data:\/var\/lib\/odoo/);
   assert.match(compose, /"8069:8069"/);

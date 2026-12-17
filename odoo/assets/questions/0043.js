@@ -1,0 +1,76 @@
+// Soal lesson 0043 (track Odoo, modul Produksi): compose dev vs produksi (kode di image vs bind mount, tanpa --dev,
+// port hanya di nginx, restart, nama project, secret + PASSWORD_FILE/POSTGRES_PASSWORD_FILE, exec vs run, SNAPSHOT),
+// workers (prefork, (#CPU * 2) + 1, worker cron, gevent 8072, limit_*), proxy_mode + X-Forwarded-*, /websocket,
+// list_db/dbfilter/admin_passwd, client_max_body_size.
+// Sumber: docs 19.0 administration/on_premise/deploy.rst; odoo/tools/config.py, odoo/http.py, odoo/service/server.py,
+// odoo/cli/server.py 19.0; odoo/docker 19.0 entrypoint.sh; docs Docker Compose (secrets, ports, interpolation);
+// nginx docs (client_max_body_size). Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "prod-compose-prod": "Produksi: compose dev vs produksi, secret",
+  "prod-proxy-workers": "Produksi: workers, proxy_mode, reverse proxy",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0043-01", lesson: "0043", topic: "prod-compose-prod", type: "mc",
+    prompt: "Di <code>compose.prod.yaml</code>, password database dipasang sebagai secret dan <code>PASSWORD_FILE: /run/secrets/pg_password</code>. Kenapa <code>prod/odoo.conf</code> justru <strong>tidak</strong> boleh berisi <code>db_password</code>?",
+    options: {
+      a: "Odoo menolak start kalau db_password ditulis di file config",
+      b: "Secret Compose otomatis menimpa seluruh isi dari file odoo.conf",
+      c: "PostgreSQL hanya mau menerima password yang dibaca dari /run/secrets",
+      d: "entrypoint.sh hanya meneruskan password kalau opsi itu tidak ada",
+    },
+    answer: "d",
+    explain: "odoo/docker 19.0 entrypoint.sh: PASSWORD_FILE dibaca ke PASSWORD (L5-L7), lalu check_config menambah --db_password hanya kalau db_password tidak ditemukan di $ODOO_RC (L17-L32). Kalau ditulis di odoo.conf, nilai di file yang dipakai dan secret diabaikan." },
+  { id: "0043-02", lesson: "0043", topic: "prod-proxy-workers", type: "mc",
+    prompt: "Server klien punya 4 CPU. Menurut patokan docs Odoo 19.0, berapa batas atas teoretis jumlah worker HTTP?",
+    options: {
+      a: "9, dari rumus (#CPU * 2) + 1",
+      b: "4, tepat satu worker untuk setiap CPU fisik",
+      c: "0, karena mode prefork hanya tersedia untuk Windows",
+      d: "60, tepat satu worker untuk setiap user aktif",
+    },
+    answer: "a",
+    explain: "Docs 19.0 deploy.rst, Worker number calculation: rule of thumb (#CPU * 2) + 1, dan 1 worker kira-kira 6 user bersamaan. Contoh docs: 4 CPU → batas 9; dipakai 8 worker HTTP + 1 cron. Prefork justru tidak tersedia di Windows." },
+  { id: "0043-03", lesson: "0043", topic: "prod-compose-prod", type: "mc",
+    prompt: "Di server produksi, <code>docker compose -f compose.prod.yaml exec odoo odoo shell -d sinar</code> gagal tersambung ke database, padahal Odoo di container yang sama berjalan normal. Kenapa, dan apa gantinya?",
+    options: {
+      a: "Mode prefork mematikan shell; set workers ke nol dulu lalu ulangi",
+      b: "exec melewati entrypoint; pakai run --rm odoo -- shell -d sinar",
+      c: "Secret hanya terbaca root; tambahkan opsi -u root pada perintah exec",
+      d: "Database sinar sedang terkunci oleh worker; hentikan nginx dulu lalu ulangi",
+    },
+    answer: "b",
+    explain: "Argumen koneksi (--db_host, --db_password dari PASSWORD_FILE) ditambahkan entrypoint.sh saat container start (L34-L46). exec menjalankan perintah langsung tanpa entrypoint, jadi hanya melihat odoo.conf, yang di produksi sengaja tanpa koneksi database. run membuat container baru lewat entrypoint." },
+  { id: "0043-04", lesson: "0043", topic: "prod-proxy-workers", type: "mc",
+    prompt: "Odoo berjalan di belakang nginx dengan HTTPS, tapi tautan di email dan redirect setelah login memakai <code>http://</code>, dan log mencatat IP nginx untuk semua user. Apa yang kurang?",
+    options: {
+      a: "workers = 0, karena prefork menghapus header asli dari browser",
+      b: "list_db = False, karena pemilih database selalu mengganti skema URL",
+      c: "proxy_mode = True, supaya header X-Forwarded-* dari nginx benar-benar dipakai",
+      d: "gevent_port = 443, supaya Odoo sendiri yang melayani koneksi HTTPS",
+    },
+    answer: "c",
+    explain: "odoo/http.py 19.0: kalau config proxy_mode aktif dan ada header X-Forwarded-Host, environ request diperbaiki dengan werkzeug ProxyFix (x_for, x_proto, x_host). Tanpa itu, Odoo melihat host/skema/IP koneksi dari nginx. Docs deploy.rst: aktifkan proxy_mode hanya di belakang reverse proxy tepercaya." },
+  { id: "0043-oral-1", lesson: "0043", topic: "prod-compose-prod", type: "oral",
+    prompt: "\"Rekan Anda ingin memakai compose.yaml lab apa adanya di server klien. Jelaskan apa saja yang harus berbeda di compose produksi, dan kenapa.\" (90 detik)",
+    sample: "Di lab, kode addon di-bind-mount dari folder host dan Odoo jalan dengan --dev=all: cocok untuk mengedit, berbahaya di produksi karena kode bisa berubah dari luar dan mode dev membaca view dari file serta me-restart server. Di produksi, kode dimasukkan ke image lewat Dockerfile, jadi versi addon terkunci bersama image, dan tidak ada --dev. Password database tidak ditulis di odoo.conf atau environment, tapi dari secret Compose di /run/secrets, dibaca PASSWORD_FILE oleh entrypoint Odoo dan POSTGRES_PASSWORD_FILE oleh image postgres. Odoo dan PostgreSQL tidak mempublikasikan port; hanya nginx di 80/443. Setiap service restart: unless-stopped. Project diberi nama sendiri supaya volume tidak tercampur dengan lab. Filestore dan data PostgreSQL tetap di named volume, karena keduanya yang harus di-backup.",
+    checklist: [
+      "kode di image (Dockerfile), bukan bind mount folder host?",
+      "tanpa --dev di produksi, dengan alasannya?",
+      "password dari secret (PASSWORD_FILE / POSTGRES_PASSWORD_FILE), bukan di odoo.conf?",
+      "hanya nginx yang mempublikasikan port; Odoo dan db tidak?",
+      "restart: unless-stopped dan/atau nama project sendiri?",
+      "filestore dan data PostgreSQL di named volume (yang di-backup)?",
+    ] },
+  { id: "0043-oral-2", lesson: "0043", topic: "prod-proxy-workers", type: "oral",
+    prompt: "\"Klien bertanya kenapa server Odoo-nya butuh nginx dan setting workers. Jelaskan peran nginx, proxy_mode, workers, dan port 8072 dalam satu alur request.\" (90 detik)",
+    sample: "Browser hanya bicara HTTPS ke nginx. nginx memegang sertifikat, mengalihkan HTTP ke HTTPS, membatasi ukuran unggahan, lalu meneruskan request ke Odoo di jaringan internal dengan header X-Forwarded-Host, -For, dan -Proto. Karena proxy_mode = True, Odoo memakai header itu, jadi URL yang dibuat memakai https dan domain asli, dan log mencatat IP user, bukan IP nginx. Request biasa masuk ke salah satu worker HTTP di port 8069. Dengan workers lebih dari 0, Odoo memakai mode prefork: sejumlah proses worker HTTP, worker cron sebanyak max_cron_threads, dan satu proses gevent di port 8072 untuk koneksi panjang /websocket, yang di nginx diarahkan khusus ke 8072. Batas limit_memory dan limit_time membuat worker yang boros di-restart. Jumlah worker diperkirakan dari (#CPU * 2) + 1 dan sekitar 6 user per worker, lalu dipantau.",
+    checklist: [
+      "nginx: HTTPS/sertifikat dan redirect dari HTTP?",
+      "header X-Forwarded-* + proxy_mode = True (URL https, IP asli)?",
+      "workers > 0 = prefork: banyak proses worker HTTP?",
+      "worker cron (max_cron_threads) terpisah?",
+      "/websocket ke proses gevent port 8072?",
+      "patokan jumlah worker atau limit_memory/limit_time?",
+    ] },
+]);

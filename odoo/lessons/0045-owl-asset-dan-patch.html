@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0045 · Mengenal OWL: asset bundle dan patch widget sederhana</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0045 · Odoo · Modul Produksi · ±20 menit + lab baca</div>
+  <h1>Mengenal OWL: asset bundle dan patch widget sederhana</h1>
+  <p class="subtitle">Teknisi CV Sinar Teknik mengetik nomor seri dengan huruf kecil, lalu baru melihat versi huruf besarnya setelah menyimpan, karena normalisasi terjadi di server (lesson 0016). Klien ingin perubahan itu langsung terlihat di form. Itu kode JavaScript di browser. Lesson ini cukup untuk perubahan sekecil itu: cara file JS sampai ke web client, apa itu komponen OWL, dan cara mem-patch komponen yang bukan milik Anda.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mendaftarkan file JS addon ke bundle <code>web.assets_backend</code> lewat kunci <code>'assets'</code> manifest, menjelaskan komponen OWL dan registry <code>fields</code>, mem-patch method <code>CharField.prototype</code> dengan <code>patch()</code> dan <code>super</code> secara terbatas, dan memilih antara patch dan subclass + <code>widget=</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0044-migration-upgrade-backup.html">lesson 0044</a>: versi 19.0.1.7.0 dan migration script. Patch lesson ini ikut versi yang sama.</p>
+
+<h2>1. OWL dalam satu menit</h2>
+<p>Web client Odoo dibangun dengan <strong>OWL</strong>, framework komponen milik Odoo yang deklaratif, kira-kira mirip Vue atau React. Komponen ditulis dengan template QWeb ditambah direktif khusus OWL, dan referensi lengkapnya ada di dokumentasi OWL sendiri.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/owl_components.rst#L7-L21">[1]</a></sup> Komponen adalah kelas turunan <code>Component</code> dari <code>@odoo/owl</code> dengan <code>static template</code> dan method <code>setup()</code>. Docs melarang inisialisasi di <code>constructor</code>, karena constructor tidak bisa di-override, sedangkan <code>setup()</code> bisa. Template diberi nama <code>addon_name.ComponentName</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/owl_components.rst#L104-L130">[2]</a></sup></p>
+<p>Setiap field di form digambar oleh komponen yang dicari di <strong>registry</strong> <code>fields</code>. Registry adalah map kunci → nilai yang menjadi titik ekstensi utama web client.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/registries.rst#L7-L33">[3]</a></sup> Untuk field Char, komponennya <code>CharField</code>: kelas dengan <code>static template = "web.CharField"</code> dan method <code>parse(value)</code> yang membersihkan input sebelum disimpan ke record. Komponen itu didaftarkan dengan <code>registry.category("fields").add("char", charField)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/char/char_field.js#L12-L126">[4]</a></sup> Atribut <code>widget="..."</code> di view memilih kunci registry lain.</p>
+<div class="flow">
+  <span class="box">static/src/*.js</span><span class="arrow">→</span>
+  <span class="box">'assets' manifest: web.assets_backend</span><span class="arrow">→</span>
+  <span class="box">bundle (modul @addon/…, minify)</span><span class="arrow">→</span>
+  <span class="box">browser: registry fields → komponen OWL</span>
+</div>
+
+<h2>2. Asset bundle</h2>
+<p>Ada tiga jenis asset: kode (<code>js</code>), style (<code>css</code>/<code>scss</code>), dan template (<code>xml</code>). File JS diproses (modul JS native diubah menjadi modul Odoo), di-minify kecuali dalam mode <code>debug=assets</code>, digabung, lalu disimpan sebagai attachment. URL-nya membawa checksum, sehingga browser bisa menyimpan cache lama.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/assets.rst#L15-L48">[5]</a></sup> Asset dikelompokkan dalam <strong>bundle</strong>, yang didefinisikan di kunci <code>'assets'</code> manifest: nama bundle → daftar file, dan glob boleh dipakai. <code>web.assets_backend</code> berisi kode web client.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/assets.rst#L52-L97">[6]</a></sup> Bundle itu didefinisikan di manifest addon <code>web</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/__manifest__.py#L49">[7]</a></sup> jadi <code>sinar_service</code> kini menyebut <code>web</code> di <code>depends</code>:</p>
+<pre><code>'depends': ['base', 'product', 'mail', 'web'],
+'assets': {
+    'web.assets_backend': [
+        'sinar_service/static/src/**/*',
+    ],
+},</code></pre>
+<p>File di <code>/static/src</code> otomatis diproses sebagai modul native: <code>import</code>/<code>export</code> biasa, tanpa header khusus.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_modules.rst#L54-L70">[8]</a></sup> Nama modulnya diturunkan dari path: <code>some_addon/static/src/path/to/file.js</code> menjadi <code>@some_addon/path/to/file</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_modules.rst#L111-L116">[9]</a></sup> Karena itu <code>CharField</code> diimpor dari <code>@web/views/fields/char/char_field</code>. Daftar file sebuah bundle dibaca dari manifest semua addon terpasang. Hasilnya di-cache, kecuali kalau mode dev menyertakan <code>xml</code> (<code>--dev=all</code> di lab).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_asset.py#L125-L193">[10]</a></sup> Untuk men-debug JS, buka UI dengan <code>?debug=assets</code>: bundle tidak di-minify dan source map dibuat.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/framework_overview.rst#L632-L639">[11]</a></sup></p>
+
+<h2>3. <code>patch</code>: mengubah komponen yang bukan milik Anda</h2>
+<p>Registry adalah titik ekstensi yang didukung. Kalau registry tidak cukup, Odoo menyediakan <code>patch(objToPatch, extension)</code> di <code>@web/core/utils/patch</code>. Fungsi ini mengubah objek atau kelas di tempat, mengembalikan fungsi untuk melepas patch, dan method di dalam ekstensi bisa memanggil versi aslinya dengan <code>super</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst#L5-L32">[12]</a></sup> Untuk method instance, yang di-patch adalah <code>prototype</code>. Patch pada kelas hanya mengubah properti static. Constructor tidak bisa di-patch, dan itulah alasan komponen memakai <code>setup()</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst#L100-L168">[13]</a></sup> <code>super</code> hanya bisa dipakai di method biasa, bukan di <code>function</code> atau arrow function.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst#L57-L85">[14]</a></sup> Patch nomor seri:</p>
+<pre><code>import { patch } from "@web/core/utils/patch";
+import { CharField } from "@web/views/fields/char/char_field";
+
+patch(CharField.prototype, {
+    parse(value) {
+        const parsed = super.parse(value);
+        if (this.props.record.resModel === "sinar.service.request" &amp;&amp; this.props.name === "serial_number") {
+            return parsed.toUpperCase();
+        }
+        return parsed;
+    },
+});</code></pre>
+<p><code>this.props.record</code> dan <code>this.props.name</code> adalah props standar setiap field widget.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/standard_field_props.js#L9-L14">[15]</a></sup> <code>resModel</code> adalah nama model record.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/model/relational_model/datapoint.js#L53-L55">[16]</a></sup> <code>parse</code> dipanggil oleh hook input saat nilai input di-commit, sebelum <code>record.update</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/input_field_hook.js#L73-L98">[17]</a></sup> Syarat model dan field itu wajib ada, karena <code>CharField.prototype</code> dipakai <strong>semua</strong> field Char dan Text di seluruh backend. Server tetap menormalkan nomor seri di <code>create</code>/<code>write</code>, karena data juga bisa masuk lewat import, RPC, atau shell.</p>
+<p>Kalau view-nya milik addon Anda sendiri, ada jalan yang lebih sempit: <strong>subclass</strong> lalu daftarkan sebagai widget baru. Perubahan itu hanya berlaku di field yang memakainya, misalnya <code>&lt;field name="serial_number" widget="sinar_serial"/&gt;</code>. Patch cocok untuk komponen dan view yang tidak bisa Anda ubah:</p>
+<pre><code>import { registry } from "@web/core/registry";
+import { CharField, charField } from "@web/views/fields/char/char_field";
+
+export class SerialField extends CharField {
+    parse(value) {
+        return super.parse(value).toUpperCase();
+    }
+}
+registry.category("fields").add("sinar_serial", { ...charField, component: SerialField });</code></pre>
+
+<aside class="note">
+  <strong>Di versi ≤ 16:</strong> tanda tangannya <code>patch(obj, patchName, patchValue)</code>, dengan nama patch sebagai argumen kedua dan <code>this._super(...)</code> untuk memanggil versi asli.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/16.0/addons/web/static/src/core/utils/patch.js#L16-L19">[18]</a></sup> Sejak 17.0, <code>patch(objToPatch, extension)</code> memakai <code>super</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/core/utils/patch.js#L71">[19]</a></sup> Di 19.0, argumen kedua berupa string langsung melempar error "Second argument is not the patch name anymore".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/core/utils/patch.js#L71-L76">[20]</a></sup> Contoh patch di tutorial atau forum lama perlu ditulis ulang.
+</aside>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> rekan Anda menulis patch serupa, tetapi cabang <code>else</code>-nya lupa <code>return parsed</code>. Akibatnya, setiap field Char dan Text di semua app (nama kontak, referensi pesanan, catatan) tersimpan kosong setelah diedit, karena <code>parse</code> mengembalikan <code>undefined</code>. Gejalanya baru terlihat di modul lain, jauh dari sinar_service. Tiga kebiasaan mencegahnya: batasi patch dengan syarat seketat mungkin, selalu kembalikan hasil <code>super</code> untuk kasus lain, dan pilih subclass + <code>widget=</code> kalau view-nya bisa diubah. Kalau sebuah modul JS gagal dimuat (misalnya path impor salah), loader mencatat "The following modules are needed by other modules but have not been defined, they may not be present in the correct asset bundle:" di console browser.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/module_loader.js#L159-L181">[21]</a></sup>
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — OWL dan asset bundle</h2>
+  <div class="quiz" data-bank-lesson="0045" data-bank-topic="prod-asset-bundle" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Patch komponen</h2>
+  <div class="quiz" data-bank-lesson="0045" data-bank-topic="prod-owl-patch" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: patch CharField untuk nomor seri</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0050.</p>
+  <blockquote>"Tulis kode: patch <code>CharField</code> supaya field <code>serial_number</code> di model <code>sinar.service.request</code> otomatis menjadi huruf besar di form, tanpa mengubah field lain. Sertakan baris manifest yang memuatnya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>// sinar_service/static/src/serial_number_field_patch.js
+import { patch } from "@web/core/utils/patch";
+import { CharField } from "@web/views/fields/char/char_field";
+
+patch(CharField.prototype, {
+    parse(value) {
+        const parsed = super.parse(value);
+        if (this.props.record.resModel === "sinar.service.request" &amp;&amp; this.props.name === "serial_number") {
+            return parsed.toUpperCase();
+        }
+        return parsed;
+    },
+});
+
+# __manifest__.py
+'depends': ['base', 'product', 'mail', 'web'],
+'assets': {'web.assets_backend': ['sinar_service/static/src/**/*']},</code></pre>
+    <p>"Yang di-patch adalah prototype <code>CharField</code>, karena <code>parse</code> adalah method instance. Di dalamnya saya memanggil <code>super.parse</code> supaya trim bawaan tetap jalan, lalu mengubah ke huruf besar hanya untuk model dan field ini. Field lain mendapat hasil <code>super</code> apa adanya. File dimuat lewat bundle <code>web.assets_backend</code>, dan addon menyebut <code>web</code> di <code>depends</code>. Normalisasi di server tetap ada; patch ini hanya kenyamanan di UI. Kalau view-nya milik addon sendiri, saya lebih memilih subclass + <code>widget=</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>import <code>patch</code> dari <code>@web/core/utils/patch</code> dan <code>CharField</code> dari modulnya?</li>
+      <li><code>patch(CharField.prototype, ...)</code>, bukan kelas?</li>
+      <li>method biasa <code>parse(value)</code> yang memanggil <code>super.parse</code>?</li>
+      <li>syarat model (<code>resModel</code>) dan nama field (<code>props.name</code>)?</li>
+      <li>kunci <code>'assets'</code> dengan <code>web.assets_backend</code> di manifest?</li>
+      <li>server tetap menormalkan (patch hanya kenyamanan UI) atau alternatif subclass + widget?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Dari static/src sampai form</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan kepada rekan backend bagaimana file JS di addon sampai ke browser: dari folder static/src, manifest, sampai komponen OWL yang tampil di form." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"File JS addon ditaruh di <code>static/src</code>. Manifest punya kunci <code>'assets'</code> yang memetakan nama bundle ke daftar file. Untuk web client, bundle-nya <code>web.assets_backend</code>, dan glob seperti <code>sinar_service/static/src/**/*</code> boleh dipakai. Saat bundle diminta, Odoo membaca bagian assets dari manifest semua addon terpasang sesuai urutan dependensi. File di <code>static/src</code> diubah dari modul ES native menjadi modul Odoo bernama <code>@addon/path</code>, di-minify, lalu digabung menjadi satu attachment yang di-cache browser lewat checksum. Di browser, form view menggambar setiap field dengan komponen OWL yang dicari di registry <code>fields</code>, misalnya <code>CharField</code> untuk Char. Komponen OWL adalah kelas dengan template QWeb dan method <code>setup</code>, sehingga bisa di-patch atau di-subclass. Untuk debug, <code>?debug=assets</code> mematikan minify dan menambah source map. Karena memakai bundle dan modul web, addon menyebut <code>web</code> di <code>depends</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>file di <code>static/src</code> + kunci <code>'assets'</code> di manifest?</li>
+      <li>bundle <code>web.assets_backend</code> untuk web client?</li>
+      <li>diproses jadi modul <code>@addon/path</code>, di-minify dan digabung?</li>
+      <li>field digambar komponen OWL dari registry <code>fields</code>?</li>
+      <li>komponen = kelas + template QWeb + <code>setup</code> (bisa di-patch/subclass)?</li>
+      <li><code>?debug=assets</code> untuk debug, atau <code>depends</code> web?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Patch nomor seri di form</h2>
+<p>File lengkap: <a href="../lab/m11-produksi/sinar_service/__manifest__.py">sinar_service/__manifest__.py</a> (<code>depends</code> + <code>'assets'</code>) dan <a href="../lab/m11-produksi/sinar_service/static/src/serial_number_field_patch.js">static/src/serial_number_field_patch.js</a>. Database <code>sinar</code> sudah di-upgrade ke 19.0.1.7.0 di lab 0044, dengan <code>SNAPSHOT=m11-produksi</code> di <code>.env</code>. Karena <code>'assets'</code> dan <code>depends</code> berubah di versi yang sama, <code>-u</code> di lab 0044 sudah mencakup patch ini. Kalau Anda hanya mengubah isi file JS sesudahnya, cukup muat ulang browser: lab berjalan dengan <code>--dev=all</code>, jadi daftar asset tidak di-cache.</p>
+<ol>
+  <li>Buka <code>http://localhost:8069/odoo?debug=assets</code>, lalu Servis → Operasional → Permintaan servis → Baru.</li>
+  <li>Ketik <code>gs-7781</code> di Nomor seri, lalu pindah ke field lain. Yang diharapkan: input menampilkan <code>GS-7781</code> sebelum disimpan, karena record di-update dengan hasil <code>parse</code> dan hook input menyalin nilai record ke input yang tidak sedang diketik.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/input_field_hook.js#L130-L156">[22]</a></sup></li>
+  <li>Ketik <code>abc</code> di Keluhan, lalu pindah field. Nilainya tetap <code>abc</code>, karena syarat model dan field tidak terpenuhi.</li>
+  <li>Di console browser (F12), periksa bahwa modul addon terdaftar di loader. Nama modul mengikuti path file, dan loader menyimpan modul yang sudah jalan di <code>odoo.loader.modules</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/module_loader.js#L225-L243">[23]</a></sup></li>
+</ol>
+<pre><code>odoo.loader.modules.has("@sinar_service/serial_number_field_patch")</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nilainya diturunkan dari aturan penamaan modul dan isi bundle)</p>
+<pre class="output"><code>true</code></pre>
+<p>Kalau hasilnya <code>false</code>, periksa tiga hal: <code>'assets'</code> di manifest, versi yang sudah di-<code>-u</code>, dan error modul di console (path impor yang salah membuat modul gagal dimuat). Di server produksi (lesson 0043), patch ini ikut image baru. Bundle dibuat ulang setelah <code>-u</code> dan restart, dan checksum baru di URL membuat browser mengambil versi terbaru.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst">Dokumentasi Odoo 19.0, Patching code</a> dan <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/assets.rst">Assets</a>. ±20 menit. Opsional, tidak dihitung dalam durasi. OWL lebih dalam (hook, service, komponen sendiri) ada di RESOURCES, bagian bacaan lanjutan.
+</div>
+
+<p>Berikutnya, lesson 0046 membuka modul Kasus nyata: satu addon kecil per kasus klien, dimulai dari diskon di atas batas yang butuh approval manajer. Modul Produksi sendiri diuji di Review 6 (0050).</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Produksi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/owl_components.rst#L7-L21">[1] Odoo 19.0 docs: Owl components</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/owl_components.rst#L104-L130">[2] Odoo 19.0 docs: Owl components, Best practices</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/registries.rst#L7-L33">[3] Odoo 19.0 docs: Registries</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/char/char_field.js#L12-L126">[4] Odoo 19.0 source: web/views/fields/char/char_field.js</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/assets.rst#L15-L48">[5] Odoo 19.0 docs: Assets, Asset types</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/assets.rst#L52-L97">[6] Odoo 19.0 docs: Assets, Bundles</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/__manifest__.py#L49">[7] Odoo 19.0 source: web/__manifest__.py, web.assets_backend</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_modules.rst#L54-L70">[8] Odoo 19.0 docs: Javascript modules, Native Javascript Modules</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_modules.rst#L111-L116">[9] Odoo 19.0 docs: Javascript modules, nama modul</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_asset.py#L125-L193">[10] Odoo 19.0 source: ir_asset.py, _get_asset_paths</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/framework_overview.rst#L632-L639">[11] Odoo 19.0 docs: Framework overview, Assets mode</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst#L5-L32">[12] Odoo 19.0 docs: Patching code</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst#L100-L168">[13] Odoo 19.0 docs: Patching code, class dan component</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst#L57-L85">[14] Odoo 19.0 docs: Patching code, super</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/standard_field_props.js#L9-L14">[15] Odoo 19.0 source: web/views/fields/standard_field_props.js</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/model/relational_model/datapoint.js#L53-L55">[16] Odoo 19.0 source: web/model/relational_model/datapoint.js, resModel</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/input_field_hook.js#L73-L98">[17] Odoo 19.0 source: web/views/fields/input_field_hook.js, onChange</a> ·
+  <a href="https://github.com/odoo/odoo/blob/16.0/addons/web/static/src/core/utils/patch.js#L16-L19">[18] Odoo 16.0 source: web/core/utils/patch.js</a> ·
+  <a href="https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/core/utils/patch.js#L71">[19] Odoo 17.0 source: web/core/utils/patch.js</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/core/utils/patch.js#L71-L76">[20] Odoo 19.0 source: web/core/utils/patch.js</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/module_loader.js#L159-L181">[21] Odoo 19.0 source: web/module_loader.js, laporan error modul</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/views/fields/input_field_hook.js#L130-L156">[22] Odoo 19.0 source: web/views/fields/input_field_hook.js, sinkronisasi nilai</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/module_loader.js#L225-L243">[23] Odoo 19.0 source: web/module_loader.js, ModuleLoader</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0044-migration-upgrade-backup.html" rel="prev">← 0044 · Versi manifest, migration script pre/post, upgrade, backup/restore</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0046 · Kasus: diskon di atas batas butuh approval manajer (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0045.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

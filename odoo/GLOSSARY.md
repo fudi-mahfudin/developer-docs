@@ -451,3 +451,54 @@ Satu query per record karena query dijalankan di dalam loop: `search_count`/`sea
 
 **Prefetch**:
 Membaca field pada satu record mengambil field itu (dan field sederhana tersimpan lain) untuk seluruh recordset asal record, maksimal `PREFETCH_MAX` = 1000; record relasi juga di-prefetch per model. Tidak membantu untuk query eksplisit di dalam loop (lesson 0041).
+
+## Produksi
+
+Slug topik bank soal modul ini: `prod-compose-prod` (0043), `prod-proxy-workers` (0043), `prod-migration` (0044), `prod-backup-restore` (0044), `prod-asset-bundle` (0045), `prod-owl-patch` (0045).
+
+**Compose produksi**:
+`compose.prod.yaml` lab: kode addon disalin ke image (Dockerfile), tanpa bind mount kode dan tanpa `--dev`, password dari secret, hanya nginx yang mempublikasikan port, `restart: unless-stopped`, nama project sendiri. Dibandingkan dengan `compose.yaml` dev yang memilih snapshot lewat `${SNAPSHOT:-m02-setup}` (lesson 0043).
+_Avoid_: menjalankan `compose.yaml` lab (bind mount, `--dev=all`, `admin_passwd = admin`) di server klien
+
+**Secret Compose (`PASSWORD_FILE`)**:
+File yang dipasang di `/run/secrets/<nama>` hanya di service yang memintanya. Image Odoo membaca password database dari `PASSWORD_FILE` dan meneruskannya sebagai `--db_password` hanya kalau `db_password` tidak ada di `odoo.conf`; image postgres memakai `POSTGRES_PASSWORD_FILE` (lesson 0043).
+
+**`exec` vs `run` di produksi**:
+`docker compose exec` menjalankan perintah di container yang hidup tanpa entrypoint, jadi tidak mendapat argumen koneksi database; `docker compose run --rm odoo -- …` lewat entrypoint. Di produksi (tanpa koneksi di `odoo.conf`) shell dan `-u` memakai `run` (lesson 0043).
+
+**Workers (prefork)**:
+`workers` > 0 memilih server multi-proses: worker HTTP, worker cron (`max_cron_threads`), dan satu proses gevent untuk `/websocket` di `gevent_port` (8072). Patokan docs: `(#CPU * 2) + 1` sebagai batas atas, 1 worker ≈ 6 user bersamaan; batas `limit_memory_*`, `limit_time_*`, `limit_request`. Default 0 = multi-thread (lesson 0043).
+
+**`proxy_mode`**:
+Opsi yang membuat Odoo memakai header `X-Forwarded-Host/-For/-Proto` dari reverse proxy (werkzeug `ProxyFix`): URL https dengan domain asli dan IP klien yang benar. Hanya di belakang proxy tepercaya (lesson 0043).
+
+**Reverse proxy (nginx)**:
+Lapisan di depan Odoo yang memegang sertifikat HTTPS, mengalihkan HTTP, meneruskan `/websocket` ke 8072 dan sisanya ke 8069, dan membatasi ukuran request (`client_max_body_size`, default 1m) (lesson 0043).
+
+**`list_db` / `dbfilter` / `admin_passwd`**:
+`list_db = False` mematikan pemilih database dan database manager; `dbfilter` (regex, `%h`/`%d`) memilih database per hostname; `admin_passwd` = master password database manager (kosong = semua operasi ditolak) (lesson 0043).
+
+**Versi addon**:
+`'version'` manifest, dinormalkan `adapt_version` ke bentuk `19.0.x.y.z`. `ir.module.module.latest_version` = versi terpasang di database, `installed_version` = versi di disk (namanya terbalik). Menaikkan versi tidak meng-upgrade apa pun; `-u` yang meng-upgrade (lesson 0044).
+
+**Migration script (upgrade script)**:
+`<addon>/migrations/<versi lengkap>/{pre,post,end}-*.py` (atau `upgrades/`) berisi `migrate(cr, version)`. Jalan hanya saat `-u` kalau versi terpasang < versi folder ≤ versi manifest. `pre` sebelum addon dimuat (mis. rename kolom), `post` sesudah model dimuat dan kolom dibuat (mis. isi field baru), `end` sesudah semua addon (lesson 0044).
+_Avoid_: `commit()` di skrip; skrip yang tidak idempoten; ORM model versi baru untuk data yang belum dimigrasi
+
+**`_init_column`**:
+Saat `-u` menambah kolom di tabel berisi, baris lama diisi default field; tanpa default tetap NULL. Field compute tersimpan baru dihitung ulang; kolom field yang dihapus tidak di-drop (lesson 0044).
+
+**Backup Odoo (database + filestore)**:
+Database PostgreSQL + filestore (`data_dir/filestore/<db>`, isi lampiran). Zip Odoo (database manager, `odoo db dump`) = `dump.sql` + `filestore/` + `manifest.json`; `odoo db load` me-restore (`-n` = neutralize). Di produksi tanpa database manager: `pg_dump -Fc` dari container db + salin filestore (lesson 0044).
+
+**Neutralize**:
+`odoo neutralize -d <db>` (atau `odoo db load -n`) menjalankan `data/neutralize.sql` setiap addon: server email dimatikan, cron dimatikan (kecuali autovacuum), webhook dimatikan, `database.is_neutralized`. Wajib untuk salinan produksi yang dipakai menguji (lesson 0044).
+
+**OWL**:
+Framework komponen web client Odoo: komponen = kelas turunan `Component` (`@odoo/owl`) dengan template QWeb dan `setup()` (bukan constructor). Field di view digambar komponen dari registry `fields` (mis. `CharField`), `widget="..."` memilih kunci lain (lesson 0045).
+
+**Asset bundle**:
+Kumpulan file JS/CSS/XML yang dimuat bersama, didefinisikan di kunci `'assets'` manifest (`'web.assets_backend': ['addon/static/src/**/*']`). File di `static/src` otomatis jadi modul `@addon/path`; bundle di-minify dan digabung kecuali `?debug=assets` (lesson 0045).
+
+**`patch`**:
+`patch(objToPatch, extension)` dari `@web/core/utils/patch` mengubah objek/kelas di tempat; method ekstensi memanggil aslinya dengan `super`. Method instance → patch `Kelas.prototype`. Berlaku global, jadi batasi dengan syarat; kalau view milik sendiri, subclass + entri registry + `widget=` lebih sempit. ≤ 16: `patch(obj, "nama", {...})` + `this._super` (lesson 0045).

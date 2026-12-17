@@ -12,6 +12,7 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 |---|---|
 | `compose.yaml` | service `odoo` (`odoo:19.0-20261215`) dan `db` (`postgres:16`), untuk yang ingin mencoba |
 | `odoo.conf` | config server, di-mount ke `/etc/odoo/odoo.conf`; memuat koneksi database supaya `docker compose exec` juga tersambung (lesson 0007) |
+| `compose.prod.yaml`, `prod/` | versi **produksi** untuk dibaca (lesson 0043): image berisi addon, secret password database, `workers`, `proxy_mode`, nginx + HTTPS, database manager mati; petunjuk di `prod/README.md` |
 | `compose.debug.yaml`, `debug/` | opsional: Odoo di bawah debugpy + konfigurasi attach VS Code (lesson 0007) |
 | `m01-python/` | skrip Python kecil untuk modul 1 (dijalankan dengan `python3` biasa, tanpa Odoo) |
 | `m02-setup/` | snapshot akhir modul 2: `sinar_service` terpasang, masih tanpa model |
@@ -23,7 +24,8 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 | `m08-kustomisasi/` | snapshot akhir modul 8: `sinar_service` dari `m06-security/` (tidak berubah) + `sinar_sale` (field di `sale.order`/`account.move`/`product.template`/`sinar.service.request`, override `action_confirm`/`_action_confirm`/`_prepare_invoice`/`_get_invoice_grouping_keys`, view turunan form sales order, invoice, produk) + `sinar_stock` (link module `sale_stock` + `sinar_sale`: `_get_new_picking_values`, `_action_done` picking, view turunan form transfer) (lesson 0030–0033) |
 | `m09-workflow/` | snapshot akhir modul 9: `sinar_sale` dan `sinar_stock` dari `m08-kustomisasi/` (tidak berubah) + `sinar_service` dengan wizard "tutup servis" (`wizard/`, `TransientModel`), nomor dari `ir.sequence` dan cron pengingat garansi habis (`data/`, noupdate), data demo (`demo/`), `mail.thread` + activity + `<chatter/>`, dan route HTTP status servis (`controllers/`); folder `klien/` berisi skrip Python eksternal (XML-RPC dan JSON-2), bukan addon (lesson 0035–0038) |
 | `m10-report-testing/` | snapshot akhir modul 10: `sinar_stock` dan `klien/` dari `m09-workflow/` (tidak berubah) + `sinar_service` dengan report PDF tanda terima servis (`report/`: `ir.actions.report`, template QWeb, model `report.sinar_service.report_service_receipt`) dan test (`tests/`: `TransactionCase` + `Form` untuk logic modul 4, render report, jumlah query) + `sinar_sale` dengan report sales order turunan (nama proyek) dan test post_install untuk override modul 8; folder `latihan/` berisi potongan kode latihan N+1, bukan addon (lesson 0039–0041). Test ditulis tetapi belum dijalankan; perintahnya ada di lesson 0040 |
-| `m11-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
+| `m11-produksi/` | snapshot akhir modul 11: `sinar_sale`, `sinar_stock`, dan `klien/` dari `m10-report-testing/` (tidak berubah; `latihan/` modul 10 tidak ikut) + `sinar_service` versi `19.0.1.7.0` dengan field `closed_by_id`, migration script `migrations/19.0.1.7.0/post-fill_closed_by.py` yang mengisinya untuk permintaan lama, dan patch widget OWL di `static/src/` (bundle `web.assets_backend`) (lesson 0043–0045) |
+| `m12-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
 | `kasus/<addon>/` | satu addon kecil per kasus nyata (modul 12) |
 | `capstone-brief.md`, `capstone-solusi/` | brief capstone dan contoh solusinya (terpisah, buka setelah mencoba sendiri) |
 
@@ -38,7 +40,7 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 
 Butuh Docker dengan Compose. Image `odoo:19.0-20261215` tersedia untuk amd64 dan arm64v8 (dicek di Docker Hub 2026-12-17), jadi juga jalan di Mac Apple Silicon. Sumber image: [Docker Hub `odoo`](https://hub.docker.com/_/odoo) dan [Dockerfile 19.0](https://github.com/odoo/docker/blob/master/19.0/Dockerfile).
 
-1. Di `compose.yaml`, arahkan bind mount `./m02-setup:/mnt/extra-addons` ke snapshot yang ingin dicoba.
+1. Pilih snapshot dengan variabel `SNAPSHOT` (default `m02-setup`): `SNAPSHOT=m11-produksi docker compose up -d`, atau tulis `SNAPSHOT=m11-produksi` di file `.env` di folder ini supaya berlaku untuk semua perintah `docker compose` berikutnya. `compose.yaml` me-mount `./${SNAPSHOT:-m02-setup}` ke `/mnt/extra-addons` (interpolasi Compose, lesson 0043). Mengedit baris itu langsung juga boleh.
 2. Jalankan dari folder ini: `docker compose up -d`, lalu buka `http://localhost:8069` dan buat database lewat database manager (centang "Demo data" kalau lab membutuhkannya; sejak 18.3 data demo tidak dimuat secara default).
 3. `command: ["--", "--dev=all"]` meneruskan `--dev=all` ke `odoo`: entrypoint image menjalankan `odoo` dengan argumen sesudah `--` ([entrypoint.sh](https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh)).
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lesson 0032: field garansi di tab Sales form produk. Induk: product.product_template_form_view
+     (addons/product/views/product_views.xml 19.0, <group name="extra_info"> di <page name="sales">). Tab itu
+     disembunyikan addon product dan dimunculkan addon sale lewat position="attributes" (addons/sale/views/product_views.xml),
+     jadi sinar_sale yang depends 'sale' bisa menaruh field di sana. Kode lab belum dijalankan di Odoo. -->
+<odoo>
+    <record id="product_template_form_view_inherit_sinar_sale" model="ir.ui.view">
+        <field name="name">product.template.form.inherit.sinar_sale</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='extra_info']" position="inside">
+                <field name="sinar_warranty_months"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

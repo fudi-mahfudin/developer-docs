@@ -44,3 +44,20 @@ test("odoo lab: every .py compiles and every .xml parses", { skip: !hasPython &&
   const r = spawnSync("python3", ["-I", "-c", CHECK, ...all], { cwd: ROOT, encoding: "utf8" });
   assert.equal(r.status, 0, `sintaks lab rusak:\n${r.stdout}${r.stderr}`);
 });
+
+// Modul JS addon (static/src, lesson 0045) adalah modul ES native: cek sintaksnya dengan `node --check` atas salinan
+// .mjs (supaya import/export dibaca sebagai modul). Hanya parse; impor @web/... tidak di-resolve.
+const os = require("node:os");
+test("odoo lab: every .js parses as an ES module", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "odoo-lab-js-"));
+  try {
+    files(".js").forEach((f, i) => {
+      const copy = path.join(tmp, `${i}.mjs`);
+      fs.copyFileSync(f, copy);
+      const r = spawnSync(process.execPath, ["--check", copy], { encoding: "utf8" });
+      assert.equal(r.status, 0, `${path.relative(ROOT, f)}:\n${r.stderr}`);
+    });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

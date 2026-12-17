@@ -43,6 +43,21 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0001 aturan 9): dokumentasi 
 - [debugpy README](https://github.com/microsoft/debugpy/blob/main/README.md), [VS Code: Python debugging](https://code.visualstudio.com/docs/python/debugging), [paket `python3-debugpy` Ubuntu noble](https://packages.ubuntu.com/noble/python3-debugpy)
   Use for: kotak opsional debugpy di 0007 (`--listen 0.0.0.0:5678`, attach + `pathMappings`).
 
+### Produksi (modul Produksi)
+
+- [Odoo 19.0 docs: System configuration (source dokumentasi)](https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst)
+  Use for: server multi-thread vs prefork, rumus jumlah worker dan RAM, `proxy_mode`, contoh nginx (HTTPS, `/websocket`), `dbfilter`, `list_db`, keamanan database manager, backup harian (dicek 2026-12-17).
+- [Odoo 19.0 docs: Upgrade scripts (source dokumentasi)](https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst) dan [odoo/modules/migration.py](https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py)
+  Use for: `migrations/<versi>/{pre,post,end}-*.py`, `migrate(cr, version)`, kapan skrip dijalankan.
+- [odoo/cli/db.py](https://github.com/odoo/odoo/blob/19.0/odoo/cli/db.py), [odoo/service/db.py](https://github.com/odoo/odoo/blob/19.0/odoo/service/db.py), [odoo/cli/neutralize.py](https://github.com/odoo/odoo/blob/19.0/odoo/cli/neutralize.py)
+  Use for: `odoo db dump/load`, isi zip backup (`dump.sql`, `filestore`, `manifest.json`), neutralize.
+- [Odoo 19.0 docs: Assets](https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/assets.rst), [Patching code](https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/patching_code.rst), [Owl components](https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/owl_components.rst), [Javascript modules](https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_modules.rst), [Registries](https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/registries.rst)
+  Use for: kunci `'assets'`, `web.assets_backend`, modul native `@addon/path`, `patch` + `super`, registry `fields`.
+- [Docker Docs: Use Compose in production](https://docs.docker.com/compose/how-tos/production/), [Secrets in Compose](https://docs.docker.com/compose/how-tos/use-secrets/), [Interpolation](https://docs.docker.com/reference/compose-file/interpolation/)
+  Use for: beda file Compose dev dan produksi, secret di `/run/secrets`, `${SNAPSHOT:-m02-setup}`.
+- [nginx: ngx_http_core_module](https://nginx.org/en/docs/http/ngx_http_core_module.html) dan [PostgreSQL 16: pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html)
+  Use for: `client_max_body_size` (default 1m), format dump custom `-Fc`.
+
 ### Komunitas (OCA)
 
 - [Odoo Community Association (OCA) di GitHub](https://github.com/OCA)

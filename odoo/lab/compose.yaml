@@ -1,6 +1,10 @@
 # Lingkungan lab Odoo 19.0 (opsional, lihat README.md). Tidak dijalankan oleh penulis materi.
 # Tag bertanggal supaya bisa diulang: odoo:19.0-20261215 adalah tag terbaru per 2026-12-17 (amd64 dan arm64v8).
-# Ganti "./m02-setup" dengan snapshot modul yang ingin dicoba.
+# Snapshot yang di-mount dipilih dengan variabel SNAPSHOT (interpolasi Compose, lesson 0043); default m02-setup:
+#   SNAPSHOT=m11-produksi docker compose up -d
+# atau tulis SNAPSHOT=m11-produksi di file .env di folder ini (dibaca otomatis oleh docker compose).
+# Kalau SNAPSHOT diganti, perintah run/exec berikutnya juga perlu SNAPSHOT yang sama (atau pakai .env).
+# Versi produksi untuk dibaca: compose.prod.yaml.
 services:
   odoo:
     image: odoo:19.0-20261215
@@ -10,7 +14,7 @@ services:
       - "8069:8069"
     # Koneksi database ada di odoo.conf (db_host, db_user, db_password), jadi environment HOST/USER/PASSWORD tidak perlu.
     volumes:
-      - ./m02-setup:/mnt/extra-addons
+      - ./${SNAPSHOT:-m02-setup}:/mnt/extra-addons
       - ./odoo.conf:/etc/odoo/odoo.conf
       - odoo-data:/var/lib/odoo
     command: ["--", "--dev=all"]

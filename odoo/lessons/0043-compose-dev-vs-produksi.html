@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0043 · Compose dev vs produksi: --workers, proxy_mode, volume, secret, reverse proxy</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0043 · Odoo · Modul Produksi · ±20 menit + lab baca</div>
+  <h1>Compose dev vs produksi: --workers, proxy_mode, volume, secret, reverse proxy</h1>
+  <p class="subtitle">Addon CV Sinar Teknik sudah lengkap dan teruji. Sekarang addon itu harus jalan di server klien yang bisa diakses dari internet. <code>compose.yaml</code> lab dibuat untuk mengedit kode dengan nyaman, bukan untuk melayani user. Lesson ini membandingkan keduanya baris demi baris dan menjelaskan alasan setiap perbedaannya.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membaca <code>compose.prod.yaml</code> dan menjelaskan setiap bedanya dengan <code>compose.yaml</code> lab: kode di image, password dari secret (<code>PASSWORD_FILE</code>), port hanya di nginx, <code>workers</code> dan batasnya, <code>proxy_mode</code> dengan header <code>X-Forwarded-*</code>, <code>/websocket</code> ke port 8072, dan database manager yang dimatikan.
+</div>
+
+<p>Sebelumnya, di <a href="0042-review-kustomisasi-workflow.html">lesson 0042</a>: Review 5. Setup lab yang dipakai sejak <a href="0005-docker-compose-odoo.html">lesson 0005</a> adalah titik awal lesson ini.</p>
+
+<h2>1. Dua file, dua tujuan</h2>
+<p>Docs Docker Compose untuk produksi menyarankan beberapa perubahan: hapus bind mount kode aplikasi supaya kode tetap di dalam container, ubah port host, atur environment berbeda, dan pasang restart policy. Biasanya perubahan ini ditulis di file Compose tambahan.<sup class="cite"><a href="https://docs.docker.com/compose/how-tos/production/">[1]</a></sup> Lab ini memakai file produksi yang berdiri sendiri, <code>compose.prod.yaml</code>, supaya kedua file bisa dibandingkan berdampingan:</p>
+<table>
+  <tr><th>Hal</th><th><code>compose.yaml</code> (dev)</th><th><code>compose.prod.yaml</code></th></tr>
+  <tr><td>Kode addon</td><td>bind mount <code>./${SNAPSHOT:-m02-setup}</code></td><td>disalin ke image (<code>build</code>, <code>prod/Dockerfile</code>)</td></tr>
+  <tr><td>Mode server</td><td><code>--dev=all</code>, <code>workers = 0</code></td><td>tanpa <code>--dev</code>, <code>workers = 8</code></td></tr>
+  <tr><td>Password database</td><td>tertulis di <code>odoo.conf</code> dan environment</td><td>secret file, <code>PASSWORD_FILE</code></td></tr>
+  <tr><td>Port yang dipublikasikan</td><td>8069 dari Odoo</td><td>80/443 dari nginx saja</td></tr>
+  <tr><td>Database manager</td><td>aktif, <code>admin_passwd = admin</code></td><td><code>list_db = False</code>, <code>admin_passwd</code> kosong</td></tr>
+  <tr><td>Restart</td><td>tidak ada</td><td><code>restart: unless-stopped</code></td></tr>
+</table>
+<p><code>restart: unless-stopped</code> menjalankan ulang container apa pun exit code-nya, kecuali service sengaja dihentikan.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/services/#restart">[2]</a></sup> Kode di dalam image juga mengunci versi: image <code>sinar-odoo:19.0.1.7.0</code> selalu berisi addon versi itu, dan rollback cukup dengan menjalankan image lama. <code>prod/Dockerfile</code> menyalin addon ke <code>/opt/sinar-addons</code>, bukan ke <code>/mnt/extra-addons</code>. Path itu dideklarasikan sebagai <code>VOLUME</code> oleh image resmi,<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/Dockerfile#L92">[3]</a></sup> dan perubahan isi path VOLUME saat build hanya dipertahankan oleh BuildKit, tidak oleh builder lama.<sup class="cite"><a href="https://docs.docker.com/reference/dockerfile/#volume">[4]</a></sup></p>
+<p>File dev juga berubah sedikit. Snapshot yang di-mount kini dipilih dengan interpolasi <code>${SNAPSHOT:-m02-setup}</code>: nilai variabel <code>SNAPSHOT</code> kalau diisi, atau <code>m02-setup</code> kalau kosong.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/interpolation/">[5]</a></sup> Variabel itu bisa diberikan di depan perintah (<code>SNAPSHOT=m11-produksi docker compose up -d</code>) atau ditulis di file <code>.env</code> di samping <code>compose.yaml</code>, yang dibaca otomatis.<sup class="cite"><a href="https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/">[6]</a></sup> Kedua file memakai nama project berbeda (<code>name: sinar-prod</code>). Tanpa itu, nama project diambil dari nama folder, sehingga container dan volume dev dan produksi bisa tercampur.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/version-and-name/">[7]</a></sup></p>
+
+<h2>2. Secret: password tanpa ditulis di file config</h2>
+<p>Secret Compose adalah file yang dipasang di <code>/run/secrets/&lt;nama&gt;</code>, hanya di service yang memintanya. Docs Docker menyebut alasannya: environment variable terlihat oleh semua proses dan bisa ikut tercetak di log.<sup class="cite"><a href="https://docs.docker.com/compose/how-tos/use-secrets/">[8]</a></sup> Kedua image membaca password dari file itu. Image <code>postgres</code> menerima <code>POSTGRES_PASSWORD_FILE</code> sebagai pengganti <code>POSTGRES_PASSWORD</code>.<sup class="cite"><a href="https://github.com/docker-library/docs/blob/master/postgres/content.md#L107-L115">[9]</a></sup> <code>entrypoint.sh</code> image Odoo membaca <code>PASSWORD_FILE</code> ke variabel <code>PASSWORD</code>,<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L5-L7">[10]</a></sup> lalu menambahkan <code>--db_password</code> hanya kalau opsi itu <strong>tidak</strong> ada di <code>odoo.conf</code>.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L9-L32">[11]</a></sup> Pola yang sama dipakai contoh Compose di halaman Docker Hub <code>odoo</code>.<sup class="cite"><a href="https://github.com/docker-library/docs/blob/master/odoo/content.md#L144-L185">[12]</a></sup></p>
+<pre><code>services:
+  odoo:
+    build:
+      context: .
+      dockerfile: prod/Dockerfile
+    restart: unless-stopped
+    environment:
+      PASSWORD_FILE: /run/secrets/pg_password
+    secrets:
+      - pg_password
+    volumes:
+      - ./prod/odoo.conf:/etc/odoo/odoo.conf:ro
+      - odoo-data:/var/lib/odoo
+  # db: POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+secrets:
+  pg_password:
+    file: ./prod/secrets/pg_password.txt</code></pre>
+<p>Akibatnya, <code>prod/odoo.conf</code> sengaja tidak memuat koneksi database. Di lab, <code>db_host</code> dan kawan-kawannya ditulis di <code>odoo.conf</code> supaya <code>docker compose exec</code> (yang tidak lewat entrypoint) tetap tersambung (lesson 0007). Di produksi, cara itu ditukar dengan <code>docker compose -f compose.prod.yaml run --rm odoo -- …</code>. <code>run</code> membuat container baru lewat entrypoint, sehingga argumen koneksi ditambahkan lagi.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L34-L46">[13]</a></sup></p>
+
+<h2>3. <code>workers</code>: dari satu proses ke prefork</h2>
+<p>Docs 19.0 membedakan dua server bawaan. Server <strong>multi-thread</strong> adalah default, juga di container Docker: satu thread per request, nyaman untuk pengembangan, tetapi terbatas oleh GIL Python. Server <strong>multi-processing</strong> (prefork) untuk produksi dipilih dengan <code>--workers</code> bernilai bukan nol. Ia membuat sekumpulan proses worker HTTP, worker cron, dan satu worker berbasis event untuk live chat di port lain. Sebuah reaper memantau pemakaian sumber daya dan me-restart worker yang bermasalah.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L179-L206">[14]</a></sup> Di source, <code>workers</code> bukan nol memilih <code>PreforkServer</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1625-L1640">[15]</a></sup> Default opsinya 0, dan batas per worker diatur dengan <code>limit_memory_soft</code>/<code>limit_memory_hard</code>, <code>limit_time_cpu</code>/<code>limit_time_real</code>, dan <code>limit_request</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L463-L503">[16]</a></sup></p>
+<p>Patokan docs untuk jumlah worker: <code>(#CPU * 2) + 1</code> sebagai batas atas, cron juga butuh CPU, dan 1 worker kira-kira melayani 6 user bersamaan. Contohnya server 4 CPU dengan 60 user: 60 / 6 = 10 worker yang dibutuhkan, batasnya 9, jadi dipakai 8 worker HTTP + 1 cron, lalu beban CPU dipantau.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L208-L256">[17]</a></sup> Angka di <a href="../lab/prod/odoo.conf">prod/odoo.conf</a> diambil dari contoh itu:</p>
+<pre><code>proxy_mode = True
+workers = 8
+max_cron_threads = 1
+limit_memory_hard = 1677721600
+limit_memory_soft = 629145600
+limit_request = 8192
+limit_time_cpu = 600
+limit_time_real = 1200
+db_name = sinar
+dbfilter = ^sinar$
+list_db = False
+admin_passwd =</code></pre>
+<p>Dua hal yang terkait lesson sebelumnya. Report PDF butuh minimal dua worker: dengan <code>workers = 1</code>, Odoo menandai wkhtmltopdf tidak siap (lesson 0039). Test addon juga sebaiknya dijalankan dengan <code>--workers 0</code>: dalam mode workers, Odoo memperingatkan bahwa unit test bisa gagal.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1635-L1639">[18]</a></sup></p>
+
+<h2>4. Reverse proxy, <code>proxy_mode</code>, dan <code>/websocket</code></h2>
+<p>Odoo mengirim data login apa adanya, jadi deployment yang aman wajib memakai HTTPS. Docs memasang proxy (contohnya nginx) yang memegang sertifikat, mengalihkan HTTP ke HTTPS, dan meneruskan request ke Odoo. Di sisi Odoo, <code>proxy_mode</code> diaktifkan, dan hanya kalau Odoo memang di belakang reverse proxy.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L260-L272">[19]</a></sup> Dengan <code>proxy_mode</code> aktif dan header <code>X-Forwarded-Host</code> ada, Odoo memperbaiki data request dengan <code>ProxyFix</code> werkzeug untuk host, skema, dan IP klien,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2910-L2917">[20]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L188-L192">[21]</a></sup> sehingga URL yang dibuat Odoo memakai <code>https://</code> dan domain asli. Help opsi itu sendiri berbunyi "Only enable this when running behind a trusted web proxy!".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L270-L272">[22]</a></sup> Tanpa proxy, siapa pun bisa mengirim header <code>X-Forwarded-For</code> palsu.</p>
+<div class="flow">
+  <span class="box">browser :443</span><span class="arrow">→</span>
+  <span class="box">nginx (sertifikat, X-Forwarded-*)</span><span class="arrow">→</span>
+  <span class="box">odoo:8069 worker HTTP / odoo:8072 /websocket</span><span class="arrow">→</span>
+  <span class="box">db:5432</span>
+</div>
+<p>Dalam mode prefork, worker live chat (websocket) mendengarkan di <code>--gevent-port</code>, default 8072.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L266-L267">[23]</a></sup> Request berawalan <code>/websocket</code> harus diarahkan proxy ke port itu, sedangkan sisanya ke 8069.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L224-L232">[24]</a></sup> <a href="../lab/prod/nginx.conf">prod/nginx.conf</a> diturunkan dari contoh nginx di docs, dengan upstream diganti nama service Compose (<code>odoo:8069</code>, <code>odoo:8072</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L274-L358">[25]</a></sup> Di <code>compose.prod.yaml</code>, hanya nginx yang punya <code>ports</code>. Port tanpa IP host diikat ke <code>0.0.0.0</code> (semua interface) dan melewati firewall host,<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/workload-spec/#ports">[26]</a></sup> jadi Odoo dan PostgreSQL tidak dipublikasikan sama sekali. nginx menjangkau keduanya lewat jaringan internal Compose.</p>
+<p>Tiga opsi terakhir menutup database manager. <code>list_db = False</code> mematikan daftar database dan layar database manager, setelah <code>db_name</code> dan <code>dbfilter</code> hanya cocok dengan satu database.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L582-L586">[27]</a></sup> Docs sangat menyarankan database manager dimatikan di server yang terbuka ke internet.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L702-L744">[28]</a></sup> <code>admin_passwd</code> kosong membuat verifikasi master password selalu gagal, jadi operasi database manager ditolak walaupun layarnya terbuka.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L1041-L1052">[29]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> sehari setelah nginx dipasang, teknisi melapor bahwa foto unit dari ponsel gagal diunggah ke permintaan servis, padahal kemarin bisa. Log Odoo bersih, karena request-nya tidak pernah sampai ke Odoo. nginx menolak body request di atas <code>client_max_body_size</code>, yang default-nya 1m, dengan status 413, dan browser sering tidak menampilkan error itu dengan jelas.<sup class="cite"><a href="https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size">[30]</a></sup> Contoh nginx di docs Odoo tidak mengatur batas ini, sedangkan bagian Security docs menyarankan proxy membatasi ukuran request secara sengaja.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L601-L605">[31]</a></sup> <code>prod/nginx.conf</code> memakai <code>client_max_body_size 64m;</code>. Setiap kali menambah lapisan di depan Odoo, cek batas ukuran dan timeout-nya.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Compose produksi dan secret</h2>
+  <div class="quiz" data-bank-lesson="0043" data-bank-topic="prod-compose-prod" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Workers, proxy_mode, reverse proxy</h2>
+  <div class="quiz" data-bank-lesson="0043" data-bank-topic="prod-proxy-workers" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Apa yang berbeda di produksi</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0050.</p>
+  <blockquote>"Rekan Anda ingin memakai compose.yaml lab apa adanya di server klien. Jelaskan apa saja yang harus berbeda di compose produksi, dan kenapa." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Di lab, kode addon di-bind-mount dari folder host dan Odoo jalan dengan <code>--dev=all</code>. Itu cocok untuk mengedit, tetapi berbahaya di produksi: kode bisa berubah dari luar, dan mode dev membaca view dari file serta me-restart server. Di produksi, kode dimasukkan ke image lewat Dockerfile, jadi versi addon terkunci bersama image, dan tidak ada <code>--dev</code>. Password database tidak ditulis di <code>odoo.conf</code> atau environment, tetapi diambil dari secret Compose di <code>/run/secrets</code>: entrypoint Odoo membacanya lewat <code>PASSWORD_FILE</code>, image postgres lewat <code>POSTGRES_PASSWORD_FILE</code>. Odoo dan PostgreSQL tidak mempublikasikan port; hanya nginx di 80/443. Setiap service memakai <code>restart: unless-stopped</code>. Project diberi nama sendiri supaya volume tidak tercampur dengan lab. Filestore dan data PostgreSQL tetap di named volume, karena keduanya yang harus di-backup."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>kode di image (Dockerfile), bukan bind mount folder host?</li>
+      <li>tanpa <code>--dev</code> di produksi, dengan alasannya?</li>
+      <li>password dari secret (<code>PASSWORD_FILE</code> / <code>POSTGRES_PASSWORD_FILE</code>), bukan di <code>odoo.conf</code>?</li>
+      <li>hanya nginx yang mempublikasikan port; Odoo dan db tidak?</li>
+      <li><code>restart: unless-stopped</code> dan/atau nama project sendiri?</li>
+      <li>filestore dan data PostgreSQL di named volume (yang di-backup)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Satu request dari browser sampai worker</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Klien bertanya kenapa server Odoo-nya butuh nginx dan setting workers. Jelaskan peran nginx, proxy_mode, workers, dan port 8072 dalam satu alur request." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Browser hanya bicara HTTPS ke nginx. nginx memegang sertifikat, mengalihkan HTTP ke HTTPS, membatasi ukuran unggahan, lalu meneruskan request ke Odoo di jaringan internal dengan header <code>X-Forwarded-Host</code>, <code>-For</code>, dan <code>-Proto</code>. Karena <code>proxy_mode = True</code>, Odoo memakai header itu, jadi URL yang dibuat memakai https dan domain asli, dan log mencatat IP user, bukan IP nginx. Request biasa masuk ke salah satu worker HTTP di port 8069. Dengan <code>workers</code> lebih dari 0, Odoo memakai mode prefork: sejumlah proses worker HTTP, worker cron sebanyak <code>max_cron_threads</code>, dan satu proses gevent di port 8072 untuk koneksi panjang <code>/websocket</code>, yang di nginx diarahkan khusus ke 8072. Batas <code>limit_memory</code> dan <code>limit_time</code> membuat worker yang boros di-restart. Jumlah worker diperkirakan dari <code>(#CPU * 2) + 1</code> dan sekitar 6 user per worker, lalu dipantau."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>nginx: HTTPS/sertifikat dan redirect dari HTTP?</li>
+      <li>header <code>X-Forwarded-*</code> + <code>proxy_mode = True</code> (URL https, IP asli)?</li>
+      <li><code>workers</code> &gt; 0 = prefork: banyak proses worker HTTP?</li>
+      <li>worker cron (<code>max_cron_threads</code>) terpisah?</li>
+      <li><code>/websocket</code> ke proses gevent port 8072?</li>
+      <li>patokan jumlah worker atau <code>limit_memory</code>/<code>limit_time</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menyalakan compose produksi di mesin uji</h2>
+<p>File lengkap: <a href="../lab/compose.prod.yaml">compose.prod.yaml</a>, <a href="../lab/prod/Dockerfile">prod/Dockerfile</a>, <a href="../lab/prod/odoo.conf">prod/odoo.conf</a>, <a href="../lab/prod/nginx.conf">prod/nginx.conf</a>, dan petunjuknya di <a href="../lab/prod/README.md">prod/README.md</a>. Bandingkan dengan <a href="../lab/compose.yaml">compose.yaml</a> dev. Semua perintah dijalankan dari folder <code>odoo/lab/</code>. Lakukan di mesin uji, bukan server klien. Langkah 1 membuat password acak dengan perintah dari docs (ditambah <code>.decode()</code> supaya tidak tercetak sebagai <code>b'…'</code>),<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L736-L744">[32]</a></sup> lalu sertifikat disalin ke <code>prod/certs/</code>.</p>
+<pre><code>mkdir -p prod/secrets prod/certs
+python3 -c 'import base64, os; print(base64.b64encode(os.urandom(24)).decode())' &gt; prod/secrets/pg_password.txt
+
+docker compose -f compose.prod.yaml build odoo
+docker compose -f compose.prod.yaml run --rm odoo -- -d sinar -i sinar_service,sinar_sale,sinar_stock --stop-after-init
+docker compose -f compose.prod.yaml up -d
+docker compose -f compose.prod.yaml logs odoo | grep -E "running on|alive"</code></pre>
+<p>Perintah <code>run</code> membuat database <code>sinar</code> kalau belum ada (server Odoo membuat database kosong untuk setiap nama di <code>-d</code>/<code>db_name</code>),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/server.py#L101-L113">[33]</a></sup> lalu memasang tiga addon tanpa data demo, karena demo tidak dimuat secara default sejak 18.3<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L26-L35">[34]</a></sup> dan tidak boleh ada di server internet.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L571-L573">[35]</a></sup> Setelah <code>up</code>, log memperlihatkan proses prefork. Format pesannya dari source: <code>'HTTP service (werkzeug) running on %s:%s'</code>, <code>"Worker %s (%s) alive"</code>, dan <code>'Evented Service (longpolling) running on %s:%s'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1092-L1094">[36]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1312">[37]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L871">[38]</a></sup></p>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. PID, waktu, dan urutan baris akan berbeda; awalan log dipotong)</p>
+<pre class="output"><code>odoo.service.server: HTTP service (werkzeug) running on 0.0.0.0:8069
+odoo.service.server: Worker WorkerHTTP (24) alive
+odoo.service.server: Worker WorkerHTTP (25) alive
+...                  (delapan WorkerHTTP)
+odoo.service.server: Worker WorkerCron (32) alive
+odoo.service.server: Evented Service (longpolling) running on 0.0.0.0:8072</code></pre>
+<p>Delapan <code>WorkerHTTP</code> sesuai <code>workers = 8</code>, satu <code>WorkerCron</code> sesuai <code>max_cron_threads = 1</code>, dan proses gevent di 8072 yang hanya dijangkau nginx untuk <code>/websocket</code>. Dari host, <code>curl -I http://localhost:8069</code> gagal, karena port Odoo tidak dipublikasikan. <code>https://servis.sinarteknik.example</code> (domain fiktif, arahkan ke mesin uji lewat <code>/etc/hosts</code>) dilayani nginx. Untuk shell, gunakan <code>docker compose -f compose.prod.yaml run --rm odoo -- shell -d sinar</code>, bukan <code>exec</code>. Mengganti isi <code>pg_password.txt</code> setelah volume <code>db-data</code> dibuat tidak mengubah password di PostgreSQL. Image postgres memakai variabel itu hanya saat inisialisasi database pertama.<sup class="cite"><a href="https://github.com/docker-library/docs/blob/master/postgres/content.md#L51">[39]</a></sup></p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst">Dokumentasi Odoo 19.0, System configuration</a>, bagian "Builtin server", "HTTPS", dan "Security". ±20 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0044-migration-upgrade-backup.html">lesson 0044</a>: menaikkan versi addon, migration script yang mengisi field baru untuk data lama, upgrade di server ini, serta backup dan restore.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Produksi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://docs.docker.com/compose/how-tos/production/">[1] Docker Docs: Use Compose in production</a> ·
+  <a href="https://docs.docker.com/reference/compose-file/services/#restart">[2] Docker Docs: Compose services, restart</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/Dockerfile#L92">[3] odoo/docker 19.0: Dockerfile</a> ·
+  <a href="https://docs.docker.com/reference/dockerfile/#volume">[4] Docker Docs: Dockerfile reference, VOLUME</a> ·
+  <a href="https://docs.docker.com/reference/compose-file/interpolation/">[5] Docker Docs: Compose interpolation</a> ·
+  <a href="https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/">[6] Docker Docs: Set, use, and manage variables with interpolation</a> ·
+  <a href="https://docs.docker.com/reference/compose-file/version-and-name/">[7] Docker Docs: Version and name top-level elements</a> ·
+  <a href="https://docs.docker.com/compose/how-tos/use-secrets/">[8] Docker Docs: Manage secrets securely in Docker Compose</a> ·
+  <a href="https://github.com/docker-library/docs/blob/master/postgres/content.md#L107-L115">[9] Docker Hub postgres: Docker Secrets</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L5-L7">[10] odoo/docker 19.0: entrypoint.sh, PASSWORD_FILE</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L9-L32">[11] odoo/docker 19.0: entrypoint.sh, check_config</a> ·
+  <a href="https://github.com/docker-library/docs/blob/master/odoo/content.md#L144-L185">[12] Docker Hub odoo: Docker Compose examples</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L34-L46">[13] odoo/docker 19.0: entrypoint.sh, case</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L179-L206">[14] Odoo 19.0 docs: System configuration, Builtin server</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1625-L1640">[15] Odoo 19.0 source: service/server.py, start</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L463-L503">[16] Odoo 19.0 source: config.py, Multiprocessing options</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L208-L256">[17] Odoo 19.0 docs: System configuration, Worker number calculation</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1635-L1639">[18] Odoo 19.0 source: service/server.py, peringatan test di mode workers</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L260-L272">[19] Odoo 19.0 docs: System configuration, HTTPS</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L2910-L2917">[20] Odoo 19.0 source: http.py, proxy_mode</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L188-L192">[21] Odoo 19.0 source: http.py, ProxyFix</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L270-L272">[22] Odoo 19.0 source: config.py, --proxy-mode</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L266-L267">[23] Odoo 19.0 source: config.py, --gevent-port</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L224-L232">[24] Odoo 19.0 docs: System configuration, LiveChat</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L274-L358">[25] Odoo 19.0 docs: System configuration, contoh nginx</a> ·
+  <a href="https://docs.docker.com/reference/compose-file/workload-spec/#ports">[26] Docker Docs: Compose workload spec, ports</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L582-L586">[27] Odoo 19.0 docs: System configuration, Security</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L702-L744">[28] Odoo 19.0 docs: System configuration, Database Manager Security</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L1041-L1052">[29] Odoo 19.0 source: config.py, verify_admin_password</a> ·
+  <a href="https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size">[30] nginx docs: client_max_body_size</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L601-L605">[31] Odoo 19.0 docs: System configuration, Security (proxy)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L736-L744">[32] Odoo 19.0 docs: System configuration, Database Manager Security</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/server.py#L101-L113">[33] Odoo 19.0 source: cli/server.py, main</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L26-L35">[34] Odoo 19.0 docs: ORM changelog, 18.3</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L571-L573">[35] Odoo 19.0 docs: System configuration, Security (demo data)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1092-L1094">[36] Odoo 19.0 source: service/server.py, PreforkServer.start</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1312">[37] Odoo 19.0 source: service/server.py, Worker.start</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L871">[38] Odoo 19.0 source: service/server.py, GeventServer</a> ·
+  <a href="https://github.com/docker-library/docs/blob/master/postgres/content.md#L51">[39] Docker Hub postgres: Environment Variables (warning)</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0042-review-kustomisasi-workflow.html" rel="prev">← 0042 · Review 5: Kustomisasi app standar + Workflow &amp; integrasi</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0044-migration-upgrade-backup.html" rel="next">0044 · Versi manifest, migration script pre/post, upgrade, backup/restore →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0043.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

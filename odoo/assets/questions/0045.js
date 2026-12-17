@@ -1,0 +1,77 @@
+// Soal lesson 0045 (track Odoo, modul Produksi): OWL (komponen = kelas + template QWeb, setup, props field widget),
+// asset bundle (kunci 'assets', web.assets_backend, glob, static/src otomatis jadi modul native, ?debug=assets,
+// depends web), registry fields, patch (prototype vs kelas, super di method, cakupan global), subclass + widget baru,
+// patch ≤ 16 (nama patch + this._super).
+// Sumber: docs 19.0 frontend/owl_components.rst, assets.rst, javascript_modules.rst, patching_code.rst, registries.rst,
+// framework_overview.rst; addons/web/static/src/core/utils/patch.js, views/fields/char/char_field.js,
+// addons/web/__manifest__.py, odoo/addons/base/models/ir_asset.py 19.0; addons/web/static/src/core/utils/patch.js 16.0.
+// Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "prod-asset-bundle": "Produksi: OWL dan asset bundle",
+  "prod-owl-patch": "Produksi: patch komponen OWL",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0045-01", lesson: "0045", topic: "prod-owl-patch", type: "mc",
+    prompt: "Anda ingin mengubah method <code>parse</code> milik komponen <code>CharField</code> untuk semua instance-nya. Panggilan mana yang benar di Odoo 19.0?",
+    options: {
+      a: "patch(CharField, { parse(value) { … } }) pada kelasnya secara langsung",
+      b: "patch(CharField, \"sinar\", { parse(value) { … } }) dengan nama patch",
+      c: "patch(CharField.prototype, { parse(value) { … } }) pada prototype milik kelas",
+      d: "CharField.parse = function (value) { … } menimpa method secara langsung",
+    },
+    answer: "c",
+    explain: "Docs 19.0 patching_code.rst, Patching a javascript class: method instance ada di prototype; patch kelas langsung hanya mengubah properti static. Bentuk dengan nama patch (string) adalah API ≤ 16; di 19.0 patch.js melempar error kalau argumen kedua string." },
+  { id: "0045-02", lesson: "0045", topic: "prod-asset-bundle", type: "mc",
+    prompt: "File <code>sinar_service/static/src/serial_number_field_patch.js</code> sudah ditulis, tetapi tidak pernah dimuat di web client. Apa yang paling mungkin kurang?",
+    options: {
+      a: "Kunci 'assets' berisi bundle web.assets_backend di dalam file __manifest__.py",
+      b: "Baris from . import static di file __init__.py milik addon",
+      c: "Record ir.ui.view yang memanggil file itu lewat tag script",
+      d: "Komentar header @odoo-module wajib di baris pertama setiap file",
+    },
+    answer: "a",
+    explain: "Docs 19.0 assets.rst: bundle didefinisikan di kunci 'assets' manifest, nama bundle → daftar file (glob boleh); web.assets_backend = kode web client. File di static/src otomatis diproses sebagai modul native (javascript_modules.rst), jadi header @odoo-module tidak wajib. static/ bukan paket Python." },
+  { id: "0045-03", lesson: "0045", topic: "prod-owl-patch", type: "mc",
+    prompt: "Field <code>serial_number</code> ada di form milik addon Anda sendiri, dan Anda ingin perilaku huruf besar hanya di field itu. Pendekatan mana yang paling bersih?",
+    options: {
+      a: "Patch CharField.prototype tanpa syarat, lalu biarkan berlaku untuk semua field",
+      b: "Subclass CharField, daftarkan di registry fields, pakai widget= di view",
+      c: "Salin seluruh file char_field.js ke addon lalu ubah isinya langsung",
+      d: "Tambahkan onchange Python yang mengembalikan nilai huruf besar setiap ketik",
+    },
+    answer: "b",
+    explain: "char_field.js 19.0: widget didaftarkan dengan registry.category(\"fields\").add(\"char\", charField). Subclass + entri registry baru (mis. sinar_serial) berlaku hanya di field yang memakai widget=\"sinar_serial\". Patch CharField.prototype berlaku untuk semua field Char/Text; pakai hanya kalau view-nya tidak bisa diubah, dan batasi dengan syarat." },
+  { id: "0045-04", lesson: "0045", topic: "prod-asset-bundle", type: "mc",
+    prompt: "Error JavaScript di browser menunjuk ke baris di file bundle yang sudah di-minify dan sulit dibaca. Apa yang membantu menemukan file asli penyebabnya?",
+    options: {
+      a: "Menjalankan -u web supaya semua bundle dibuat ulang dari awal",
+      b: "Menambah workers supaya bundle dikirim per file, bukan digabung lagi",
+      c: "Menghapus seluruh filestore supaya cache attachment bundle ikut dibersihkan semua",
+      d: "Membuka UI dengan ?debug=assets: bundle tidak di-minify, ada source map",
+    },
+    answer: "d",
+    explain: "Docs 19.0 framework_overview.rst, Assets mode: dengan debug=assets bundle tidak lagi di-minify dan source map dibuat. Assets.rst: tanpa mode itu file JS diproses, di-minify, dan digabung menjadi attachment." },
+  { id: "0045-oral-1", lesson: "0045", topic: "prod-owl-patch", type: "oral",
+    prompt: "\"Tulis kode: patch <code>CharField</code> supaya field <code>serial_number</code> di model <code>sinar.service.request</code> otomatis menjadi huruf besar di form, tanpa mengubah field lain. Sertakan baris manifest yang memuatnya.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "// sinar_service/static/src/serial_number_field_patch.js\nimport { patch } from \"@web/core/utils/patch\";\nimport { CharField } from \"@web/views/fields/char/char_field\";\n\npatch(CharField.prototype, {\n    parse(value) {\n        const parsed = super.parse(value);\n        if (this.props.record.resModel === \"sinar.service.request\" && this.props.name === \"serial_number\") {\n            return parsed.toUpperCase();\n        }\n        return parsed;\n    },\n});\n\n# __manifest__.py\n'depends': ['base', 'product', 'mail', 'web'],\n'assets': {'web.assets_backend': ['sinar_service/static/src/**/*']},",
+    checklist: [
+      "import patch dari @web/core/utils/patch dan CharField dari modulnya?",
+      "patch(CharField.prototype, ...), bukan kelas?",
+      "method biasa parse(value) yang memanggil super.parse?",
+      "syarat model (resModel) dan nama field (props.name)?",
+      "kunci 'assets' dengan web.assets_backend di manifest?",
+      "server tetap menormalkan (patch hanya kenyamanan UI) atau alternatif subclass + widget?",
+    ] },
+  { id: "0045-oral-2", lesson: "0045", topic: "prod-asset-bundle", type: "oral",
+    prompt: "\"Jelaskan kepada rekan backend bagaimana file JS di addon sampai ke browser: dari folder static/src, manifest, sampai komponen OWL yang tampil di form.\" (90 detik)",
+    sample: "File JS addon ditaruh di static/src. Manifest punya kunci 'assets' yang memetakan nama bundle ke daftar file; untuk web client bundle-nya web.assets_backend, dan glob seperti sinar_service/static/src/**/* boleh. Saat bundle diminta, Odoo membaca bagian assets dari manifest semua addon terpasang sesuai urutan dependensi, mengubah file di static/src dari modul ES native menjadi modul Odoo bernama @addon/path, me-minify dan menggabungkannya menjadi satu attachment yang di-cache browser lewat checksum. Di browser, form view menggambar setiap field dengan komponen OWL yang dicari di registry fields, misalnya CharField untuk Char. Komponen OWL adalah kelas dengan template QWeb dan method setup; karena itu ia bisa di-patch atau di-subclass. Untuk debug, ?debug=assets mematikan minify dan menambah source map. Karena memakai bundle dan modul web, addon menyebut web di depends.",
+    checklist: [
+      "file di static/src + kunci 'assets' di manifest?",
+      "bundle web.assets_backend untuk web client?",
+      "diproses jadi modul @addon/path, di-minify dan digabung?",
+      "field digambar komponen OWL dari registry fields?",
+      "komponen = kelas + template QWeb + setup (bisa di-patch/subclass)?",
+      "?debug=assets untuk debug, atau depends web?",
+    ] },
+]);

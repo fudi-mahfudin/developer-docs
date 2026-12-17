@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Form + action wizard tutup servis (lesson 0035). Kode lab belum dijalankan di Odoo.
+     Pola: addons/sale/wizard/sale_make_invoice_advance_views.xml (19.0). Docs 19.0: backend/actions.rst
+     (Bindings, Window Actions: target), user_interface/view_architectures.rst (button special, footer).
+     File ini dimuat SEBELUM views/service_request_views.xml: tombol form mereferensikan action di bawah. -->
+<odoo>
+    <record id="sinar_service_close_wizard_view_form" model="ir.ui.view">
+        <field name="name">sinar.service.close.wizard.form</field>
+        <field name="model">sinar.service.close.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Tutup servis">
+                <group>
+                    <field name="request_ids" widget="many2many_tags" readonly="1"/>
+                    <field name="date_closed"/>
+                    <field name="resolution" placeholder="Apa yang diperiksa, diganti, dan hasil uji akhir"/>
+                </group>
+                <!-- footer: tombol dialog. special="cancel" menutup tanpa memanggil server. -->
+                <footer>
+                    <button name="action_close" type="object" string="Tutup servis" class="btn-primary"
+                            data-hotkey="q"/>
+                    <button string="Batal" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- target new = dialog. binding_*: muncul di menu Action pada list permintaan (pilih banyak, tutup sekaligus). -->
+    <record id="sinar_service_close_wizard_action" model="ir.actions.act_window">
+        <field name="name">Tutup servis</field>
+        <field name="res_model">sinar.service.close.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="model_sinar_service_request"/>
+        <field name="binding_view_types">list</field>
+    </record>
+</odoo>

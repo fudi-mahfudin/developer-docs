@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Menu (lesson 0020): root (app) → level pertama → menu action. File ini dimuat paling akhir karena
+     memakai action dari file view (convert.py _tag_menuitem memanggil env.ref(action) saat dimuat).
+     Docs 19.0: backend/data.rst (Shortcuts, menuitem). Kode lab belum dijalankan di Odoo.
+     groups= pada menu (lesson 0024) = visibilitas, bukan keamanan: user tanpa group tetap bisa membaca
+     model lewat RPC kalau ACL-nya mengizinkan. -->
+<odoo>
+    <menuitem id="sinar_service_menu_root" name="Servis" sequence="40"
+              groups="sinar_service.group_sinar_service_technician">
+        <menuitem id="sinar_service_menu_operations" name="Operasional" sequence="10">
+            <!-- Tanpa name: nama menu diambil dari nama action ("Permintaan servis"). -->
+            <menuitem id="sinar_service_request_menu" action="sinar_service_request_action" sequence="10"/>
+        </menuitem>
+        <menuitem id="sinar_service_menu_config" name="Konfigurasi" sequence="90"
+                  groups="sinar_service.group_sinar_service_manager">
+            <menuitem id="sinar_service_tag_menu" action="sinar_service_tag_action" sequence="10"/>
+        </menuitem>
+    </menuitem>
+</odoo>

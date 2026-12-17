@@ -1,0 +1,3 @@
+# Jangan commit secret dan sertifikat produksi (lesson 0043).
+secrets/
+certs/

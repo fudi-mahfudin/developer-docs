@@ -1,0 +1,65 @@
+# Compose PRODUKSI untuk dibaca (lesson 0043), dibandingkan dengan compose.yaml (dev). Tidak dijalankan oleh penulis
+# materi. Langkah menyiapkan secret dan sertifikat: prod/README.md. Dari folder ini:
+#   docker compose -f compose.prod.yaml up -d --build
+# Beda utama dengan compose.yaml:
+# - kode addon dimasukkan ke image (prod/Dockerfile), bukan bind mount folder host; tanpa --dev;
+# - password database dari secret (file), bukan tertulis di odoo.conf atau environment;
+# - Odoo tidak mempublikasikan port; hanya nginx (reverse proxy + HTTPS) yang menerima koneksi dari luar;
+# - workers, proxy_mode, batas memori/waktu, dan database manager mati diatur di prod/odoo.conf;
+# - restart: unless-stopped supaya container hidup lagi setelah crash atau reboot host.
+# Nama project sendiri: tanpa ini, project = nama folder ("lab"), sama dengan compose.yaml, sehingga container dan
+# volume (odoo-data, db-data) dev dan produksi tercampur kalau dijalankan dari folder yang sama.
+name: sinar-prod
+
+services:
+  odoo:
+    build:
+      context: .
+      dockerfile: prod/Dockerfile
+    image: sinar-odoo:19.0.1.7.0
+    depends_on:
+      - db
+    restart: unless-stopped
+    # Tanpa "ports": port 8069/8072 hanya terjangkau dari jaringan internal Compose (oleh nginx).
+    # Tanpa "command": CMD image ["odoo"] → entrypoint.sh menambah --db_host/--db_port/--db_user/--db_password untuk
+    # opsi yang tidak ada di odoo.conf. PASSWORD_FILE: entrypoint membaca password dari file ini.
+    environment:
+      PASSWORD_FILE: /run/secrets/pg_password
+    secrets:
+      - pg_password
+    volumes:
+      - ./prod/odoo.conf:/etc/odoo/odoo.conf:ro
+      - odoo-data:/var/lib/odoo
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    # Image postgres membaca POSTGRES_PASSWORD_FILE (varian _FILE) saat database pertama kali dibuat.
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+      POSTGRES_DB: postgres
+    secrets:
+      - pg_password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+  nginx:
+    image: nginx:1.30
+    restart: unless-stopped
+    depends_on:
+      - odoo
+    # Satu-satunya port yang dipublikasikan. Tanpa IP host, Docker mengikat ke 0.0.0.0 (semua interface).
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./prod/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./prod/certs:/etc/nginx/certs:ro
+
+# Isi file menjadi /run/secrets/pg_password di service yang memintanya (odoo dan db). File-nya TIDAK di-commit.
+secrets:
+  pg_password:
+    file: ./prod/secrets/pg_password.txt
+
+volumes:
+  odoo-data:
+  db-data:

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Template QWeb tanda terima servis (lesson 0039). Kode lab belum dijalankan di Odoo.
+     Pola dua template seperti sale.report_saleorder (addons/sale/report/ir_actions_report_templates.xml 19.0):
+     template utama memanggil template dokumen dengan t-lang supaya setiap tanda terima dicetak dalam bahasa
+     pelanggan; web.external_layout memberi kop dan kaki halaman company (addons/web/views/report_templates.xml).
+     docs dan unit_history berasal dari report/service_receipt.py. -->
+<odoo>
+    <template id="report_service_receipt_document">
+        <t t-call="web.external_layout">
+            <!-- Baca ulang record dengan bahasa pelanggan (field yang diterjemahkan, mis. nama produk). -->
+            <t t-set="doc" t-value="doc.with_context(lang=doc.partner_id.lang)"/>
+            <t t-set="address">
+                <div t-field="doc.partner_id"
+                     t-options='{"widget": "contact", "fields": ["address", "name", "phone"], "no_marker": True}'/>
+            </t>
+            <div class="page">
+                <h2>Tanda Terima Servis <span t-field="doc.name"/></h2>
+                <div class="row mb-4" id="informations">
+                    <div class="col" name="informations_date">
+                        <strong>Tanggal masuk</strong>
+                        <div t-field="doc.date_request"/>
+                    </div>
+                    <div class="col" name="informations_product">
+                        <strong>Produk</strong>
+                        <div t-field="doc.product_id"/>
+                    </div>
+                    <div class="col" name="informations_serial">
+                        <strong>Nomor seri</strong>
+                        <div t-field="doc.serial_number"/>
+                    </div>
+                    <div class="col" name="informations_warranty">
+                        <strong>Garansi</strong>
+                        <div t-if="doc.under_warranty">Ya, sampai <span t-field="doc.warranty_end"/></div>
+                        <div t-else="">Tidak</div>
+                    </div>
+                </div>
+                <p><strong>Keluhan:</strong> <span t-field="doc.subject"/></p>
+                <p t-if="unit_history.get(doc.id)">
+                    Unit ini sudah <t t-out="unit_history.get(doc.id)"/> kali masuk servis sebelumnya.
+                </p>
+                <table class="table table-sm" t-if="doc.line_ids" name="service_lines">
+                    <thead>
+                        <tr><th>Suku cadang</th><th class="text-end">Jumlah</th><th class="text-end">Subtotal</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="doc.line_ids" t-as="line">
+                            <td><span t-field="line.product_id"/></td>
+                            <td class="text-end"><span t-field="line.quantity"/></td>
+                            <td class="text-end">
+                                <span t-field="line.price_subtotal"
+                                      t-options='{"widget": "monetary", "display_currency": doc.company_id.currency_id}'/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p name="total">
+                    <strong>Perkiraan biaya:</strong>
+                    <span t-field="doc.cost"
+                          t-options='{"widget": "monetary", "display_currency": doc.company_id.currency_id}'/>
+                </p>
+                <!-- manager_note sengaja tidak dicetak: field ber-groups, teknisi yang mencetak akan kena AccessError. -->
+                <div class="row mt-5" name="signatures">
+                    <div class="col-6">Diterima oleh,<br/><br/><br/><span t-field="doc.user_id"/></div>
+                    <div class="col-6">Pelanggan,<br/><br/><br/><span t-field="doc.partner_id.name"/></div>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- Template utama: id-nya = report_name di action. html_container memuat aset CSS report. -->
+    <template id="report_service_receipt">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="sinar_service.report_service_receipt_document" t-lang="doc.partner_id.lang"/>
+            </t>
+        </t>
+    </template>
+</odoo>

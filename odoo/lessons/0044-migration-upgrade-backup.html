@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0044 · Versi manifest, migration script pre/post, upgrade, backup/restore</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0044 · Odoo · Modul Produksi · ±20 menit + lab baca</div>
+  <h1>Versi manifest, migration script pre/post, upgrade, backup/restore</h1>
+  <p class="subtitle">Klien CV Sinar Teknik minta satu kolom baru: siapa yang menutup setiap permintaan servis. Untuk permintaan baru, itu cukup satu baris kode. Masalahnya ada pada ratusan permintaan yang sudah selesai sebelum upgrade. Lesson ini membahas cara Odoo meng-upgrade addon di database yang sudah berisi data, kapan Anda perlu migration script, dan backup yang wajib ada sebelum semua itu.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menaikkan versi addon dengan benar, menulis migration script <code>pre</code>/<code>post</code> di <code>migrations/&lt;versi&gt;/</code> dan menjelaskan kapan Odoo menjalankannya, meng-upgrade addon dengan <code>-u</code> di server, serta mem-backup dan me-restore database beserta filestore (<code>odoo db dump</code>/<code>odoo db load</code>, <code>pg_dump</code>, <code>neutralize</code>).
+</div>
+
+<p>Sebelumnya, di <a href="0043-compose-dev-vs-produksi.html">lesson 0043</a>: compose produksi, tempat upgrade dan backup lesson ini dijalankan.</p>
+
+<h2>1. Versi manifest dan <code>-u</code></h2>
+<p>Versi addon ditulis di <code>'version'</code> manifest. Odoo menormalkannya dengan <code>adapt_version</code>: versi 2–3 bagian diberi awalan seri, jadi <code>1.7.0</code> menjadi <code>19.0.1.7.0</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L550-L566">[1]</a></sup> Track ini menulis versi lengkap sejak awal. Di model <code>ir.module.module</code>, versi di disk disimpan di field <code>installed_version</code> (label "Latest Version"), sedangkan versi yang terpasang di database disimpan di <code>latest_version</code> (label "Installed Version"). Komentar di source sendiri menandainya "Incorrect field names !!".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_module.py#L286-L291">[2]</a></sup></p>
+<p>Menaikkan versi di manifest <strong>tidak</strong> meng-upgrade apa pun. Restart server tidak mengubah database. "Update Apps List" hanya menghitung modul yang versi di disk-nya lebih baru.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_module.py#L818-L821">[3]</a></sup> Yang meng-upgrade adalah <code>-u sinar_service</code> (atau tombol Upgrade). Odoo memuat model baru, membuat atau mengubah kolom, memuat ulang file data, lalu menulis <code>latest_version</code> baru.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L266-L271">[4]</a></sup> Versi tetap perlu dinaikkan karena dua alasan: versi itu yang menentukan migration script mana yang dijalankan, dan backup mencatat versi setiap addon.</p>
+
+<h2>2. Yang dikerjakan Odoo sendiri, dan yang tidak</h2>
+<p>Saat <code>-u</code> menambah kolom untuk field tersimpan di tabel yang sudah berisi, Odoo memanggil <code>_init_column</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1149-L1159">[5]</a></sup> <code>_init_column</code> mengisi baris lama dengan <strong>default</strong> field. Tanpa default, baris lama dibiarkan NULL.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3143-L3166">[6]</a></sup> Field compute tersimpan yang baru ditandai untuk dihitung di semua record lama.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3228-L3245">[7]</a></sup> Sebaliknya, field yang dihapus dari kode tidak menghapus kolomnya. Odoo hanya melepas constraint NOT NULL-nya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3115-L3120">[8]</a></sup> Jadi:</p>
+<table>
+  <tr><th>Perubahan</th><th>Data lama</th><th>Perlu skrip?</th></tr>
+  <tr><td>Field baru dengan default</td><td>diisi default</td><td>tidak</td></tr>
+  <tr><td>Field compute tersimpan baru</td><td>dihitung ulang</td><td>tidak</td></tr>
+  <tr><td>Field baru, nilai lama dari data lain (<code>closed_by_id</code>)</td><td>NULL</td><td><code>post</code></td></tr>
+  <tr><td>Ganti nama field</td><td>tertinggal di kolom lama, kolom baru kosong</td><td><code>pre</code></td></tr>
+</table>
+
+<h2>3. Migration script: lokasi, fase, dan kapan jalan</h2>
+<p>Docs menyebutnya <em>upgrade script</em>: file Python berisi fungsi <code>migrate(cr, version)</code>. <code>cr</code> adalah cursor database, dan <code>version</code> adalah versi addon yang terpasang. Path-nya <code>$module/migrations/$version/{pre,post,end}-*.py</code>, dengan <code>$version</code> = versi lengkap. Folder <code>upgrades/</code> juga diterima. Skrip hanya jalan saat addon di-update, dan versi folder harus lebih tinggi dari versi terpasang serta tidak lebih tinggi dari versi baru.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst#L5-L37">[9]</a></sup> Ada tiga fase per addon dan versi: <code>pre</code> sebelum addon dimuat, <code>post</code> sesudah addon dan dependensinya dimuat dan di-update, dan <code>end</code> sesudah semua addon selesai. Di dalam satu fase, file dijalankan urut leksikal.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst#L85-L106">[10]</a></sup></p>
+<div class="flow">
+  <span class="box">pre-*.py (kolom lama masih ada)</span><span class="arrow">→</span>
+  <span class="box">model baru dimuat, kolom dibuat, data XML dimuat</span><span class="arrow">→</span>
+  <span class="box">post-*.py</span><span class="arrow">→</span>
+  <span class="box">addon lain …</span><span class="arrow">→</span>
+  <span class="box">end-*.py</span>
+</div>
+<p>Di source, <code>MigrationManager</code> hanya mengumpulkan skrip addon berstatus <code>to upgrade</code>. Pemanggilan <code>pre</code> terjadi sebelum kode addon dimuat, dan <code>post</code> sesudah <code>init_models</code> dan <code>load_data</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L172-L232">[11]</a></sup> Fungsi <code>compare</code> memeriksa versi terpasang &lt; versi folder ≤ versi manifest.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py#L192-L209">[12]</a></sup> <code>exec_script</code> menerima tanda tangan <code>(cr, version)</code> atau <code>(_cr, _version)</code> saja, mencatat <code>'module %(addon)s: Running upgrade %(fmt_version)s %(name)s'</code>, lalu memanggil <code>migrate</code>. Modul skrip diberi nama <code>odoo.upgrade.&lt;addon&gt;.&lt;versi&gt;.&lt;file&gt;</code>, dan nama itu ikut menjadi nama logger-nya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py#L218-L253">[13]</a></sup> Skrip <code>post</code> untuk <code>closed_by_id</code>:</p>
+<pre><code># sinar_service/migrations/19.0.1.7.0/post-fill_closed_by.py
+import logging
+
+_logger = logging.getLogger(__name__)
+
+
+def migrate(cr, version):
+    cr.execute("""
+        UPDATE sinar_service_request
+           SET closed_by_id = COALESCE(user_id, write_uid)
+         WHERE state = 'done' AND closed_by_id IS NULL
+    """)
+    _logger.info("sinar_service %s -&gt; 19.0.1.7.0: closed_by_id diisi untuk %s permintaan selesai",
+                 version, cr.rowcount)</code></pre>
+<p>Skrip itu memakai SQL, bukan ORM: satu <code>UPDATE</code> untuk semua baris, tanpa memicu compute, tracking, atau chatter. Kondisi <code>closed_by_id IS NULL</code> membuatnya idempoten, jadi aman kalau dijalankan ulang. <code>cr.rowcount</code> mencatat jumlah baris yang diubah, pola yang sama dengan contoh docs. Contoh kedua di docs memakai <code>odoo.upgrade.util</code>, yang berasal dari paket terpisah dan tidak termasuk di image.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst#L51-L83">[14]</a></sup> Kalau butuh ORM, buat environment sendiri: <code>env = api.Environment(cr, SUPERUSER_ID, {})</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L64-L67">[15]</a></sup> Ingat bahwa kode model yang dipakai skrip ikut berubah di versi berikutnya. Mengganti nama field butuh <code>pre</code>, karena di fase <code>post</code> kolom baru sudah dibuat kosong:</p>
+<pre><code># sinar_service/migrations/19.0.1.8.0/pre-rename_manager_note.py (contoh, tidak ada di lab)
+def migrate(cr, version):
+    cr.execute("ALTER TABLE sinar_service_request RENAME COLUMN manager_note TO internal_note")</code></pre>
+
+<h2>4. Backup dan restore</h2>
+<p>Satu database Odoo terdiri dari dua bagian: database PostgreSQL dan <strong>filestore</strong> (isi lampiran) di <code>data_dir/filestore/&lt;nama database&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L1035-L1036">[16]</a></sup> Docs menyarankan backup harian keduanya ke server arsip yang tidak bisa diakses dari server itu sendiri.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L650-L651">[17]</a></sup> Backup format zip dari Odoo berisi <code>dump.sql</code> (hasil <code>pg_dump --no-owner</code>), folder <code>filestore</code>, dan <code>manifest.json</code> yang mencatat versi Odoo, versi PostgreSQL, serta <code>latest_version</code> setiap addon.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/db.py#L268-L309">[18]</a></sup> Format yang sama dibuat oleh database manager dan oleh perintah <code>odoo db</code>, yaitu "Command-line version of the database manager", dengan subcommand <code>dump</code>, <code>load</code>, <code>duplicate</code>, <code>rename</code>, dan <code>drop</code>. <code>odoo db load -n</code> me-restore lalu langsung menetralkan database, dan secara default membuat UUID baru (<code>--move</code> untuk mempertahankannya).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/db.py#L28-L150">[19]</a></sup></p>
+<p>Di produksi (lesson 0043), database manager mati, dan <code>exec</code> tidak tahu password database. Jadi database di-dump dari container <code>db</code>, dan filestore disalin terpisah:</p>
+<pre><code>docker compose -f compose.prod.yaml exec -T db pg_dump -U odoo -Fc sinar &gt; backup/sinar.dump
+docker compose -f compose.prod.yaml cp odoo:/var/lib/odoo/filestore/sinar backup/filestore-sinar</code></pre>
+<p><code>-Fc</code> adalah format custom <code>pg_dump</code>, yang di-restore dengan <code>pg_restore</code>.<sup class="cite"><a href="https://www.postgresql.org/docs/16/app-pgdump.html">[20]</a></sup> <code>-T</code> mematikan pseudo-TTY supaya output biner tidak rusak.<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/exec/">[21]</a></sup> Saat me-restore filestore, ingat bahwa file yang disalin ke container dengan <code>cp</code> dimiliki root,<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/container/cp/">[22]</a></sup> sedangkan Odoo berjalan sebagai user <code>odoo</code>. Kembalikan kepemilikannya dengan <code>docker compose exec -u root odoo chown -R odoo: /var/lib/odoo/filestore/&lt;db&gt;</code>.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> untuk menguji upgrade, developer me-restore backup produksi ke server staging lalu pulang. Malamnya, cron pengingat garansi (lesson 0036) di staging membuat activity, dan antrean email staging mengirim notifikasi ke pelanggan sungguhan, karena server email produksi ikut ter-restore. Restore untuk pengujian harus selalu <strong>dinetralkan</strong>. <code>odoo neutralize -d sinar_staging</code> (atau <code>odoo db load -n</code>) menjalankan <code>data/neutralize.sql</code> setiap addon terpasang.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/neutralize.py#L14-L50">[23]</a></sup> Versi addon <code>base</code> menonaktifkan semua server email dan menghapus kredensialnya, memasang server email dummy, menonaktifkan semua cron kecuali autovacuum, mematikan webhook, dan menandai <code>database.is_neutralized</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/neutralize.sql#L1-L33">[24]</a></sup>
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Versi, migration script, upgrade</h2>
+  <div class="quiz" data-bank-lesson="0044" data-bank-topic="prod-migration" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Backup, restore, neutralize</h2>
+  <div class="quiz" data-bank-lesson="0044" data-bank-topic="prod-backup-restore" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: ganti nama field tanpa kehilangan data</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0050.</p>
+  <blockquote>"Tulis kode: sinar_service 19.0.1.8.0 mengganti nama field <code>manager_note</code> menjadi <code>internal_note</code>. Tulis migration script yang menjaga isinya, sebutkan path file dan fase yang Anda pilih, dan jelaskan kenapa bukan fase lain." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code># sinar_service/migrations/19.0.1.8.0/pre-rename_manager_note.py
+import logging
+
+_logger = logging.getLogger(__name__)
+
+
+def migrate(cr, version):
+    cr.execute("""
+        ALTER TABLE sinar_service_request
+        RENAME COLUMN manager_note TO internal_note
+    """)
+    _logger.info("manager_note -&gt; internal_note (dari %s)", version)</code></pre>
+    <p>"Saya memilih fase <code>pre</code>, karena skrip ini harus jalan sebelum model versi baru dimuat. Kalau ditunda ke <code>post</code>, Odoo sudah membuat kolom <code>internal_note</code> yang kosong, dan kolom <code>manager_note</code> yang lama tidak dihapus, sehingga datanya tertinggal di kolom yatim. Nama folder sama dengan versi baru di manifest, 19.0.1.8.0. Sesudah backup, saya jalankan <code>-u sinar_service</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>path <code>migrations/19.0.1.8.0/</code> (versi lengkap, sama dengan manifest)?</li>
+      <li>nama file berawalan <code>pre-</code>?</li>
+      <li>fungsi <code>migrate(cr, version)</code> dengan <code>cr.execute</code> SQL?</li>
+      <li><code>ALTER TABLE ... RENAME COLUMN</code> (bukan ORM)?</li>
+      <li>alasan <code>pre</code>: kolom baru belum dibuat; kolom lama tidak dihapus Odoo?</li>
+      <li>naikkan versi manifest, <code>-u</code>, dan backup sebelum upgrade?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Prosedur upgrade di server klien</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan prosedur Anda untuk meng-upgrade addon di server produksi klien, dari backup sampai server kembali melayani user, termasuk cara menguji restore." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Pertama backup: database dan filestore, karena lampiran ada di filestore. Di lab cukup satu perintah, <code>odoo db dump</code>, yang membuat zip berisi <code>dump.sql</code>, filestore, dan <code>manifest.json</code>. Di produksi database manager dimatikan (<code>list_db = False</code>), jadi saya memakai <code>pg_dump</code> dari container db dan menyalin folder <code>filestore/sinar</code>. Backup disalin ke tempat lain. Lalu saya menguji restore ke database staging, misalnya dengan <code>odoo db load -n</code>, yang sekaligus menetralkan database supaya cron dan email mati, dan menjalankan <code>-u</code> di staging lebih dulu. Kalau aman, di produksi: build image baru, stop service odoo supaya tidak ada user yang menulis, jalankan <code>-u sinar_service --stop-after-init</code> lewat <code>docker compose run</code>, cek baris <code>Running upgrade</code> dan error di log, lalu <code>up -d</code> lagi. Kalau gagal, restore backup dan jalankan image lama."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>backup database DAN filestore?</li>
+      <li>alat: <code>odoo db dump</code> (zip) atau <code>pg_dump</code> + salin filestore?</li>
+      <li>uji restore ke staging lebih dulu?</li>
+      <li>neutralize di staging (cron/email mati)?</li>
+      <li>stop odoo, <code>run -u ... --stop-after-init</code>, lalu <code>up</code> lagi?</li>
+      <li>cek log upgrade dan rencana rollback (restore + image lama)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Backup, uji upgrade di staging, lalu upgrade</h2>
+<p>File lengkap: <a href="../lab/m11-produksi/sinar_service/__manifest__.py">sinar_service/__manifest__.py</a> (versi 19.0.1.7.0), <a href="../lab/m11-produksi/sinar_service/models/service_request.py">models/service_request.py</a> (<code>closed_by_id</code>, diisi di <code>action_done</code>), <a href="../lab/m11-produksi/sinar_service/migrations/19.0.1.7.0/post-fill_closed_by.py">migrations/19.0.1.7.0/post-fill_closed_by.py</a>, dan <a href="../lab/m11-produksi/sinar_service/tests/test_service_request.py">tests/test_service_request.py</a> (test <code>closed_by_id</code>). Lab memakai <code>compose.yaml</code> dev dan database <code>sinar</code> dari modul sebelumnya, yang masih berisi sinar_service 19.0.1.6.0. Di dev, <code>odoo.conf</code> memuat koneksi database, jadi <code>odoo db</code> jalan lewat <code>exec</code> maupun <code>run</code>. Server dihentikan sebelum kode m11 dipakai, karena database yang belum di-upgrade tidak punya kolom <code>closed_by_id</code> yang dicari kode baru.</p>
+<pre><code># 1. backup (server lama masih jalan), lalu salin ke luar container
+docker compose exec odoo odoo db dump sinar /var/lib/odoo/sinar-19.0.1.6.0.zip
+docker compose cp odoo:/var/lib/odoo/sinar-19.0.1.6.0.zip ./
+
+# 2. hentikan server, pakai kode m11, restore ke staging (dinetralkan), uji upgrade di sana
+docker compose stop odoo
+echo SNAPSHOT=m11-produksi &gt; .env
+docker compose run --rm odoo -- db load -n sinar_staging /var/lib/odoo/sinar-19.0.1.6.0.zip
+docker compose run --rm odoo -- -d sinar_staging -u sinar_service --stop-after-init
+
+# 3. aman di staging: upgrade database sinar, lalu nyalakan lagi
+docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init
+docker compose up -d</code></pre>
+<p>Di log langkah 2 dan 3, cari baris dari <code>exec_script</code> dan dari skrip itu sendiri. Nama logger skrip adalah nama modulnya, <code>odoo.upgrade.sinar_service.19.0.1.7.0.post-fill_closed_by</code>, dan penanda fase <code>post</code> berbentuk <code>[&lt;versi&gt;&gt;]</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py#L223-L253">[25]</a></sup></p>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Awalan log dipotong; jumlah baris bergantung pada data Anda)</p>
+<pre class="output"><code>odoo.modules.loading: Loading module sinar_service (12/34)
+odoo.modules.migration: module sinar_service: Running upgrade [19.0.1.7.0&gt;] post-fill_closed_by
+odoo.upgrade.sinar_service.19.0.1.7.0.post-fill_closed_by: sinar_service 19.0.1.6.0 -&gt; 19.0.1.7.0: closed_by_id diisi untuk 7 permintaan selesai</code></pre>
+<p>Lalu periksa hasilnya di <code>docker compose exec odoo odoo shell -d sinar</code>:</p>
+<pre><code>env['ir.module.module'].search([('name', '=', 'sinar_service')]).latest_version
+env['sinar.service.request'].search_count([('state', '=', 'done'), ('closed_by_id', '=', False)])</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; dapat diturunkan dari kode: versi manifest dan kondisi UPDATE di skrip)</p>
+<pre class="output"><code>'19.0.1.7.0'
+0</code></pre>
+<p>Hitungan 0 mengikuti dari skrip: semua permintaan <code>done</code> yang kosong diisi, dan <code>user_id</code> atau <code>write_uid</code> selalu ada untuk record yang pernah ditulis. Jalankan <code>-u</code> sekali lagi dan baris <code>Running upgrade</code> tidak muncul, karena versi terpasang sudah 19.0.1.7.0. Di server produksi urutannya sama, dengan perintah dari lesson 0043: backup (<code>pg_dump</code> + filestore), <code>build</code>, <code>stop odoo</code>, <code>run --rm odoo -- -d sinar -u sinar_service --stop-after-init</code>, lalu <code>up -d odoo</code> (lihat <a href="../lab/prod/README.md">prod/README.md</a>).</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst">Dokumentasi Odoo 19.0, Upgrade scripts</a>, dan docstring <code>MigrationManager</code> di <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py">odoo/modules/migration.py</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0045-owl-asset-dan-patch.html">lesson 0045</a>: sisi browser. Mengenal OWL, asset bundle, dan patch widget sederhana untuk field nomor seri.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Produksi") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L550-L566">[1] Odoo 19.0 source: modules/module.py, adapt_version</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_module.py#L286-L291">[2] Odoo 19.0 source: ir_module.py, installed_version dan latest_version</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_module.py#L818-L821">[3] Odoo 19.0 source: ir_module.py, update_list</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L266-L271">[4] Odoo 19.0 source: modules/loading.py, akhir upgrade addon</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1149-L1159">[5] Odoo 19.0 source: orm/fields.py, update_db_notnull</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3143-L3166">[6] Odoo 19.0 source: orm/models.py, _init_column</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3228-L3245">[7] Odoo 19.0 source: orm/models.py, _auto_init</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3115-L3120">[8] Odoo 19.0 source: orm/models.py, _check_removed_columns</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst#L5-L37">[9] Odoo 19.0 docs: Upgrade scripts</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst#L85-L106">[10] Odoo 19.0 docs: Upgrade scripts, Phases</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L172-L232">[11] Odoo 19.0 source: modules/loading.py, load_module_graph</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py#L192-L209">[12] Odoo 19.0 source: modules/migration.py, compare</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py#L218-L253">[13] Odoo 19.0 source: modules/migration.py, exec_script</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/upgrades/upgrade_scripts.rst#L51-L83">[14] Odoo 19.0 docs: Upgrade scripts, contoh</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L64-L67">[15] Odoo 19.0 source: orm/environments.py, Environment.__new__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L1035-L1036">[16] Odoo 19.0 source: config.py, filestore</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/administration/on_premise/deploy.rst#L650-L651">[17] Odoo 19.0 docs: System configuration, Security (backup)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/db.py#L268-L309">[18] Odoo 19.0 source: service/db.py, dump_db</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/db.py#L28-L150">[19] Odoo 19.0 source: cli/db.py</a> ·
+  <a href="https://www.postgresql.org/docs/16/app-pgdump.html">[20] PostgreSQL 16 docs: pg_dump</a> ·
+  <a href="https://docs.docker.com/reference/cli/docker/compose/exec/">[21] Docker Docs: docker compose exec</a> ·
+  <a href="https://docs.docker.com/reference/cli/docker/container/cp/">[22] Docker Docs: docker container cp</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/neutralize.py#L14-L50">[23] Odoo 19.0 source: cli/neutralize.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/neutralize.sql#L1-L33">[24] Odoo 19.0 source: base/data/neutralize.sql</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/migration.py#L223-L253">[25] Odoo 19.0 source: modules/migration.py, exec_script</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0043-compose-dev-vs-produksi.html" rel="prev">← 0043 · Compose dev vs produksi: --workers, proxy_mode, volume, secret, reverse proxy</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0045-owl-asset-dan-patch.html" rel="next">0045 · Mengenal OWL: asset bundle dan patch widget sederhana →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0044.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>
