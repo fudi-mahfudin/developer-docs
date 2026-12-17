@@ -13,9 +13,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests } = require("./_module.js");
+const { od, moduleTests, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Kustomisasi app standar";
@@ -53,71 +52,9 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 
 const LAB = path.join(ROOT, "odoo", "lab");
 const SNAP = path.join(LAB, "m08-kustomisasi");
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 
-// Baca satu addon tanpa Odoo: manifest, kelas model (bisa beberapa kelas per _inherit), method, dan record XML.
-const PARSE = `
-import ast, json, sys, pathlib
-import xml.etree.ElementTree as ET
-addon = pathlib.Path(sys.argv[1])
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return "<expr>"
-manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
-classes = []
-for f in sorted((addon / "models").glob("*.py")):
-    src = f.read_text()
-    for node in ast.parse(src).body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        attrs, flds, methods = {}, {}, {}
-        for st in node.body:
-            if isinstance(st, ast.FunctionDef):
-                calls = [ast.unparse(n.func) for n in ast.walk(st) if isinstance(n, ast.Call)]
-                rets = [n for n in ast.walk(st) if isinstance(n, ast.Return)]
-                methods[st.name] = {
-                    "args": [a.arg for a in st.args.args],
-                    "decorators": [ast.unparse(d) for d in st.decorator_list],
-                    "calls": calls,
-                    "returns": [ast.unparse(r.value) if r.value is not None else None for r in rets],
-                    "src": ast.get_source_segment(src, st),
-                }
-            elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
-                name, v = st.targets[0].id, st.value
-                if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                    flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                                  "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
-                elif name.startswith("_"):
-                    attrs[name] = lit(v)
-        attrs.update(fields=flds, methods=methods, file=f.name, cls=node.name)
-        classes.append(attrs)
-views = []
-for rel in manifest.get("data", []):
-    p = addon / rel
-    if not (p.exists() and rel.endswith(".xml")):
-        views.append({"file": rel, "exists": p.exists()})
-        continue
-    root = ET.parse(p).getroot()
-    for el in root.iter("record"):
-        fields_ = {}
-        for fld in el.findall("field"):
-            if fld.get("type") == "xml":
-                fields_[fld.get("name")] = "".join(ET.tostring(c, encoding="unicode") for c in fld)
-            else:
-                fields_[fld.get("name")] = fld.get("ref") or fld.get("eval") or (fld.text or "").strip()
-        views.append({"file": rel, "exists": True, "id": el.get("id"), "model": el.get("model"), "fields": fields_})
-print(json.dumps({"manifest": manifest, "classes": classes, "views": views}))
-`;
-const cache = {};
-const addon = name => {
-  if (!cache[name]) {
-    const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(SNAP, name)], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    cache[name] = JSON.parse(r.stdout);
-  }
-  return cache[name];
-};
+// Satu addon dibaca tanpa Odoo (parseAddon di _module.js): kelas model (bisa beberapa kelas per _inherit), method, record XML.
+const addon = name => parseAddon(path.join(SNAP, name), { folders: ["models"] });
 // Kelas yang meng-extend model standar: _inherit tanpa _name (docs ORM 19.0, "Extension").
 const ext = (name, model) => {
   const found = addon(name).classes.filter(c => !c._name && (c._inherit === model || (Array.isArray(c._inherit) && c._inherit.length === 1 && c._inherit[0] === model)));
@@ -125,7 +62,7 @@ const ext = (name, model) => {
   return found[0];
 };
 const view = (name, id) => {
-  const v = addon(name).views.find(x => x.id === id);
+  const v = addon(name).data.flatMap(d => d.records || []).find(x => x.id === id);
   assert.ok(v, `${name}: view ${id} belum ada`);
   return v;
 };
@@ -167,7 +104,7 @@ test("manifests: sinar_sale depends on sale and sinar_service, sinar_stock is a 
     assert.equal(m.license, "LGPL-3");
     assert.notEqual(m.application, true, "addon kustomisasi bukan aplikasi baru");
   });
-  [addon("sinar_sale"), addon("sinar_stock")].forEach(a => a.views.forEach(v => assert.ok(v.exists, `${v.file} ada di 'data' tapi file-nya tidak ada`)));
+  [addon("sinar_sale"), addon("sinar_stock")].forEach(a => a.data.forEach(d => assert.ok(d.exists, `${d.file} ada di 'data' tapi file-nya tidak ada`)));
   // Tidak ada model baru (_name), jadi tidak ada ACL baru.
   ["sinar_sale", "sinar_stock"].forEach(a => assert.ok(addon(a).classes.every(c => !c._name), `${a}: hanya extend, tanpa model baru`));
 });
@@ -175,7 +112,7 @@ test("manifests: sinar_sale depends on sale and sinar_service, sinar_stock is a 
 // Lesson 0030: _inherit tanpa _name menambah field ke model yang sama (tabel sama), satu file per model.
 test("sinar_sale extends sale.order, account.move, product.template and sinar.service.request in place", { skip }, () => {
   const so = ext("sinar_sale", "sale.order");
-  assert.equal(so.file, "sale_order.py");
+  assert.equal(so.file, "models/sale_order.py");
   assert.equal(so.fields.sinar_needs_installation.type, "Boolean");
   assert.equal(so.fields.sinar_project_name.type, "Char");
   assert.equal(so.fields.sinar_project_name.kwargs.copy, undefined, "Char ikut disalin saat duplikat quotation (default copy=True)");

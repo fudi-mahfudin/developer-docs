@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests, outputBlocks } = require("./_module.js");
+const { od, moduleTests, outputBlocks, skipNoPython } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Python untuk Odoo";
@@ -41,7 +41,6 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 
 const LAB = path.join(ROOT, "odoo", "lab", "m01-python");
 const SCRIPTS = fs.existsSync(LAB) ? fs.readdirSync(LAB).filter(f => f.endsWith(".py")).sort() : [];
-const hasPython = !spawnSync("python3", ["--version"]).error;
 
 // Label output sungguhan: <p class="output-label">Output (hasil sungguhan): <code>python3 m01-python/NAMA.py</code></p>
 const realOutputs = () => Object.keys(LESSONS).flatMap(n => outputBlocks(od.readLesson(n))
@@ -57,7 +56,7 @@ test("modul Python: every lesson shows the real output of a lab script, and ever
 });
 
 // -B: jangan tulis __pycache__ ke odoo/lab/. Tidak memakai -I karena skrip paket mengimpor folder di sebelahnya.
-test("modul Python: the hasil sungguhan output equals what python3 prints", { skip: !hasPython && "python3 tidak ada" }, () => {
+test("modul Python: the hasil sungguhan output equals what python3 prints", { skip: skipNoPython }, () => {
   realOutputs().forEach(o => {
     const r = spawnSync("python3", ["-B", "-E", "-s", path.join(LAB, o.script)], { cwd: LAB, encoding: "utf8" });
     assert.equal(r.status, 0, `${o.script} gagal:\n${r.stderr}`);

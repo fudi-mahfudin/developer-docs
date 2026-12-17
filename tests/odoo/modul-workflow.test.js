@@ -11,9 +11,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests } = require("./_module.js");
+const { od, moduleTests, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Workflow & integrasi";
@@ -53,77 +52,12 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 const LAB = path.join(ROOT, "odoo", "lab");
 const SNAP = path.join(LAB, "m09-workflow");
 const ADDON = path.join(SNAP, "sinar_service");
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 
-// Baca sinar_service tanpa Odoo: manifest, kelas Python di models/, wizard/, controllers/ (atribut, field, method
-// dengan decorator, panggilan, dan source), record XML (juga di dalam <data>), dan baris CSV ACL.
-const PARSE = `
-import ast, csv, json, sys, pathlib
-import xml.etree.ElementTree as ET
-addon = pathlib.Path(sys.argv[1])
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return "<expr>"
-manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
-classes = []
-for folder in ("models", "wizard", "controllers"):
-    for f in sorted((addon / folder).glob("*.py")):
-        src = f.read_text()
-        for node in ast.parse(src).body:
-            if not isinstance(node, ast.ClassDef):
-                continue
-            attrs, flds, methods = {}, {}, {}
-            for st in node.body:
-                if isinstance(st, ast.FunctionDef):
-                    methods[st.name] = {
-                        "args": [a.arg for a in st.args.args],
-                        "decorators": [ast.unparse(d) for d in st.decorator_list],
-                        "calls": [ast.unparse(n.func) for n in ast.walk(st) if isinstance(n, ast.Call)],
-                        "src": ast.get_source_segment(src, st),
-                    }
-                elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
-                    name, v = st.targets[0].id, st.value
-                    if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                        flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                                      "kwargs": {k.arg: (lit(k.value) if not isinstance(k.value, ast.Lambda) else ast.unparse(k.value)) for k in v.keywords}}
-                    elif name.startswith("_"):
-                        attrs[name] = lit(v)
-            attrs.update(fields=flds, methods=methods, folder=folder, file=f.name, cls=node.name,
-                         bases=[ast.unparse(b) for b in node.bases])
-            classes.append(attrs)
-data = []
-for kind in ("data", "demo"):
-    for rel in manifest.get(kind, []):
-        p = addon / rel
-        entry = {"kind": kind, "file": rel, "exists": p.exists()}
-        if p.exists() and rel.endswith(".xml"):
-            root = ET.parse(p).getroot()
-            entry["noupdate"] = root.get("noupdate")
-            recs = []
-            for el in root.iter("record"):
-                fields_ = {}
-                for fld in el.findall("field"):
-                    if fld.get("type") == "xml":
-                        fields_[fld.get("name")] = "".join(ET.tostring(c, encoding="unicode") for c in fld)
-                    else:
-                        fields_[fld.get("name")] = fld.get("ref") or fld.get("eval") or (fld.text or "").strip()
-                recs.append({"id": el.get("id"), "model": el.get("model"), "fields": fields_})
-            entry["records"] = recs
-        elif p.exists() and rel.endswith(".csv"):
-            entry["rows"] = list(csv.DictReader(p.open()))
-        data.append(entry)
-print(json.dumps({"manifest": manifest, "classes": classes, "data": data}))
-`;
-let cache;
-const addon = () => {
-  if (!cache) {
-    const r = spawnSync("python3", ["-I", "-c", PARSE, ADDON], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    cache = JSON.parse(r.stdout);
-  }
-  return cache;
-};
+// sinar_service dibaca tanpa Odoo (parseAddon di _module.js): kelas Python di models/, wizard/, controllers/, record
+// XML (juga di dalam <data>) dan baris CSV ACL dari 'data' dan 'demo'. Lambda ditulis ulang sebagai source-nya.
+const addon = () => parseAddon(ADDON, {
+  folders: ["models", "wizard", "controllers"], kinds: ["data", "demo"], expr: src => src.startsWith("lambda") ? src : "<expr>",
+});
 const cls = name => {
   const c = addon().classes.find(x => x._name === name);
   assert.ok(c, `kelas _name = '${name}' belum ada`);
@@ -204,7 +138,7 @@ test("close wizard: TransientModel with ACL, defaults from active_ids, closes th
   assert.ok(m, `${REQ}.${name} belum ada`);
   assert.ok(m.calls.includes("self.action_done"), `${name}: lewat action_done (cek akses + teknisi)`);
   assert.ok(m.calls.some(c => /\.message_post$/.test(c)), `${name}: catat di chatter`);
-  const acl = addon().data.find(x => x.file === "security/ir.model.access.csv").rows;
+  const acl = addon().data.find(x => x.file === "security/ir.model.access.csv").table;
   ["technician", "manager"].forEach(g => assert.ok(acl.some(r => r["model_id:id"] === "model_sinar_service_close_wizard"
     && r["group_id:id"] === `group_sinar_service_${g}` && r.perm_create === "1"), `ACL wizard untuk ${g}`));
 });

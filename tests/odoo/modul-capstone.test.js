@@ -11,10 +11,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { draw, seededRandom } = require("../../assets/bank.js");
 const { ROOT, assertCitesNumbered } = require("../helpers.js");
-const { od, outputBlocks, labLinks, decode } = require("./_module.js");
+const { od, outputBlocks, labLinks, decode, between, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 const NUM = "0051";
 const FILE = "0051-capstone-armada-pengiriman.html";
@@ -31,13 +30,6 @@ const HEADS = ["<h2>1. Brief klien", "<h2>2. Latihan desain di kertas", "<h2>3. 
   "<h2>4. Walkthrough solusi", "<h2>5. Di lapangan", "<h2>6. Uji modul Kasus nyata"];
 
 const html = () => od.read(`lessons/${FILE}`);
-const between = (s, from, to) => {
-  const a = s.indexOf(from);
-  const b = to ? s.indexOf(to, a + 1) : s.length;
-  return a < 0 || b < 0 ? "" : s.slice(a, b);
-};
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 
 // --- Index, nav, kicker --------------------------------------------------------------------------------------------
 
@@ -173,77 +165,8 @@ test("0051 states the pass rule and how Kasus nyata results become learning reco
 
 // --- Addon solusi ----------------------------------------------------------------------------------------------------
 
-const PARSE = `
-import ast, csv, json, sys, pathlib
-import xml.etree.ElementTree as ET
-addon = pathlib.Path(sys.argv[1])
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return ast.unparse(x)
-manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
-classes = []
-for f in sorted(addon.rglob("*.py")):
-    if f.name == "__manifest__.py":
-        continue
-    src = f.read_text()
-    for node in ast.parse(src).body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        attrs, flds, methods = {}, {}, {}
-        for st in node.body:
-            if isinstance(st, ast.FunctionDef):
-                methods[st.name] = {"decorators": [ast.unparse(d) for d in st.decorator_list],
-                                    "src": ast.get_source_segment(src, st)}
-            elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
-                name, v = st.targets[0].id, st.value
-                if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                    flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                                  "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
-                elif isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "models":
-                    attrs[name] = {"call": v.func.attr, "args": [lit(a) for a in v.args]}
-                elif name.startswith("_"):
-                    attrs[name] = lit(v)
-        attrs.update(fields=flds, methods=methods, file=str(f.relative_to(addon)), cls=node.name,
-                     bases=[ast.unparse(b) for b in node.bases])
-        classes.append(attrs)
-data, acl = [], []
-for rel in manifest.get("data", []):
-    p = addon / rel
-    entry = {"file": rel, "exists": p.exists()}
-    if p.exists() and rel.endswith(".xml"):
-        root = ET.parse(p).getroot()
-        recs, tpls, menus = [], [], []
-        for el in root.iter("record"):
-            fields_ = {}
-            for fld in el.findall("field"):
-                if fld.get("name") == "arch":
-                    fields_["arch"] = "".join(ET.tostring(c, encoding="unicode") for c in fld)
-                else:
-                    fields_[fld.get("name")] = fld.get("ref") or fld.get("eval") or (fld.text or "").strip()
-            recs.append({"id": el.get("id"), "model": el.get("model"), "fields": fields_})
-        for el in root.iter("template"):
-            tpls.append({"id": el.get("id"), "arch": "".join(ET.tostring(c, encoding="unicode") for c in el)})
-        for el in root.iter("menuitem"):
-            menus.append(dict(el.attrib))
-        noupdate = [el.get("id") for d in root.iter("data") if d.get("noupdate") == "1" for el in d.iter("record")]
-        entry.update(records=recs, templates=tpls, menus=menus, noupdate=noupdate)
-    if p.exists() and rel.endswith(".csv"):
-        acl = list(csv.DictReader(p.open()))
-    data.append(entry)
-tests_init = addon / "tests" / "__init__.py"
-tests = sorted(p.name for p in (addon / "tests").glob("test_*.py")) if (addon / "tests").exists() else []
-print(json.dumps({"manifest": manifest, "classes": classes, "data": data, "acl": acl, "tests": tests,
-                  "tests_init": tests_init.read_text() if tests_init.exists() else None}))
-`;
-let parsed;
-const addon = () => {
-  if (!parsed) {
-    const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(SOLUSI, ADDON)], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    parsed = JSON.parse(r.stdout);
-  }
-  return parsed;
-};
+// Addon dibaca tanpa Odoo (parseAddon di _module.js); nilai non-literal ditulis ulang sebagai source-nya.
+const addon = () => parseAddon(path.join(SOLUSI, ADDON), { expr: src => src });
 const cls = name => {
   const c = addon().classes.find(x => x._name === name || (x._inherit === name && !x._name));
   assert.ok(c, `kelas ${name} belum ada`);
@@ -374,7 +297,7 @@ test("Security: dispatcher group, per-group ACL, global multi-company rules (nou
   assert.equal(g.model, "res.groups");
   assert.match(g.fields.implied_ids, /stock\.group_stock_user/);
   assert.equal(rec(g.fields.privilege_id).model, "res.groups.privilege");
-  const acl = addon().acl;
+  const acl = addon().data.filter(d => d.table).map(d => d.table).pop() || [];
   const row = (model, group) => {
     const r = acl.find(a => a["model_id:id"] === model && a["group_id:id"] === group);
     assert.ok(r, `ACL ${model} ${group}`);
@@ -385,7 +308,7 @@ test("Security: dispatcher group, per-group ACL, global multi-company rules (nou
   assert.equal(row("model_sinar_delivery_trip", "group_sinar_dispatcher"), "1111");
   assert.equal(row("model_sinar_delivery_vehicle", "stock.group_stock_user"), "1000");
   assert.equal(row("model_sinar_delivery_vehicle", "stock.group_stock_manager"), "1111");
-  const noupdate = addon().data.flatMap(d => d.noupdate || []);
+  const noupdate = addon().data.flatMap(d => d.noupdate_ids || []);
   ["sinar_delivery_trip_comp_rule", "sinar_delivery_vehicle_comp_rule"].forEach(id => {
     const r = rec(id);
     assert.equal(r.model, "ir.rule");
@@ -412,7 +335,7 @@ test("Report and sequence: surat jalan PDF per trip, numbered by an ir.sequence 
   const seq = rec("seq_sinar_delivery_trip");
   assert.equal(seq.model, "ir.sequence");
   assert.equal(seq.fields.code, "sinar.delivery.trip");
-  assert.ok(addon().data.flatMap(d => d.noupdate || []).includes("seq_sinar_delivery_trip"));
+  assert.ok(addon().data.flatMap(d => d.noupdate_ids || []).includes("seq_sinar_delivery_trip"));
 });
 
 test("Tests: imported from tests/__init__.py, cover K3–K5, access rights and the report, without commit", { skip }, () => {

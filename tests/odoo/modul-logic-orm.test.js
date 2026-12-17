@@ -7,9 +7,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { ROOT, assertCitesNumbered } = require("../helpers.js");
-const { od, moduleTests, labLinks } = require("./_module.js");
+const { od, moduleTests, labLinks, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Logic ORM";
@@ -43,57 +42,12 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 const LAB = path.join(ROOT, "odoo", "lab");
 const SNAP = path.join(LAB, "m04-logic-orm");
 const ADDON = path.join(SNAP, "sinar_service");
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 
-// Baca setiap kelas model di models/*.py dengan ast (tanpa menjalankan kode):
-// - atribut _xxx: literal, atau panggilan models.Constraint/Index/UniqueIndex → { call, args };
-// - field `nama = fields.Tipe(...)` → { type, args, kwargs } (lambda/nama non-literal → "<expr>");
-// - method → { decorators: ["api.depends('a', 'b')", ...], calls_super, raises: [nama exception], src }.
-const PARSE = `
-import ast, json, sys, pathlib
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return "<expr>"
-out = {}
-for f in sorted(pathlib.Path(sys.argv[1]).glob("*.py")):
-    src = f.read_text()
-    for node in ast.parse(src).body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        attrs, flds, methods = {}, {}, {}
-        for st in node.body:
-            if isinstance(st, ast.FunctionDef):
-                methods[st.name] = {
-                    "decorators": [ast.unparse(d) for d in st.decorator_list],
-                    "calls_super": any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                                       and isinstance(n.func.value, ast.Call) and getattr(n.func.value.func, "id", "") == "super"
-                                       for n in ast.walk(st)),
-                    "raises": sorted({ast.unparse(n.exc.func) for n in ast.walk(st)
-                                      if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call)}),
-                    "src": ast.get_source_segment(src, st),
-                }
-                continue
-            if not (isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name)):
-                continue
-            name, v = st.targets[0].id, st.value
-            if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "models":
-                attrs[name] = {"call": v.func.attr, "args": [lit(a) for a in v.args]}
-            elif name.startswith("_"):
-                val = lit(v)
-                if val != "<expr>": attrs[name] = val
-            elif isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                              "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
-        attrs["fields"], attrs["methods"], attrs["file"] = flds, methods, f.name
-        out[attrs.get("_name", node.name)] = attrs
-print(json.dumps(out))
-`;
-const models = () => {
-  const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(ADDON, "models")], { encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
-};
+// Kelas model di models/*.py dibaca tanpa Odoo (parseAddon di _module.js), dikunci per _name (atau nama kelas):
+// atribut _xxx literal (yang non-literal dibuang) atau models.Constraint/Index/UniqueIndex → { call, args };
+// field → { type, args, kwargs } (lambda/nama non-literal → "<expr>"); method → { decorators, calls_super, raises, src }.
+const models = () => Object.fromEntries(parseAddon(ADDON, { folders: ["models"], literalAttrs: true }).classes
+  .map(c => [c._name ?? c.cls, c]));
 const req = () => models()["sinar.service.request"];
 // Nama field di @api.depends/@api.constrains/@api.onchange('a', 'b.c') → ["a", "b.c"].
 const decoArgs = (m, deco) => {
@@ -111,11 +65,7 @@ test("m04-logic-orm snapshot holds sinar_service with every model file imported"
 });
 
 test("m04 manifest bumps the version above m03 and still loads no data files", { skip }, () => {
-  const code = "import ast, json, sys; print(json.dumps([ast.literal_eval(open(p).read()) for p in sys.argv[1:]]))";
-  const r = spawnSync("python3", ["-I", "-c", code, path.join(LAB, "m03-orm-dasar", "sinar_service", "__manifest__.py"),
-    path.join(ADDON, "__manifest__.py")], { encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
-  const [m03, m04] = JSON.parse(r.stdout);
+  const [m03, m04] = [path.join(LAB, "m03-orm-dasar", "sinar_service"), ADDON].map(a => parseAddon(a).manifest);
   const v = s => s.split(".").map(Number);
   const cmp = (a, b) => a.reduce((acc, x, i) => acc || x - b[i], 0);
   assert.ok(cmp(v(m04.version), v(m03.version)) > 0, `versi m04 ${m04.version} harus > ${m03.version}`);

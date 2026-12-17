@@ -7,9 +7,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests } = require("./_module.js");
+const { od, moduleTests, skipNoPython, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "ORM dasar";
@@ -43,39 +42,16 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 const LAB = path.join(ROOT, "odoo", "lab");
 const SNAP = path.join(LAB, "m03-orm-dasar");
 const ADDON = path.join(SNAP, "sinar_service");
-const hasPython = !spawnSync("python3", ["--version"]).error;
 
-// Baca setiap kelas model di models/*.py dengan ast (tanpa menjalankan kode): atribut _xxx berupa literal, dan
-// setiap field `nama = fields.Tipe(arg, ..., kw=literal)` → { type, args, kwargs }. Argumen non-literal dilewati.
-const PARSE = `
-import ast, json, sys, pathlib
-out = {}
-for f in sorted(pathlib.Path(sys.argv[1]).glob("*.py")):
-    for node in ast.parse(f.read_text()).body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        attrs, flds = {}, {}
-        for st in node.body:
-            if not (isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name)):
-                continue
-            name, v = st.targets[0].id, st.value
-            if name.startswith("_"):
-                try: attrs[name] = ast.literal_eval(v)
-                except ValueError: pass
-            elif isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                lit = lambda x: ast.literal_eval(x) if not isinstance(x, ast.Lambda) else "<lambda>"
-                flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                              "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
-        attrs["fields"] = flds
-        attrs["file"] = f.name
-        out[attrs.get("_name", node.name)] = attrs
-print(json.dumps(out))
-`;
-const models = () => {
-  const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(ADDON, "models")], { encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout);
+// Kelas model di models/*.py dibaca tanpa Odoo (parseAddon di _module.js), dikunci per _name (atau nama kelas):
+// atribut _xxx berupa literal (yang lain dibuang), field `nama = fields.Tipe(...)` → { type, args, kwargs }.
+// Argumen field harus literal atau lambda ("<lambda>"); selain itu pembacaan gagal.
+const literalOrLambda = src => {
+  if (src.startsWith("lambda")) return "<lambda>";
+  throw new Error(`argumen field non-literal: ${src}`);
 };
+const models = () => Object.fromEntries(parseAddon(ADDON, { folders: ["models"], literalAttrs: true, expr: literalOrLambda }).classes
+  .map(c => [c._name ?? c.cls, c]));
 const comodel = f => f.kwargs.comodel_name || f.args[0];
 
 // Spec, struktur lab: setiap snapshot berisi semua addon pada akhir modul, salinan snapshot sebelumnya + perubahan.
@@ -89,11 +65,8 @@ test("m03-orm-dasar snapshot holds sinar_service with manifest, init importing m
 });
 
 test("m03 manifest depends on product (for product.product), keeps a 19.0 version, and still loads no data files",
-  { skip: !hasPython && "python3 tidak ada" }, () => {
-    const code = "import ast, json, sys; print(json.dumps(ast.literal_eval(open(sys.argv[1]).read())))";
-    const r = spawnSync("python3", ["-I", "-c", code, path.join(ADDON, "__manifest__.py")], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    const m = JSON.parse(r.stdout);
+  { skip: skipNoPython }, () => {
+    const m = parseAddon(ADDON).manifest;
     assert.deepEqual(m.depends, ["base", "product"]);
     assert.match(m.version, /^19\.0\.\d+\.\d+\.\d+$/);
     assert.equal(m.license, "LGPL-3");
@@ -102,7 +75,7 @@ test("m03 manifest depends on product (for product.product), keeps a 19.0 versio
   });
 
 test("sinar.service.request: model attributes and basic fields from lesson 0009",
-  { skip: !hasPython && "python3 tidak ada" }, () => {
+  { skip: skipNoPython }, () => {
     const req = models()["sinar.service.request"];
     assert.ok(req, "model sinar.service.request belum ada");
     assert.equal(typeof req._description, "string");
@@ -124,7 +97,7 @@ test("sinar.service.request: model attributes and basic fields from lesson 0009"
 
 // Spec tiket 04: relasi ke res.partner, product.product, dan teknisi (res.users); lesson 0010: One2many + Many2many.
 test("sinar.service.request relations: partner, product, technician, lines (One2many) and tags (Many2many)",
-  { skip: !hasPython && "python3 tidak ada" }, () => {
+  { skip: skipNoPython }, () => {
     const all = models();
     const f = all["sinar.service.request"].fields;
     assert.equal(f.partner_id.type, "Many2one");
@@ -158,7 +131,7 @@ const FIELD_TYPES_19 = ["Id", "Json", "Boolean", "Integer", "Float", "Monetary",
   "Date", "Datetime", "Many2one", "Many2many", "One2many", "Many2oneReference", "Reference", "Properties",
   "PropertiesDefinition", "Binary", "Image"];
 test("every lab field uses a field class exported by odoo.fields 19.0, and no required Many2one is set null",
-  { skip: !hasPython && "python3 tidak ada" }, () => {
+  { skip: skipNoPython }, () => {
     Object.entries(models()).forEach(([model, m]) => Object.entries(m.fields).forEach(([name, f]) => {
       assert.ok(FIELD_TYPES_19.includes(f.type), `${model}.${name}: fields.${f.type} tidak ada di 19.0`);
       if (f.type === "Many2one" && f.kwargs.required) assert.notEqual(f.kwargs.ondelete, "set null", `${model}.${name}`);
@@ -166,13 +139,13 @@ test("every lab field uses a field class exported by odoo.fields 19.0, and no re
   });
 
 test("every model in the snapshot has a dotted _name and a _description, and lessons link its file",
-  { skip: !hasPython && "python3 tidak ada" }, () => {
+  { skip: skipNoPython }, () => {
     const all = models();
     const html = Object.keys(LESSONS).map(n => od.readLesson(n)).join("\n");
     Object.entries(all).forEach(([name, m]) => {
       assert.match(name, /^sinar\.service(\.[a-z_]+)+$/, `${name}: _name`);
       assert.equal(typeof m._description, "string", `${name}: _description`);
-      assert.ok(html.includes(`href="../lab/m03-orm-dasar/sinar_service/models/${m.file}"`), `lesson belum menautkan ${m.file}`);
+      assert.ok(html.includes(`href="../lab/m03-orm-dasar/sinar_service/${m.file}"`), `lesson belum menautkan ${m.file}`);
     });
   });
 

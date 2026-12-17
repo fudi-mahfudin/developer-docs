@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { ROOT, assertCitesNumbered } = require("../helpers.js");
-const { od, moduleTests, labLinks } = require("./_module.js");
+const { od, moduleTests, labLinks, skipNoPython } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Setup & anatomi addon";
@@ -37,7 +37,6 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 const LAB = path.join(ROOT, "odoo", "lab");
 const ADDON = path.join(LAB, "m02-setup", "sinar_service");
 const readLab = f => fs.readFileSync(path.join(LAB, f), "utf8");
-const hasPython = !spawnSync("python3", ["--version"]).error;
 
 // Spec: snapshot di AKHIR modul 2 = addon terinstal, masih kosong (manifest + init, tanpa model).
 test("m02-setup snapshot holds sinar_service with a manifest and an init, and no models yet", () => {
@@ -49,7 +48,7 @@ test("m02-setup snapshot holds sinar_service with a manifest and an init, and no
 
 // Manifest dibaca Odoo dengan ast.literal_eval (odoo/modules/module.py), jadi dicek dengan cara yang sama.
 test("sinar_service manifest is a literal dict with name, author, license, depends base and a 19.0 version",
-  { skip: !hasPython && "python3 tidak ada" }, () => {
+  { skip: skipNoPython }, () => {
     const code = "import ast, json, sys; print(json.dumps(ast.literal_eval(open(sys.argv[1]).read())))";
     const r = spawnSync("python3", ["-I", "-c", code, path.join(ADDON, "__manifest__.py")], { encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);

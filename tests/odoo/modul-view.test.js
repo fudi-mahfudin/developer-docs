@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests } = require("./_module.js");
+const { od, moduleTests, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "View & UI";
@@ -47,97 +47,12 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 const LAB = path.join(ROOT, "odoo", "lab");
 const SNAP = path.join(LAB, "m05-view");
 const ADDON = path.join(SNAP, "sinar_service");
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 
-// Baca addon tanpa Odoo:
-// - manifest (ast.literal_eval, seperti Odoo);
-// - model di models/*.py: _name/_inherit, field { type, args, kwargs }, method { decorators, src, returns_true };
-// - setiap file data XML/CSV sesuai urutan 'data' manifest: record (id, model, field), menuitem, dan ref yang dipakai.
-const PARSE = `
-import ast, csv, json, sys, pathlib
-import xml.etree.ElementTree as ET
-addon = pathlib.Path(sys.argv[1])
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return "<expr>"
-manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
-models = {}
-for f in sorted((addon / "models").glob("*.py")):
-    src = f.read_text()
-    for node in ast.parse(src).body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        attrs, flds, methods = {}, {}, {}
-        for st in node.body:
-            if isinstance(st, ast.FunctionDef):
-                rets = [n for n in ast.walk(st) if isinstance(n, ast.Return)]
-                methods[st.name] = {
-                    "decorators": [ast.unparse(d) for d in st.decorator_list],
-                    "args": [a.arg for a in st.args.args],
-                    "returns": [ast.unparse(r.value) if r.value is not None else None for r in rets],
-                    "src": ast.get_source_segment(src, st),
-                }
-            elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
-                name, v = st.targets[0].id, st.value
-                if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                    flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                                  "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
-                elif name.startswith("_"):
-                    attrs[name] = lit(v)
-        attrs.update(fields=flds, methods=methods, file=f.name)
-        models[attrs.get("_name") or attrs.get("_inherit")] = attrs
-data = []
-for rel in manifest.get("data", []):
-    p = addon / rel
-    entry = {"file": rel, "exists": p.exists()}
-    if p.exists() and rel.endswith(".csv"):
-        with p.open(newline="") as fh:
-            rows = list(csv.reader(fh))
-        entry.update(header=rows[0], rows=rows[1:])
-    elif p.exists() and rel.endswith(".xml"):
-        root = ET.parse(p).getroot()
-        records, menus, events = [], [], []
-        def refs_of(el):
-            for e in el.iter():
-                if e.tag in ("field", "menuitem"):
-                    for attr in ("ref", "parent", "action"):
-                        if e.get(attr):
-                            events.append(["ref", e.get(attr)])
-        for el in root:
-            if el.tag == "record":
-                refs_of(el)
-                fields_ = {}
-                for fld in el.findall("field"):
-                    if fld.get("type") == "xml":
-                        fields_[fld.get("name")] = "".join(ET.tostring(c, encoding="unicode") for c in fld)
-                    else:
-                        fields_[fld.get("name")] = fld.get("ref") or fld.get("eval") or (fld.text or "").strip()
-                records.append({"id": el.get("id"), "model": el.get("model"), "fields": fields_})
-                events.append(["def", el.get("id")])
-            elif el.tag == "menuitem":
-                def walk(m, parent):
-                    for attr in ("parent", "action"):
-                        if m.get(attr):
-                            events.append(["ref", m.get(attr)])
-                    menus.append({"id": m.get("id"), "parent": m.get("parent") or parent, "action": m.get("action"),
-                                  "name": m.get("name"), "sequence": m.get("sequence")})
-                    events.append(["def", m.get("id")])
-                    for c in m.findall("menuitem"):
-                        walk(c, m.get("id"))
-                walk(el, None)
-        entry.update(records=records, menus=menus, events=events)
-    data.append(entry)
-print(json.dumps({"manifest": manifest, "models": models, "data": data}))
-`;
-let cache;
+// Addon dibaca tanpa Odoo (parseAddon di _module.js): model di models/*.py dikunci per _name (atau _inherit),
+// file data XML/CSV sesuai urutan 'data' manifest (record, menuitem, urutan definisi/ref xml id).
 const addon = () => {
-  if (!cache) {
-    const r = spawnSync("python3", ["-I", "-c", PARSE, ADDON], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    cache = JSON.parse(r.stdout);
-  }
-  return cache;
+  const { classes, ...rest } = parseAddon(ADDON, { folders: ["models"] });
+  return { ...rest, models: Object.fromEntries(classes.map(c => [c._name || c._inherit, c])) };
 };
 const records = () => addon().data.flatMap(d => (d.records || []).map(r => ({ ...r, file: d.file })));
 const views = () => records().filter(r => r.model === "ir.ui.view");
@@ -191,12 +106,11 @@ test("m05-view snapshot holds sinar_service with every model file imported", () 
 
 // Lesson 0018: file data dimuat berurutan; ACL dulu (tanpa ACL menu tidak tampil untuk user biasa), menu terakhir.
 test("m05 manifest bumps the version, loads ACL first and menus last, and every data file exists", { skip }, () => {
-  const code = "import ast, sys; print(ast.literal_eval(open(sys.argv[1]).read())['version'])";
-  const r = spawnSync("python3", ["-I", "-c", code, path.join(LAB, "m04-logic-orm", "sinar_service", "__manifest__.py")], { encoding: "utf8" });
-  const v = s => s.trim().split(".").map(Number);
+  const prev = parseAddon(path.join(LAB, "m04-logic-orm", "sinar_service")).manifest.version;
+  const v = s => s.split(".").map(Number);
   const cmp = (a, b) => a.reduce((acc, x, i) => acc || x - b[i], 0);
   const { manifest, data } = addon();
-  assert.ok(cmp(v(manifest.version), v(r.stdout)) > 0, `versi m05 ${manifest.version} harus > ${r.stdout.trim()}`);
+  assert.ok(cmp(v(manifest.version), v(prev)) > 0, `versi m05 ${manifest.version} harus > ${prev}`);
   assert.deepEqual(manifest.depends, ["base", "product"]);
   data.forEach(d => assert.ok(d.exists, `${d.file} ada di 'data' tapi file-nya tidak ada`));
   assert.equal(manifest.data[0], "security/ir.model.access.csv");

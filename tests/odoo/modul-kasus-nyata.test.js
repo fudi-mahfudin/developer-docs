@@ -9,9 +9,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests, labLinks } = require("./_module.js");
+const { od, moduleTests, labLinks, between, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Kasus nyata";
@@ -50,14 +49,7 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 
 const NUMS = Object.keys(LESSONS);
 const KASUS = path.join(ROOT, "odoo", "lab", "kasus");
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
-const between = (html, from, to) => {
-  const a = html.indexOf(from);
-  const b = to ? html.indexOf(to, a + 1) : html.length;
-  return a < 0 || b < 0 ? "" : html.slice(a, b);
-};
 
 // Spec, modul 12: format permintaan klien → analisis → pilihan desain (dengan alasan menolak alternatif) → solusi →
 // "Di lapangan". Kasus fiktif tapi representatif, dan ditandai fiktif.
@@ -84,79 +76,8 @@ test("kasus: each lesson links its own addon under ../lab/kasus/", () => {
   });
 });
 
-// Baca addon tanpa Odoo: manifest, kelas Python di semua folder (field, method dengan decorator/panggilan/source),
-// record dan <template> XML (arch sebagai string, tanda kutip dikembalikan), dan tests/__init__.py.
-const PARSE = `
-import ast, json, sys, pathlib
-import xml.etree.ElementTree as ET
-addon = pathlib.Path(sys.argv[1])
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return "<expr>"
-manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
-classes = []
-for f in sorted(addon.rglob("*.py")):
-    if f.name == "__manifest__.py":
-        continue
-    src = f.read_text()
-    for node in ast.parse(src).body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        attrs, flds, methods = {}, {}, {}
-        for st in node.body:
-            if isinstance(st, ast.FunctionDef):
-                methods[st.name] = {
-                    "decorators": [ast.unparse(d) for d in st.decorator_list],
-                    "calls": [ast.unparse(n.func) for n in ast.walk(st) if isinstance(n, ast.Call)],
-                    "src": ast.get_source_segment(src, st),
-                }
-            elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
-                name, v = st.targets[0].id, st.value
-                if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                    flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                                  "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
-                elif isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "models":
-                    attrs[name] = {"call": v.func.attr, "args": [lit(a) for a in v.args]}
-                elif name.startswith("_"):
-                    attrs[name] = lit(v)
-        attrs.update(fields=flds, methods=methods, file=str(f.relative_to(addon)), cls=node.name,
-                     bases=[ast.unparse(b) for b in node.bases],
-                     decorators=[ast.unparse(d) for d in node.decorator_list])
-        classes.append(attrs)
-data = []
-for rel in manifest.get("data", []):
-    p = addon / rel
-    entry = {"file": rel, "exists": p.exists()}
-    if p.exists() and rel.endswith(".xml"):
-        root = ET.parse(p).getroot()
-        recs, tpls = [], []
-        for el in root.iter("record"):
-            fields_ = {}
-            for fld in el.findall("field"):
-                if fld.get("name") == "arch":
-                    fields_["arch"] = "".join(ET.tostring(c, encoding="unicode") for c in fld)
-                else:
-                    fields_[fld.get("name")] = fld.get("ref") or fld.get("eval") or (fld.text or "").strip()
-            recs.append({"id": el.get("id"), "model": el.get("model"), "fields": fields_})
-        for el in root.iter("template"):
-            tpls.append({"id": el.get("id"), "inherit_id": el.get("inherit_id"),
-                         "arch": "".join(ET.tostring(c, encoding="unicode") for c in el)})
-        entry.update(records=recs, templates=tpls, noupdate=root.get("noupdate"))
-    data.append(entry)
-tests_init = addon / "tests" / "__init__.py"
-tests = sorted(p.name for p in (addon / "tests").glob("test_*.py")) if (addon / "tests").exists() else []
-print(json.dumps({"manifest": manifest, "classes": classes, "data": data, "tests": tests,
-                  "tests_init": tests_init.read_text() if tests_init.exists() else None}))
-`;
-const cache = {};
-const addon = name => {
-  if (!cache[name]) {
-    const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(KASUS, name)], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    cache[name] = JSON.parse(r.stdout);
-  }
-  return cache[name];
-};
+// Addon dibaca tanpa Odoo (parseAddon di _module.js): kelas Python di semua folder (test juga), record dan <template> XML.
+const addon = name => parseAddon(path.join(KASUS, name));
 const byName = (a, name, file) => {
   const c = addon(a).classes.find(x => (x._name === name || x._inherit === name) && (!file || x.file === file));
   assert.ok(c, `${a}: kelas ${name} belum ada`);

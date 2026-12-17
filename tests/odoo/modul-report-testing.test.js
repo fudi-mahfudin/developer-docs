@@ -10,9 +10,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests } = require("./_module.js");
+const { od, moduleTests, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Report & testing";
@@ -47,8 +46,6 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 const LAB = path.join(ROOT, "odoo", "lab");
 const SNAP = path.join(LAB, "m10-report-testing");
 const PREV = path.join(LAB, "m09-workflow");
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 
 const files = dir => {
   const out = [];
@@ -75,76 +72,9 @@ test("m10-report-testing holds every m09 addon; sinar_stock and klien/ are uncha
     assert.ok(fs.existsSync(path.join(SNAP, a, f)), `${a}/${f} hilang dari m10`)));
 });
 
-// Baca addon tanpa Odoo: manifest, kelas Python di semua folder (atribut, field, method dengan decorator, panggilan,
-// dan source; test juga), record dan <template> XML (arch sebagai string), dan file data yang hilang.
-const PARSE = `
-import ast, json, sys, pathlib
-import xml.etree.ElementTree as ET
-addon = pathlib.Path(sys.argv[1])
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return "<expr>"
-manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
-classes = []
-for f in sorted(addon.rglob("*.py")):
-    if f.name == "__manifest__.py":
-        continue
-    src = f.read_text()
-    for node in ast.parse(src).body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        attrs, flds, methods = {}, {}, {}
-        for st in node.body:
-            if isinstance(st, ast.FunctionDef):
-                methods[st.name] = {
-                    "args": [a.arg for a in st.args.args],
-                    "decorators": [ast.unparse(d) for d in st.decorator_list],
-                    "calls": [ast.unparse(n.func) for n in ast.walk(st) if isinstance(n, ast.Call)],
-                    "loops": [ast.unparse(n) for n in ast.walk(st) if isinstance(n, (ast.For, ast.comprehension))],
-                    "src": ast.get_source_segment(src, st),
-                }
-            elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
-                name, v = st.targets[0].id, st.value
-                if isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute) and getattr(v.func.value, "id", "") == "fields":
-                    flds[name] = {"type": v.func.attr, "args": [lit(a) for a in v.args],
-                                  "kwargs": {k.arg: lit(k.value) for k in v.keywords}}
-                elif name.startswith("_"):
-                    attrs[name] = lit(v)
-        attrs.update(fields=flds, methods=methods, file=str(f.relative_to(addon)), cls=node.name,
-                     bases=[ast.unparse(b) for b in node.bases],
-                     decorators=[ast.unparse(d) for d in node.decorator_list])
-        classes.append(attrs)
-data = []
-for kind in ("data", "demo"):
-    for rel in manifest.get(kind, []):
-        p = addon / rel
-        entry = {"kind": kind, "file": rel, "exists": p.exists()}
-        if p.exists() and rel.endswith(".xml"):
-            root = ET.parse(p).getroot()
-            recs, tpls = [], []
-            for el in root.iter("record"):
-                fields_ = {}
-                for fld in el.findall("field"):
-                    fields_[fld.get("name")] = fld.get("ref") or fld.get("eval") or (fld.text or "").strip()
-                recs.append({"id": el.get("id"), "model": el.get("model"), "fields": fields_})
-            for el in root.iter("template"):
-                tpls.append({"id": el.get("id"), "inherit_id": el.get("inherit_id"),
-                             "arch": "".join(ET.tostring(c, encoding="unicode") for c in el)})
-            entry.update(records=recs, templates=tpls)
-        data.append(entry)
-tests_init = addon / "tests" / "__init__.py"
-print(json.dumps({"manifest": manifest, "classes": classes, "data": data,
-                  "tests_init": tests_init.read_text() if tests_init.exists() else None}))
-`;
-const cache = {};
-const addon = name => {
-  if (!cache[name]) {
-    const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(SNAP, name)], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    cache[name] = JSON.parse(r.stdout);
-  }
-  return cache[name];
-};
+// Addon dibaca tanpa Odoo (parseAddon di _module.js): kelas Python di semua folder (test juga), record dan <template>
+// XML dari 'data' dan 'demo' manifest, dan file data yang hilang.
+const addon = name => parseAddon(path.join(SNAP, name), { kinds: ["data", "demo"] });
 const cls = (a, pred, label) => {
   const c = addon(a).classes.find(pred);
   assert.ok(c, `${a}: kelas ${label} belum ada`);

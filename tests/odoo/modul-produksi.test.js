@@ -10,9 +10,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
 const { ROOT } = require("../helpers.js");
-const { od, moduleTests } = require("./_module.js");
+const { od, moduleTests, skipNoPython: skip, parseAddon } = require("./_module.js");
 
 // --- KONFIGURASI MODUL -------------------------------------------------------------------------------------------
 const MODULE = "Produksi";
@@ -48,8 +47,6 @@ moduleTests({ MODULE, GLOSSARY_SECTION, PREFIX, LESSONS, PREV_FILE, NEXT_FILE, K
 const LAB = path.join(ROOT, "odoo", "lab");
 const SNAP = path.join(LAB, "m11-produksi");
 const PREV = path.join(LAB, "m10-report-testing");
-const hasPython = !spawnSync("python3", ["--version"]).error;
-const skip = !hasPython && "python3 tidak ada";
 
 const files = dir => {
   const out = [];
@@ -75,41 +72,14 @@ test("m11-produksi holds every m10 addon; sinar_sale, sinar_stock and klien/ are
     assert.ok(fs.existsSync(path.join(SNAP, "sinar_service", f)), `sinar_service/${f} hilang dari m11`));
 });
 
-// Baca sinar_service tanpa Odoo: manifest, field dan method model permintaan, fungsi migrate di migrations/.
-const PARSE = `
-import ast, json, sys, pathlib
-addon = pathlib.Path(sys.argv[1])
-def lit(x):
-    try: return ast.literal_eval(x)
-    except Exception: return "<expr>"
-manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
-src = (addon / "models" / "service_request.py").read_text()
-fields_, methods = {}, {}
-for node in ast.parse(src).body:
-    if isinstance(node, ast.ClassDef):
-        for st in node.body:
-            if isinstance(st, ast.Assign) and isinstance(st.value, ast.Call) and getattr(st.value.func, "attr", "") and getattr(st.value.func.value, "id", "") == "fields":
-                fields_[st.targets[0].id] = {"type": st.value.func.attr, "args": [lit(a) for a in st.value.args],
-                                             "kwargs": {k.arg: lit(k.value) for k in st.value.keywords}}
-            elif isinstance(st, ast.FunctionDef):
-                methods[st.name] = ast.get_source_segment(src, st)
-migrations = []
-for f in sorted((addon / "migrations").rglob("*.py")) if (addon / "migrations").exists() else []:
-    msrc = f.read_text()
-    funcs = {n.name: {"args": [a.arg for a in n.args.args], "src": ast.get_source_segment(msrc, n)}
-             for n in ast.parse(msrc).body if isinstance(n, ast.FunctionDef)}
-    imports = [ast.unparse(n) for n in ast.parse(msrc).body if isinstance(n, (ast.Import, ast.ImportFrom))]
-    migrations.append({"file": str(f.relative_to(addon)), "funcs": funcs, "imports": imports})
-print(json.dumps({"manifest": manifest, "fields": fields_, "methods": methods, "migrations": migrations}))
-`;
-let parsed;
+// sinar_service dibaca tanpa Odoo (parseAddon di _module.js): manifest, field dan source method di
+// models/service_request.py, fungsi migrate di migrations/.
 const service = () => {
-  if (!parsed) {
-    const r = spawnSync("python3", ["-I", "-c", PARSE, path.join(SNAP, "sinar_service")], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-    parsed = JSON.parse(r.stdout);
-  }
-  return parsed;
+  const { manifest, classes, migrations } = parseAddon(path.join(SNAP, "sinar_service"));
+  const own = classes.filter(c => c.file === "models/service_request.py");
+  const fields = Object.assign({}, ...own.map(c => c.fields));
+  const methods = Object.fromEntries(own.flatMap(c => Object.entries(c.methods).map(([n, m]) => [n, m.src])));
+  return { manifest, fields, methods, migrations };
 };
 
 // Lesson 0044: versi manifest naik → -u menjalankan skrip di migrations/<versi>/ (odoo/modules/migration.py 19.0).
