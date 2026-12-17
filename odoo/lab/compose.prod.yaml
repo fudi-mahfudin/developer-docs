@@ -4,6 +4,7 @@
 # Beda utama dengan compose.yaml:
 # - kode addon dimasukkan ke image (prod/Dockerfile), bukan bind mount folder host; tanpa --dev;
 # - password database dari secret (file), bukan tertulis di odoo.conf atau environment;
+# - Odoo tersambung sebagai role odoo yang BUKAN superuser dan tidak memiliki database sinar (prod/initdb/);
 # - Odoo tidak mempublikasikan port; hanya nginx (reverse proxy + HTTPS) yang menerima koneksi dari luar;
 # - workers, proxy_mode, batas memori/waktu, dan database manager mati diatur di prod/odoo.conf;
 # - restart: unless-stopped supaya container hidup lagi setelah crash atau reboot host.
@@ -22,8 +23,10 @@ services:
     restart: unless-stopped
     # Tanpa "ports": port 8069/8072 hanya terjangkau dari jaringan internal Compose (oleh nginx).
     # Tanpa "command": CMD image ["odoo"] → entrypoint.sh menambah --db_host/--db_port/--db_user/--db_password untuk
-    # opsi yang tidak ada di odoo.conf. PASSWORD_FILE: entrypoint membaca password dari file ini.
+    # opsi yang tidak ada di odoo.conf. PASSWORD_FILE: entrypoint membaca password dari file ini. USER: db_user
+    # (default entrypoint juga odoo; ditulis supaya jelas bahwa Odoo tidak memakai superuser postgres).
     environment:
+      USER: odoo
       PASSWORD_FILE: /run/secrets/pg_password
     secrets:
       - pg_password
@@ -33,15 +36,21 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
-    # Image postgres membaca POSTGRES_PASSWORD_FILE (varian _FILE) saat database pertama kali dibuat.
+    # POSTGRES_USER selalu dibuat sebagai superuser. Di sini superuser itu postgres (untuk administrasi dan pemilik
+    # database sinar), bukan role yang dipakai Odoo. Image postgres membaca POSTGRES_PASSWORD_FILE (varian _FILE)
+    # dan menjalankan skrip di /docker-entrypoint-initdb.d hanya saat volume db-data pertama kali dibuat.
+    # prod/initdb/10-odoo-role.sh membuat role odoo (bukan superuser, tanpa createdb) dan database sinar; ia butuh
+    # secret pg_password untuk password role odoo.
     environment:
-      POSTGRES_USER: odoo
-      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin_password
       POSTGRES_DB: postgres
     secrets:
+      - pg_admin_password
       - pg_password
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./prod/initdb:/docker-entrypoint-initdb.d:ro
   nginx:
     image: nginx:1.30
     restart: unless-stopped
@@ -55,8 +64,11 @@ services:
       - ./prod/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./prod/certs:/etc/nginx/certs:ro
 
-# Isi file menjadi /run/secrets/pg_password di service yang memintanya (odoo dan db). File-nya TIDAK di-commit.
+# Isi file menjadi /run/secrets/<nama> di service yang memintanya. File-nya TIDAK di-commit.
+# pg_admin_password: superuser postgres, hanya service db. pg_password: role odoo, service odoo dan db (skrip init).
 secrets:
+  pg_admin_password:
+    file: ./prod/secrets/pg_admin_password.txt
   pg_password:
     file: ./prod/secrets/pg_password.txt
 

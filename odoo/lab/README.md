@@ -12,7 +12,7 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 |---|---|
 | `compose.yaml` | service `odoo` (`odoo:19.0-20261215`) dan `db` (`postgres:16`), untuk yang ingin mencoba |
 | `odoo.conf` | config server, di-mount ke `/etc/odoo/odoo.conf`; memuat koneksi database supaya `docker compose exec` juga tersambung (lesson 0007) |
-| `compose.prod.yaml`, `prod/` | versi **produksi** untuk dibaca (lesson 0043): image berisi addon, secret password database, `workers`, `proxy_mode`, nginx + HTTPS, database manager mati; petunjuk di `prod/README.md` |
+| `compose.prod.yaml`, `prod/` | versi **produksi** untuk dibaca (lesson 0043): image berisi addon, secret password database, role database Odoo bukan superuser (`prod/initdb/`), `workers`, `proxy_mode`, nginx + HTTPS, database manager mati; petunjuk di `prod/README.md` |
 | `compose.debug.yaml`, `debug/` | opsional: Odoo di bawah debugpy + konfigurasi attach VS Code (lesson 0007) |
 | `m01-python/` | skrip Python kecil untuk modul 1 (dijalankan dengan `python3` biasa, tanpa Odoo) |
 | `m02-setup/` | snapshot akhir modul 2: `sinar_service` terpasang, masih tanpa model |

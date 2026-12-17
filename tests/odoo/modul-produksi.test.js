@@ -157,20 +157,42 @@ test("compose.prod.yaml: own project name, built image without code bind mount, 
   assert.doesNotMatch(odoo, /ports:/, "Odoo tidak dipublikasikan; hanya lewat nginx");
   assert.doesNotMatch(odoo, /m\d\d-|extra-addons|--dev/, "tanpa bind mount kode dan tanpa --dev");
   assert.match(odoo, /PASSWORD_FILE: \/run\/secrets\/pg_password/);
-  assert.match(odoo, /secrets:\n\s+- pg_password/);
+  assert.match(odoo, /USER: odoo/, "db_user = role odoo (bukan superuser)");
+  assert.match(odoo, /secrets:\n\s+- pg_password\n/);
+  assert.doesNotMatch(odoo, /pg_admin_password/, "password superuser hanya untuk service db");
   assert.match(odoo, /- \.\/prod\/odoo\.conf:\/etc\/odoo\/odoo\.conf:ro/);
   assert.match(odoo, /- odoo-data:\/var\/lib\/odoo/);
   const db = block(y, "db");
   assert.match(db, /image: postgres:16/);
-  assert.match(db, /POSTGRES_PASSWORD_FILE: \/run\/secrets\/pg_password/);
+  // POSTGRES_USER selalu superuser (docs image postgres); Odoo memakai role lain yang dibuat skrip init.
+  assert.match(db, /POSTGRES_USER: postgres/);
+  assert.match(db, /POSTGRES_PASSWORD_FILE: \/run\/secrets\/pg_admin_password/);
   assert.doesNotMatch(db, /POSTGRES_PASSWORD:/);
+  assert.match(db, /secrets:\n\s+- pg_admin_password\n\s+- pg_password\n/);
+  assert.match(db, /- \.\/prod\/initdb:\/docker-entrypoint-initdb\.d:ro/);
   assert.doesNotMatch(db, /ports:/);
   const nginx = block(y, "nginx");
   assert.match(nginx, /image: nginx:1\.30/);
   assert.match(nginx, /- "80:80"/);
   assert.match(nginx, /- "443:443"/);
   assert.match(nginx, /- \.\/prod\/nginx\.conf:\/etc\/nginx\/conf\.d\/default\.conf:ro/);
-  assert.match(y, /^secrets:\n  pg_password:\n    file: \.\/prod\/secrets\/pg_password\.txt$/m);
+  assert.match(y, /^secrets:\n  pg_admin_password:\n    file: \.\/prod\/secrets\/pg_admin_password\.txt\n  pg_password:\n    file: \.\/prod\/secrets\/pg_password\.txt$/m);
+});
+
+// Docs 19.0 deploy.rst (Security L588-L590, Database L137-L142): db_user bukan superuser, database dimiliki user lain,
+// dan tanpa createdb supaya database manager benar-benar mati. Skrip init image postgres: docker-library postgres
+// "Initialization scripts" (dijalankan sekali, saat data directory masih kosong).
+test("prod/initdb: Odoo's role odoo is not a superuser, cannot create databases, and does not own the sinar database", () => {
+  const s = read(LAB, "prod", "initdb", "10-odoo-role.sh");
+  assert.match(s, /^#!\/bin\/sh\nset -e$/m);
+  assert.match(s, /\/run\/secrets\/pg_password/, "password role odoo dari secret yang sama dengan service odoo");
+  assert.match(s, /psql -v ON_ERROR_STOP=1 --username "\$POSTGRES_USER"/);
+  assert.match(s, /CREATE ROLE odoo LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'pw';/);
+  assert.match(s, /CREATE DATABASE sinar OWNER postgres ENCODING 'unicode' LC_COLLATE 'C' TEMPLATE template0;/,
+    "dibuat seperti _create_empty_database Odoo, tetapi dimiliki superuser");
+  assert.match(s, /GRANT CONNECT, TEMPORARY ON DATABASE sinar TO odoo;/);
+  assert.match(s, /\\connect sinar\nCREATE EXTENSION IF NOT EXISTS pg_trgm;\nGRANT USAGE, CREATE ON SCHEMA public TO odoo;/);
+  assert.doesNotMatch(s, /SUPERUSER(?<!NOSUPERUSER)|\bCREATEDB\b(?<!NOCREATEDB)/);
 });
 
 test("prod/Dockerfile copies the m11 addons into the image (not into the VOLUME path)", () => {
@@ -211,13 +233,23 @@ test("prod/nginx.conf: HTTPS redirect, /websocket to the gevent port, forwarded 
 
 test("prod/README.md explains the secret file, certificates and the commands; secrets are not committed", () => {
   const r = read(LAB, "prod", "README.md");
-  ["pg_password.txt", "certs/", "docker compose -f compose.prod.yaml", "run --rm odoo --", "-u sinar_service"]
+  ["pg_password.txt", "pg_admin_password.txt", "initdb/10-odoo-role.sh", "NOSUPERUSER", "certs/",
+    "docker compose -f compose.prod.yaml", "run --rm odoo --", "-u sinar_service"]
     .forEach(s => assert.ok(r.includes(s), `prod/README.md: ${s}`));
+  assert.ok(r.includes("deploy.rst#L588-L590"), "prod/README.md: sitasi docs db_user bukan superuser");
+  assert.doesNotMatch(r, /`odoo` di sini adalah superuser/, "role odoo bukan lagi superuser");
   assert.ok(!fs.existsSync(path.join(LAB, "prod", "secrets", "pg_password.txt")), "secret tidak di-commit");
   assert.match(read(LAB, "prod", ".gitignore"), /^secrets\/$/m);
 });
 
 // Lesson 0043: compose.yaml dev memakai interpolasi supaya pembaca bisa memilih snapshot tanpa mengedit file.
+test("0043 explains the non-superuser database role and links the init script", () => {
+  const html = od.readLesson("0043");
+  assert.ok(html.includes('href="../lab/prod/initdb/10-odoo-role.sh"'), "0043 belum menautkan skrip init role");
+  assert.match(html, /deploy\.rst#L588-L590/, "0043: sitasi docs db_user bukan superuser");
+  assert.match(html, /docker-library\/docs\/blob\/master\/postgres\/content\.md#L117-L136/, "0043: sitasi skrip init image postgres");
+});
+
 test("compose.yaml picks the snapshot via ${SNAPSHOT:-m02-setup}; README explains it", () => {
   assert.match(read(LAB, "compose.yaml"), /- \.\/\$\{SNAPSHOT:-m02-setup\}:\/mnt\/extra-addons/);
   const readme = read(LAB, "README.md");
@@ -242,6 +274,7 @@ test("modul Produksi quotes 19.0 sources with cites", () => {
   cites("0043", "\\(#CPU \\* 2\\) \\+ 1", "odoo/documentation/blob/19\\.0/content/administration/on_premise/deploy\\.rst");
   cites("0043", "PASSWORD_FILE", "odoo/docker/blob/master/19\\.0/entrypoint\\.sh");
   cites("0043", "proxy_mode", "odoo/odoo/blob/19\\.0/odoo/http\\.py");
+  cites("0043", "NOSUPERUSER", "odoo/documentation/blob/19\\.0/content/administration/on_premise/deploy\\.rst");
   cites("0044", "Running upgrade", "odoo/odoo/blob/19\\.0/odoo/modules/migration\\.py");
   cites("0044", "_init_column", "odoo/odoo/blob/19\\.0/odoo/orm/models\\.py");
   cites("0044", "dump\\.sql", "odoo/odoo/blob/19\\.0/odoo/service/db\\.py");
