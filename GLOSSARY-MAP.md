@@ -1,6 +1,6 @@
 # Glossary map
 
-Repo ini punya empat workspace belajar (context) yang terpisah. Baca glossary yang sesuai topik.
+Repo ini punya beberapa workspace belajar (context) yang terpisah, satu per track. Baca glossary yang sesuai topik.
 
 | Context | Glossary | Isi |
 |---|---|---|

@@ -8,7 +8,7 @@ Lesson berisi ±1.000+ kata materi teknis. Pembaca ingin membaca pertama kali le
 
 ## Keputusan
 
-- **Satu file `assets/reader.js`** + CSS di `assets/style.css`, dimuat dengan `<script>` manual tepat sebelum `</body>` di semua lesson dan reference ketiga track (bukan disuntik saat build, supaya jalan dari `file://`). Halaman indeks tidak.
+- **Satu file `assets/reader.js`** + CSS di `assets/style.css`, dimuat dengan `<script>` manual tepat sebelum `</body>` di semua lesson dan reference semua track (bukan disuntik saat build, supaya jalan dari `file://`). Halaman indeks tidak.
 - **Garis bantu = pacer vertikal + garis fiksasi**, dua lapisan terpisah, default keduanya aktif. Pacer menyapu baris asli dari kiri ke kanan dengan kecepatan WPM (default 300, 150–800, langkah 25) dan berhenti di blok non-prosa (kode, tabel, diagram, kuis, `details` tertutup). Garis fiksasi membagi kolom teks menjadi 2–4 bagian (default 3, otomatis 2 di layar < 600px).
 - **TTS hanya `speechSynthesis` bawaan perangkat**, bahasa `id-ID`, satu utterance per blok, kecepatan default 1,5× (0,75–2×). Posisi ditandai per blok, bukan per kata. Tanpa suara `id-ID`, kontrol TTS disembunyikan dan diganti keterangan. TTS diputar menjeda pacer.
 - **UI:** tombol "Aa" di kanan bawah membuka panel; bar mini di bawah layar untuk mode yang aktif (Suara atau Pacer). Semua UI disembunyikan saat dicetak.
