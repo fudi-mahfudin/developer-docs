@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0039 · QWeb PDF report dan extend report standar</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0039 · Odoo · Modul Report &amp; testing · ±20 menit + lab baca</div>
+  <h1>QWeb PDF report dan extend report standar</h1>
+  <p class="subtitle">Saat pelanggan menyerahkan genset ke CV Sinar Teknik, bagian administrasi masih menulis tanda terima dengan tangan. Mereka minta tombol Print di form permintaan servis yang mencetak tanda terima ber-kop perusahaan. Tim Sales punya permintaan kecil: nama proyek harus tampil di PDF quotation. Yang pertama adalah report baru, yang kedua adalah report standar yang di-extend.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa membuat report PDF dari dua bagian (record <code>ir.actions.report</code> dan template QWeb dengan <code>web.external_layout</code>), menyiapkan nilai tambahan lewat model <code>report.&lt;report_name&gt;</code>, menjelaskan aturan akses saat report dirender, dan menambah elemen ke report standar dengan <code>&lt;template inherit_id&gt;</code> + XPath.
+</div>
+
+<p>Sebelumnya, di <a href="0038-controller-dan-rpc-eksternal.html">lesson 0038</a>: controller dan API eksternal. Modul ini memakai lagi dua hal lama: XPath dari lesson 0021/0032 dan <code>_read_group</code> dari lesson 0012.</p>
+
+<h2>1. Report = action + template</h2>
+<p>Docs: report Odoo ditulis dalam HTML/QWeb, seperti view website, lalu dirender menjadi PDF oleh wkhtmltopdf; report dideklarasikan dengan sebuah report action dan sebuah template yang dipakai action itu.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L12-L17">[1]</a></sup> Image Docker resmi yang dipakai lab sudah memuat wkhtmltopdf (lesson 0005).</p>
+<div class="flow">
+  <span class="box">menu Print</span><span class="arrow">→</span>
+  <span class="box">ir.actions.report</span><span class="arrow">→</span>
+  <span class="box">template QWeb → HTML</span><span class="arrow">→</span>
+  <span class="box">wkhtmltopdf</span><span class="arrow">→</span>
+  <span class="box">PDF</span>
+</div>
+<p>Field action yang penting: <code>model</code>, <code>report_type</code> (<code>qweb-pdf</code>, <code>qweb-html</code>, atau <code>qweb-text</code>), <code>report_name</code> (xmlid template), <code>print_report_name</code> (ekspresi nama file dengan variabel <code>object</code> dan <code>time</code>), <code>paperformat_id</code>, <code>attachment</code>/<code>attachment_use</code>, dan <code>group_ids</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L158-L193">[2]</a></sup> Supaya muncul di menu Print, isi <code>binding_model_id</code>; <code>binding_type</code> default-nya sudah <code>report</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L334-L378">[3]</a></sup> Docs masih menulis <code>groups_id</code>; di source 19.0 nama field-nya <code>group_ids</code>. Action tanda terima mengikuti pola <code>action_report_saleorder</code>:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/report/ir_actions_report.xml#L4-L13">[4]</a></sup></p>
+<pre><code>&lt;record id="action_report_service_receipt" model="ir.actions.report"&gt;
+    &lt;field name="name"&gt;Tanda Terima Servis&lt;/field&gt;
+    &lt;field name="model"&gt;sinar.service.request&lt;/field&gt;
+    &lt;field name="report_type"&gt;qweb-pdf&lt;/field&gt;
+    &lt;field name="report_name"&gt;sinar_service.report_service_receipt&lt;/field&gt;
+    &lt;field name="report_file"&gt;sinar_service.report_service_receipt&lt;/field&gt;
+    &lt;field name="print_report_name"&gt;'Tanda Terima - %s' % (object.name)&lt;/field&gt;
+    &lt;field name="binding_model_id" ref="model_sinar_service_request"/&gt;
+    &lt;field name="binding_type"&gt;report&lt;/field&gt;
+&lt;/record&gt;</code></pre>
+
+<h2>2. Template: <code>html_container</code>, <code>external_layout</code>, <code>div.page</code></h2>
+<p>Template minimal dari docs: <code>web.html_container</code> membungkus semuanya, lalu untuk setiap record di <code>docs</code> template memanggil <code>web.external_layout</code> (kop dan kaki halaman company), dan isi PDF adalah isi <code>&lt;div class="page"&gt;</code>. <code>id</code> template harus sama dengan <code>report_name</code> di action.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L43-L66">[5]</a></sup> Konteks render berisi <code>docs</code>, <code>doc_ids</code>, dan <code>doc_model</code>,<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L68-L79">[6]</a></sup> ditambah <code>time</code>, <code>user</code>, <code>res_company</code>, <code>web_base_url</code>, dan <code>context_timestamp</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L771-L791">[7]</a></sup> <code>external_layout</code> memilih company dari <code>o.company_id</code> kalau record punya field itu, jadi permintaan servis milik company lain dicetak dengan kop company tersebut.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/views/report_templates.xml#L820-L839">[8]</a></sup></p>
+<p>Sales memecah report menjadi dua template: template utama berisi loop, dan template dokumen dipanggil dengan <code>t-lang</code> supaya setiap dokumen dicetak dalam bahasa pelanggan. Di dalam template dokumen, record dibaca ulang dengan <code>with_context(lang=...)</code> untuk field yang diterjemahkan.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L81-L136">[9]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/report/ir_actions_report_templates.xml#L390-L400">[10]</a></sup> Tanda terima memakai pola yang sama (template dokumen dipangkas):</p>
+<pre><code>&lt;template id="report_service_receipt"&gt;
+    &lt;t t-call="web.html_container"&gt;
+        &lt;t t-foreach="docs" t-as="doc"&gt;
+            &lt;t t-call="sinar_service.report_service_receipt_document" t-lang="doc.partner_id.lang"/&gt;
+        &lt;/t&gt;
+    &lt;/t&gt;
+&lt;/template&gt;
+
+&lt;template id="report_service_receipt_document"&gt;
+    &lt;t t-call="web.external_layout"&gt;
+        &lt;t t-set="doc" t-value="doc.with_context(lang=doc.partner_id.lang)"/&gt;
+        &lt;div class="page"&gt;
+            &lt;h2&gt;Tanda Terima Servis &lt;span t-field="doc.name"/&gt;&lt;/h2&gt;
+            &lt;div t-if="doc.under_warranty"&gt;Garansi sampai &lt;span t-field="doc.warranty_end"/&gt;&lt;/div&gt;
+            &lt;span t-field="doc.cost"
+                  t-options='{"widget": "monetary", "display_currency": doc.company_id.currency_id}'/&gt;
+        &lt;/div&gt;
+    &lt;/t&gt;
+&lt;/template&gt;</code></pre>
+<p>Tiga directive QWeb yang paling sering dipakai: <code>t-if</code>,<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L60-L103">[11]</a></sup> <code>t-foreach</code> + <code>t-as</code>,<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L104-L135">[12]</a></sup> dan dua cara menulis nilai. <code>t-out</code> mencetak hasil ekspresi dan meng-escape HTML-nya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L43-L56">[13]</a></sup> <code>t-field</code> hanya untuk akses field record dan memformat nilai sesuai tipe field (tanggal, angka, Many2one); <code>t-options</code> mengatur widget-nya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L427-L435">[14]</a></sup> Field <code>cost</code> bertipe Float, bukan Monetary, jadi widget <code>monetary</code> wajib diberi <code>display_currency</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_qweb_fields.py#L491-L503">[15]</a></sup> <code>t-raw</code> sudah deprecated sejak 15.0; untuk HTML mentah, pakai <code>t-out</code> dengan nilai <code>Markup</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L392-L411">[16]</a></sup></p>
+<p><strong>Akses.</strong> Report tidak melewati keamanan. URL <code>/report/pdf/...</code> dan <code>/report/html/...</code> ber-<code>auth='user'</code>, dan template dirender dengan environment user yang mencetak.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/controllers/report.py#L23-L49">[17]</a></sup> ACL dan record rule tetap berlaku saat template membaca field, begitu pula atribut <code>groups</code> pada field (lesson 0024). Karena itu tanda terima tidak mencetak <code>manager_note</code>: kalau teknisi yang mencetak, ia akan kena AccessError.</p>
+
+<h2>3. Nilai tambahan: model <code>report.&lt;report_name&gt;</code></h2>
+<p>Tanda terima perlu satu informasi yang tidak ada di record, yaitu berapa kali unit dengan nomor seri yang sama pernah masuk servis. Docs: sebelum menyusun konteks default, report mencari model bernama <code>report.&lt;module.report_name&gt;</code> dan memanggil <code>_get_report_values(docids, data)</code>-nya. Kalau model itu ada, <code>docs</code>, <code>doc_ids</code>, dan <code>doc_model</code> tidak lagi diisi otomatis.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L237-L275">[18]</a></sup> Source-nya memperlihatkan percabangan yang sama.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1123-L1145">[19]</a></sup> Modelnya cukup <code>AbstractModel</code> (tanpa tabel, jadi tanpa ACL), seperti report integritas hash di Accounting:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/report/account_hash_integrity_templates.py#L7-L22">[20]</a></sup></p>
+<pre><code>class ServiceReceiptReport(models.AbstractModel):
+    _name = 'report.sinar_service.report_service_receipt'
+    _description = "Report Tanda Terima Servis"
+
+    @api.model
+    def _get_report_values(self, docids, data=None):
+        docs = self.env['sinar.service.request'].browse(docids)
+        return {
+            'doc_ids': docids,
+            'doc_model': 'sinar.service.request',
+            'docs': docs,
+            'unit_history': docs._get_unit_history_counts(),
+        }</code></pre>
+<p><code>_get_unit_history_counts</code> menghitung riwayat untuk semua dokumen yang dicetak dengan satu <code>_read_group</code>, lalu template cukup membaca <code>unit_history.get(doc.id)</code>. Versi naifnya, <code>search_count</code> di dalam template, menjalankan satu query untuk setiap tanda terima. Pola ini (N+1) dibahas di lesson 0041.</p>
+
+<h2>4. Extend report standar dengan <code>&lt;template inherit_id&gt;</code></h2>
+<p>Template report adalah view QWeb (<code>ir.ui.view</code> bertipe <code>qweb</code>). Tag <code>&lt;template&gt;</code> adalah singkatan record view: atributnya <code>id</code>, <code>name</code>, <code>inherit_id</code>, <code>priority</code>, <code>primary</code>, <code>groups</code>, dan <code>active</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L236-L265">[21]</a></sup> Kalau <code>inherit_id</code> diisi, isinya menjadi arch view turunan, dan Anda menulis XPath persis seperti view turunan di lesson 0021.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L472-L545">[22]</a></sup> Contoh resmi: <code>sale_stock</code> menambah Incoterm ke PDF sales order.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/report/sale_order_report_templates.xml#L3-L14">[23]</a></sup></p>
+<p>Target yang benar adalah template <strong>dokumen</strong> (<code>sale.report_saleorder_document</code>), bukan template utama, karena template dokumen dipakai bersama oleh quotation, sales order, dan pro-forma. Anchor-nya <code>&lt;div class="row mb-4" id="informations"&gt;</code>, baris kolom Reference/Date/Expiration.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/report/ir_actions_report_templates.xml#L44-L55">[24]</a></sup> Addon <code>sinar_sale</code> menambah kolom proyek:</p>
+<pre><code>&lt;template id="report_saleorder_document_inherit_sinar_sale" inherit_id="sale.report_saleorder_document"&gt;
+    &lt;xpath expr="//div[@id='informations']" position="inside"&gt;
+        &lt;div t-if="doc.sinar_project_name" class="col" name="informations_sinar_project"&gt;
+            &lt;strong&gt;Proyek&lt;/strong&gt;
+            &lt;div t-field="doc.sinar_project_name"/&gt;
+        &lt;/div&gt;
+    &lt;/xpath&gt;
+&lt;/template&gt;</code></pre>
+<p>Aturan dari lesson 0032 tetap berlaku: anchor ber-<code>id</code>/<code>name</code>, bukan teks atau posisi, dan elemen baru diberi <code>name</code> supaya addon lain bisa menempel padanya. <code>position="inside"</code> menaruh kolom di akhir baris, jadi tidak bergantung pada kolom mana yang sedang tampil.</p>
+
+<aside class="note">
+  <strong>Di lapangan:</strong> keluhan klasik sesudah go-live adalah "PDF keluar tapi tanpa kop dan tanpa tata letak", padahal HTML-nya rapi. wkhtmltopdf mengunduh CSS dari server Odoo memakai <code>web.base.url</code>. Di belakang reverse proxy, alamat itu sering tidak bisa dijangkau dari dalam container. Docs menyarankan system parameter <code>report.url</code> yang menunjuk alamat yang bisa dijangkau server, misalnya <code>http://localhost:8069</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/backend.rst#L1321-L1343">[25]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L298-L301">[26]</a></sup> Penyebab kedua: server dijalankan dengan <code>--workers=1</code>. Untuk nilai itu Odoo menandai wkhtmltopdf tidak siap dan menulis log "You need to start Odoo with at least two workers to print a pdf version of the reports.".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L118-L121">[27]</a></sup> Mode <code>--workers</code> dibahas di modul Produksi.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Report QWeb</h2>
+  <div class="quiz" data-bank-lesson="0039" data-bank-topic="rt-qweb-report" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Extend report standar</h2>
+  <div class="quiz" data-bank-lesson="0039" data-bank-topic="rt-report-inherit" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: teknisi dan tenggat di tanda terima</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0050.</p>
+  <blockquote>"Tulis kode: addon baru <code>sinar_service_extra</code> menambahkan nama teknisi dan tanggal tenggat ke tanda terima servis, tepat sesudah kolom garansi, tanpa mengubah <code>sinar_service</code>. Tulis manifest (bagian yang relevan) dan template-nya, lalu jelaskan pilihan Anda." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code># __manifest__.py
+'depends': ['sinar_service'],
+'data': ['report/service_receipt_templates.xml'],
+
+&lt;odoo&gt;
+  &lt;template id="report_service_receipt_document_inherit_extra"
+            inherit_id="sinar_service.report_service_receipt_document"&gt;
+    &lt;xpath expr="//div[@name='informations_warranty']" position="after"&gt;
+      &lt;div class="col" name="informations_technician"&gt;
+        &lt;strong&gt;Teknisi&lt;/strong&gt;
+        &lt;div t-field="doc.user_id"/&gt;
+      &lt;/div&gt;
+      &lt;div class="col" name="informations_deadline" t-if="doc.date_deadline"&gt;
+        &lt;strong&gt;Tenggat&lt;/strong&gt;
+        &lt;div t-field="doc.date_deadline"/&gt;
+      &lt;/div&gt;
+    &lt;/xpath&gt;
+  &lt;/template&gt;
+&lt;/odoo&gt;</code></pre>
+    <p>"Addon baru bergantung pada <code>sinar_service</code> dan hanya mendaftarkan file template. Saya meng-inherit template dokumen, bukan template utama, karena isi halaman ada di sana dan bahasa pelanggan sudah diatur di situ. Anchor-nya kolom garansi yang punya <code>name</code>, dengan <code>position="after"</code>. Kolom baru juga diberi <code>name</code> supaya bisa di-extend lagi. Saya memakai <code>t-field</code>, bukan <code>t-out</code>, supaya Many2one dan tanggal diformat sesuai bahasa, dan <code>t-if</code> supaya kolom tenggat tidak tampil kosong. Setelah <code>-u</code>, report yang sama (action yang sama) langsung memuat kolom baru."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>depends</code> ke <code>sinar_service</code> dan file di <code>data</code>?</li>
+      <li><code>&lt;template inherit_id="sinar_service.report_service_receipt_document"&gt;</code> (template dokumen)?</li>
+      <li>XPath ke anchor ber-<code>name</code>, dengan <code>position</code> yang tepat?</li>
+      <li><code>t-field</code> untuk <code>doc.user_id</code> dan <code>doc.date_deadline</code>?</li>
+      <li><code>t-if</code> untuk nilai yang bisa kosong / <code>name</code> pada elemen baru?</li>
+      <li>tidak perlu action baru; cukup <code>-u</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Dari tombol Print sampai PDF</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan apa saja yang terjadi sejak user menekan Print → Tanda Terima Servis sampai PDF terunduh: record dan template apa yang terlibat, dari mana <code>docs</code> berasal, dan aturan akses apa yang berlaku." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Menu Print berasal dari <code>ir.actions.report</code> yang <code>binding_model_id</code>-nya model permintaan servis. Action itu menyebut <code>report_name</code>, yaitu xmlid template QWeb. Odoo mencari model <code>report.sinar_service.report_service_receipt</code>; karena ada, <code>_get_report_values</code> yang menyusun <code>docs</code>, <code>doc_ids</code>, <code>doc_model</code>, dan <code>unit_history</code>. Kalau tidak ada, Odoo mem-browse record dari <code>model</code> action. Template dirender menjadi HTML: <code>html_container</code>, loop <code>docs</code>, template dokumen dengan <code>t-lang</code>, lalu <code>external_layout</code> untuk kop company. wkhtmltopdf mengubah HTML itu menjadi PDF dan mengambil CSS dari server. Semuanya berjalan sebagai user yang mencetak, jadi ACL, record rule, dan field <code>groups</code> tetap berlaku."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>ir.actions.report</code> + <code>binding_model_id</code> → menu Print?</li>
+      <li><code>report_name</code> = xmlid template QWeb?</li>
+      <li><code>docs</code> dari <code>model</code> action, atau dari <code>_get_report_values</code> model <code>report.*</code>?</li>
+      <li><code>html_container</code> / <code>external_layout</code> / <code>div.page</code>?</li>
+      <li>HTML → PDF oleh wkhtmltopdf (CSS diunduh dari server)?</li>
+      <li>dirender sebagai user: ACL, record rule, field <code>groups</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Tanda terima servis dan nama proyek di PDF quotation</h2>
+<p>File lengkap: <a href="../lab/m10-report-testing/sinar_service/report/service_request_reports.xml">report/service_request_reports.xml</a>, <a href="../lab/m10-report-testing/sinar_service/report/service_request_templates.xml">report/service_request_templates.xml</a>, <a href="../lab/m10-report-testing/sinar_service/report/service_receipt.py">report/service_receipt.py</a>, <a href="../lab/m10-report-testing/sinar_service/models/service_request.py">models/service_request.py</a> (<code>_get_unit_history_counts</code>), <a href="../lab/m10-report-testing/sinar_service/__manifest__.py">__manifest__.py</a> (versi 19.0.1.6.0), dan <a href="../lab/m10-report-testing/sinar_sale/report/sale_order_report_templates.xml">sinar_sale/report/sale_order_report_templates.xml</a>. Snapshot <code>m10-report-testing/</code> memuat semua addon; ganti bind mount di <code>compose.yaml</code> ke <code>./m10-report-testing</code>.</p>
+<ol>
+  <li><code>docker compose run --rm odoo -- -d sinar -u sinar_service,sinar_sale --stop-after-init</code>, lalu <code>docker compose up -d</code>.</li>
+  <li>Buka permintaan servis demo (nomor seri <code>GS-2026-0042</code>), klik ikon Print → <strong>Tanda Terima Servis</strong>. Nama file unduhan berasal dari <code>print_report_name</code>.</li>
+  <li>Untuk melihat HTML-nya tanpa wkhtmltopdf, buka <code>http://localhost:8069/report/html/sinar_service.report_service_receipt/&lt;id&gt;</code>. Docs: report adalah halaman web dan bisa dibuka lewat URL ini.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L310-L320">[28]</a></sup></li>
+  <li>Cek dari <code>docker compose exec odoo odoo shell -d sinar</code>:</li>
+</ol>
+<pre><code>report = env.ref('sinar_service.action_report_service_receipt')
+report.binding_model_id.model, report.report_type
+req = env.ref('sinar_service.sinar_service_request_demo_1')
+html, kind = env['ir.actions.report']._render_qweb_html(report.id, req.ids)
+kind, b'GS-2026-0042' in html
+req._get_unit_history_counts()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Id record bergantung pada database)</p>
+<pre class="output"><code>('sinar.service.request', 'qweb-pdf')
+('html', True)
+{7: 0}</code></pre>
+<p><code>_render_qweb_html</code> menerima id action, record action, xmlid, atau <code>report_name</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L659-L686">[29]</a></sup> Riwayat unit 0 karena permintaan demo adalah satu-satunya untuk nomor seri itu. Terakhir, buka quotation, isi Nama proyek, lalu Print → Quotation / Order: kolom <strong>Proyek</strong> tampil di baris informasi. Tanpa nama proyek, kolom itu tidak muncul karena ada <code>t-if</code>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst">Dokumentasi Odoo 19.0, QWeb Reports</a>, ditambah bagian "Report Actions" di <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst">Actions</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0040-transactioncase-dan-form.html">lesson 0040</a>: test <code>TransactionCase</code> dan <code>Form</code> untuk logic modul 4 dan 8, plus perintah menjalankannya di container.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Report &amp; testing") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L12-L17">[1] Odoo 19.0 docs: QWeb Reports, pengantar</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L158-L193">[2] Odoo 19.0 source: ir_actions_report.py, field ir.actions.report</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L334-L378">[3] Odoo 19.0 docs: Actions, Report Actions</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/report/ir_actions_report.xml#L4-L13">[4] Odoo 19.0 source: sale ir_actions_report.xml</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L43-L66">[5] Odoo 19.0 docs: QWeb Reports, minimal viable template</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L68-L79">[6] Odoo 19.0 docs: QWeb Reports, docs/doc_ids/doc_model</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L771-L791">[7] Odoo 19.0 source: ir_actions_report.py, _render_template</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/views/report_templates.xml#L820-L839">[8] Odoo 19.0 source: web report_templates.xml, external_layout</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L81-L136">[9] Odoo 19.0 docs: QWeb Reports, translatable templates</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/report/ir_actions_report_templates.xml#L390-L400">[10] Odoo 19.0 source: sale report_saleorder_raw dan report_saleorder</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L60-L103">[11] Odoo 19.0 docs: QWeb, conditionals</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L104-L135">[12] Odoo 19.0 docs: QWeb, loops</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L43-L56">[13] Odoo 19.0 docs: QWeb, data output</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L427-L435">[14] Odoo 19.0 docs: QWeb, t-field dan t-options</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_qweb_fields.py#L491-L503">[15] Odoo 19.0 source: ir_qweb_fields.py, converter monetary</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/frontend/qweb.rst#L392-L411">[16] Odoo 19.0 docs: QWeb, deprecated output directives</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/controllers/report.py#L23-L49">[17] Odoo 19.0 source: web controllers/report.py, route report</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L237-L275">[18] Odoo 19.0 docs: QWeb Reports, custom reports</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1123-L1145">[19] Odoo 19.0 source: ir_actions_report.py, _get_rendering_context</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/report/account_hash_integrity_templates.py#L7-L22">[20] Odoo 19.0 source: account_hash_integrity_templates.py</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L236-L265">[21] Odoo 19.0 docs: Data Files, template</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L472-L545">[22] Odoo 19.0 source: convert.py, _tag_template</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/report/sale_order_report_templates.xml#L3-L14">[23] Odoo 19.0 source: sale_stock sale_order_report_templates.xml</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/report/ir_actions_report_templates.xml#L44-L55">[24] Odoo 19.0 source: sale report_saleorder_document, div informations</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/backend.rst#L1321-L1343">[25] Odoo 19.0 docs: tutorial backend, PDF tanpa style</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L298-L301">[26] Odoo 19.0 source: ir_actions_report.py, _get_report_url</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L118-L121">[27] Odoo 19.0 source: ir_actions_report.py, cek jumlah worker</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/reports.rst#L310-L320">[28] Odoo 19.0 docs: QWeb Reports, reports are web pages</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L659-L686">[29] Odoo 19.0 source: ir_actions_report.py, _get_report</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0038-controller-dan-rpc-eksternal.html" rel="prev">← 0038 · Controller HTTP/jsonrpc dan XML-RPC/JSON-RPC eksternal</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0040-transactioncase-dan-form.html" rel="next">0040 · TransactionCase, Form, tagged, dan menjalankan test di container →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0039.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

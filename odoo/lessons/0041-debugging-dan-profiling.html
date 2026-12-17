@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0041 · Debugging dan profiling: log SQL, profiler, N+1, prefetch</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0041 · Odoo · Modul Report &amp; testing · ±20 menit + lab baca</div>
+  <h1>Debugging dan profiling: log SQL, profiler, N+1, prefetch</h1>
+  <p class="subtitle">Setelah setahun, data servis CV Sinar Teknik mencapai puluhan ribu baris, dan tab Servis di form pelanggan besar terasa lambat. "Lambat" belum bisa diperbaiki. Lesson ini membahas cara mengubahnya menjadi angka (berapa query, di baris kode mana) lalu mengenali pola yang paling sering menjadi penyebabnya di kode Odoo, yaitu satu query per record (N+1).</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menyalakan log SQL dan log addon sendiri, menghitung query sebuah potongan kode dengan <code>sql_log_count</code> atau <code>assertQueryCount</code>, merekam eksekusi dengan <code>Profiler</code>, dan menemukan serta memperbaiki N+1 (<code>search_count</code> per record, <code>browse</code> per id, <code>create</code> per record) dengan memahami prefetch.
+</div>
+
+<p>Sebelumnya, di <a href="0040-transactioncase-dan-form.html">lesson 0040</a>: test addon. Salah satu test di sana sudah memeriksa jumlah query; lesson ini menjelaskan alasannya.</p>
+
+<h2>1. Log: addon sendiri dan SQL</h2>
+<p>Log addon ditulis dengan modul <code>logging</code> Python: <code>_logger = logging.getLogger(__name__)</code> di awal file, lalu <code>_logger.debug(...)</code>/<code>_logger.info(...)</code>. Nama logger-nya <code>odoo.addons.sinar_service.models.service_request</code>. Level per logger diatur dengan <code>--log-handler=MODULE:LEVEL</code>, yang boleh diulang. <code>--log-sql</code> adalah singkatan <code>--log-handler=odoo.sql_db:DEBUG</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L325-L335">[1]</a></sup> Pada level DEBUG, setiap query dicatat oleh <code>Cursor.execute</code> dengan format <code>"[%.3f ms] query: %s"</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/sql_db.py#L420-L452">[2]</a></sup></p>
+<pre><code># debug addon sendiri + semua query, di database lab
+docker compose run --rm odoo -- -d sinar --log-handler=odoo.addons.sinar_service:DEBUG --log-sql
+
+# atau hanya untuk sesi shell
+docker compose exec odoo odoo shell -d sinar --log-sql</code></pre>
+<p>Log SQL penuh sangat bising. Pakai untuk satu aksi yang sudah dipersempit, bukan untuk seluruh sesi. Untuk berhenti di baris tertentu dan memeriksa variabel, pakai debugger: kotak opsional <code>debugpy</code> di lesson 0007 berlaku untuk kode report dan test juga.</p>
+
+<h2>2. Menghitung query</h2>
+<p>Jumlah query selalu dihitung, juga tanpa log: <code>Cursor.execute</code> menambah <code>sql_log_count</code> di setiap panggilan (komentar source: "simple query count is always computed").<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/sql_db.py#L420-L452">[2]</a></sup> Di <code>odoo shell</code>, selisih <code>env.cr.sql_log_count</code> sebelum dan sesudah sebuah panggilan adalah cara paling murah untuk membandingkan dua versi kode (lihat Lab). Di test, Odoo menyediakan <code>assertQueryCount(n)</code>, yang melakukan flush sebelum dan sesudah blok lalu gagal kalau query lebih banyak dari <code>n</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L603-L650">[3]</a></sup> biasanya dipasangkan dengan decorator <code>@warmup</code> yang menjalankan test sekali untuk memanaskan cache sebelum menghitung.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L2703-L2728">[4]</a></sup> Angka <code>n</code> harus diambil dari menjalankan test. Karena kode lab tidak dijalankan, test lab memakai bentuk yang tidak butuh angka pasti: 1 record dan 5 record harus menghasilkan jumlah query yang sama.</p>
+<pre><code>    def test_unit_history_query_count_does_not_grow_with_records(self):
+        reqs = self.Request.browse()
+        for i in range(5):
+            reqs |= self._request(serial_number=f"GS-Q{i}")
+        reqs[:1]._get_unit_history_counts()            # pemanasan cache
+
+        def queries(records):
+            self.env.invalidate_all()                  # flush + buang cache
+            before = self.cr.sql_log_count
+            records._get_unit_history_counts()
+            return self.cr.sql_log_count - before
+
+        self.assertEqual(queries(reqs[:1]), queries(reqs))</code></pre>
+
+<h2>3. Profiler</h2>
+<p>Docs: profiler bawaan Odoo merekam semua query yang dieksekusi beserta stack trace-nya, untuk sekumpulan request di sesi user atau untuk potongan kode tertentu. Hasilnya bisa dilihat dengan speedscope (flamegraph) atau disimpan sebagai JSON.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L14-L24">[5]</a></sup> Ada dua cara menyalakannya. Lewat UI: mode developer → Enable profiling. Setiap request lalu disimpan sebagai record <code>ir.profile</code>. Lewat kode: <code>with Profiler():</code>, atau <code>with self.profile():</code> di test.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L28-L101">[6]</a></sup> Collector default-nya <code>sql</code> dan <code>traces_async</code> (periodik, setiap 10 ms); ada juga <code>qweb</code> untuk view dan report, serta <code>traces_sync</code> yang berat.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L178-L239">[7]</a></sup> Parameter <code>db=None</code> membuat hasil tidak disimpan ke database, cocok untuk eksperimen di shell.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/profiler.py#L508-L557">[8]</a></sup></p>
+<p>Profiler juga punya jebakan. Hasil pertama sering berbeda karena cache belum terisi, collector SQL sendiri menambah waktu kalau query-nya banyak dan kecil, dan profil panjang bisa memakan banyak memori.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L268-L288">[9]</a></sup> Gunakan profiler untuk menemukan bagian kode yang bermasalah, lalu ukur hasil perbaikan tanpa profiler.</p>
+
+<h2>4. N+1 dan prefetch</h2>
+<p>ORM menyimpan nilai field di cache dan melakukan <em>prefetch</em>. Kalau sebuah field dibaca pada satu record, ORM membacanya untuk seluruh recordset asal record itu (biasanya recordset yang sedang di-loop), bersama semua field sederhana yang tersimpan. Loop atas 1000 partner yang membaca <code>name</code> dan <code>lang</code> menjalankan satu query, bukan 2000. Prefetch juga berlaku untuk record relasi: membaca <code>partner.country_id.name</code> di loop menjalankan satu query untuk partner dan satu untuk negara.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L594-L636">[10]</a></sup> Batas satu batch prefetch adalah <code>PREFETCH_MAX</code> = 1000 record.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/constants.py#L11">[11]</a></sup> <code>mapped</code> atas recordset yang lebih besar memanggil <code>fetch</code> untuk semuanya sekaligus.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6176-L6185">[12]</a></sup></p>
+<p>N+1 terjadi ketika kode menjalankan query di dalam loop, sehingga prefetch tidak bisa membantu. Docs memberi tiga contoh yang paling umum beserta perbaikannya:<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L297-L378">[13]</a></sup></p>
+<table>
+  <tr><th>Pola N+1</th><th>Perbaikan</th></tr>
+  <tr><td><code>search_count</code>/<code>search</code> per record di compute atau report</td><td>satu <code>_read_group</code> untuk <code>self.ids</code>, lalu dict</td></tr>
+  <tr><td><code>create</code> di dalam loop</td><td>kumpulkan dict, satu <code>create(list)</code></td></tr>
+  <tr><td><code>browse(id)</code> satu per satu di loop</td><td><code>browse(ids)</code> sekali, lalu loop recordset</td></tr>
+</table>
+<p><code>browse(id)</code> di dalam loop membuat recordset satu record, jadi batch prefetch-nya juga hanya satu record. Kalau record memang harus dibuat satu per satu, <code>with_prefetch(ids)</code> memberinya kumpulan id untuk prefetch.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6077-L6083">[14]</a></sup> Addon ini sudah memakai pola perbaikan pertama dua kali: <code>_compute_service_request_count</code> di <code>res.partner</code> (lesson 0021) dan <code>_get_unit_history_counts</code> untuk tanda terima (lesson 0039).</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> klien mengeluh list view pesanan butuh delapan detik. Penyebabnya field compute tak tersimpan yang ditambahkan di kolom list. Compute itu memanggil <code>search_count</code> untuk setiap baris, sehingga 80 baris per halaman berarti 80 query, dan setiap query memindai tabel besar. <code>--log-sql</code> memperlihatkan query yang sama berulang dengan id yang berbeda, dan profiler menunjuk baris compute-nya. Setelah diganti dengan satu <code>_read_group</code>, halaman yang sama hanya butuh satu query untuk kolom itu. Kalau field itu perlu dicari atau diurutkan, pertimbangkan <code>store=True</code> dengan <code>depends</code> yang tepat (lesson 0013).
+</aside>
+
+<section class="exercise">
+  <h2>Latihan baca kode — Temukan N+1</h2>
+  <p>Empat potongan dari <a href="../lab/m10-report-testing/latihan/n_plus_one.py">latihan/n_plus_one.py</a>. Untuk masing-masing, tentukan apakah ada N+1 dan berapa query kira-kira untuk N record. Jawab dulu, baru buka pembahasan.</p>
+<pre><code># A
+for partner in partners:
+    result[partner.id] = env['sinar.service.request'].search_count([('partner_id', '=', partner.id)])
+# B
+for partner_id in partner_ids:
+    partner = env['res.partner'].browse(partner_id)
+    names.append(partner.name)
+# C
+for label in labels:
+    tags |= env['sinar.service.tag'].create({'name': label})
+# D
+for req in env['sinar.service.request'].search([('state', '=', 'progress')]):
+    rows.append((req.name, req.product_id.name, req.user_id.name))</code></pre>
+  <details>
+    <summary>Pembahasan</summary>
+    <p><strong>A: N+1.</strong> Satu <code>search_count</code> per pelanggan berarti N query. Perbaikannya satu <code>_read_group([('partner_id', 'in', partners.ids)], ['partner_id'], ['__count'])</code>, lalu <code>dict</code>. <strong>B: N+1.</strong> Setiap <code>browse(partner_id)</code> menghasilkan recordset satu record, sehingga membaca <code>name</code> menjalankan satu query per id. Perbaikannya <code>browse(partner_ids).mapped('name')</code>. <strong>C: N+1.</strong> Satu <code>create</code> (INSERT) per label. Perbaikannya <code>create([{'name': l} for l in labels])</code>. <strong>D: bukan N+1.</strong> Loop atas hasil <code>search</code>: field permintaan, produk, dan teknisi masing-masing di-prefetch untuk semua record. Jumlah query tetap kecil, tidak bergantung pada N. Versi perbaikan A–C ada di bagian bawah file latihan.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 1 — Log SQL dan profiler</h2>
+  <div class="quiz" data-bank-lesson="0041" data-bank-topic="rt-sql-log-profiler" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — N+1 dan prefetch</h2>
+  <div class="quiz" data-bank-lesson="0041" data-bank-topic="rt-n-plus-one" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: compute tanpa N+1</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0050.</p>
+  <blockquote>"Tulis kode: field compute <code>open_request_count</code> di <code>res.partner</code> = jumlah permintaan servis berstatus Baru atau Dikerjakan. Versi pertama rekan Anda memakai <code>search_count</code> di dalam loop. Tulis versi tanpa N+1 dan jelaskan cara membuktikan perbaikannya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>open_request_count = fields.Integer(compute='_compute_open_request_count')
+
+def _compute_open_request_count(self):
+    groups = self.env['sinar.service.request']._read_group(
+        [('partner_id', 'in', self.ids), ('state', 'in', ('draft', 'progress'))],
+        ['partner_id'], ['__count'])
+    counts = dict(groups)
+    for partner in self:
+        partner.open_request_count = counts.get(partner, 0)</code></pre>
+    <p>"Satu <code>_read_group</code> untuk semua partner di <code>self</code>, dikelompokkan per <code>partner_id</code>, lalu <code>dict</code> dari pasangan (partner, jumlah). Loop hanya membaca dict, tanpa query. Partner tanpa permintaan mendapat 0 dari <code>get</code>. Saya membuktikannya dengan menghitung query: di shell dengan selisih <code>env.cr.sql_log_count</code> untuk 1 dan 50 partner, atau di test dengan <code>assertQueryCount</code> plus <code>@warmup</code>. Jumlahnya harus tetap ketika jumlah partner bertambah. <code>--log-sql</code> juga harus memperlihatkan satu query <code>GROUP BY</code>, bukan puluhan <code>SELECT count</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>_read_group</code> dengan domain <code>partner_id in self.ids</code> + filter status?</li>
+      <li>groupby <code>['partner_id']</code>, aggregate <code>['__count']</code>?</li>
+      <li><code>dict(...)</code> lalu <code>get(partner, 0)</code> di loop?</li>
+      <li>tidak ada query di dalam loop?</li>
+      <li>bukti lewat jumlah query (<code>sql_log_count</code> / <code>assertQueryCount</code>) yang tidak bertambah?</li>
+      <li><code>--log-sql</code> atau profiler untuk melihat query-nya?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Dari "lambat" ke baris kode</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Klien bilang form pelanggan lambat. Jelaskan langkah Anda dari keluhan itu sampai tahu baris kode mana penyebabnya: alat apa yang Anda pakai, apa yang Anda cari di hasilnya, dan jebakan apa yang perlu diwaspadai." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Pertama, saya mempersempit keluhan ke satu aksi yang bisa diulang, misalnya membuka form satu pelanggan besar. Lalu saya menyalakan profiler: lewat mode developer (Enable profiling) untuk request dari browser, atau <code>with Profiler():</code> di shell dan <code>self.profile()</code> di test, dengan collector SQL dan traces. Di speedscope saya mencari query yang berulang dengan pola sama tapi id berbeda (N+1), atau satu query yang sangat lama, lalu stack trace-nya menunjuk baris kode. Untuk angka cepat cukup <code>--log-sql</code> pada aksi itu atau selisih <code>env.cr.sql_log_count</code>. Jebakannya: run pertama dengan cache dingin hasilnya berbeda, collector SQL menambah overhead, dan profil panjang boros memori. Sesudah memperbaiki, misalnya dengan <code>_read_group</code>, saya mengukur lagi tanpa profiler dan mengunci hasilnya dengan test jumlah query."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>persempit ke satu aksi yang bisa diulang?</li>
+      <li>profiler (UI Enable profiling / <code>Profiler()</code> / <code>self.profile()</code>) + speedscope?</li>
+      <li>cari query berulang (N+1) atau query yang lama, beserta stack-nya?</li>
+      <li><code>--log-sql</code> atau <code>sql_log_count</code> untuk angka cepat?</li>
+      <li>jebakan: cache dingin, overhead collector, memori?</li>
+      <li>ukur ulang sesudah perbaikan, kunci dengan test jumlah query?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Mengukur potongan A dan versi perbaikannya</h2>
+<p>File lengkap: <a href="../lab/m10-report-testing/latihan/n_plus_one.py">latihan/n_plus_one.py</a>, <a href="../lab/m10-report-testing/latihan/README.md">latihan/README.md</a>, <a href="../lab/m10-report-testing/sinar_service/models/res_partner.py">sinar_service/models/res_partner.py</a> (<code>_compute_service_request_count</code>), dan <a href="../lab/m10-report-testing/sinar_service/tests/test_service_request.py">sinar_service/tests/test_service_request.py</a> (test jumlah query). Database <code>sinar</code> dari lab sebelumnya, <code>docker compose exec odoo odoo shell -d sinar</code>. Definisi fungsi bisa ditempel ke shell.</p>
+<pre><code>from odoo.tools.profiler import Profiler
+partners = env['res.partner'].search([], limit=50)
+Request = env['sinar.service.request']
+def count(func):
+    env.invalidate_all()
+    before = env.cr.sql_log_count
+    func()
+    return env.cr.sql_log_count - before
+
+count(lambda: {p.id: Request.search_count([('partner_id', '=', p.id)]) for p in partners})
+count(lambda: dict(Request._read_group([('partner_id', 'in', partners.ids)], ['partner_id'], ['__count'])))
+with Profiler(db=None, collectors=['sql']) as profiler:
+    partners.mapped('service_request_count')
+len(profiler.collectors[0].entries)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Angka pasti bergantung pada isi database dan cache)</p>
+<pre class="output"><code>50
+1
+1</code></pre>
+<p>Versi A menjalankan satu query per partner. Versi <code>_read_group</code> hanya menjalankan satu query, berapa pun jumlah partnernya. <code>env.invalidate_all()</code> mengosongkan cache sebelum setiap pengukuran supaya keduanya mulai dari keadaan yang sama. Profiler dengan collector <code>sql</code> saja merekam query compute <code>service_request_count</code> beserta stack trace-nya. <code>entries</code> berisi satu dict per query (teks query, waktu, stack). Compute itu sudah memakai <code>_read_group</code>, jadi query-nya satu untuk 50 partner. Untuk melihat teks query-nya, cetak <code>profiler.collectors[0].entries[0]['full_query']</code>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst">Dokumentasi Odoo 19.0, Performance</a>, bagian "Profiling" dan "Good practices". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0042-review-kustomisasi-workflow.html">lesson 0042</a>: Review 5, yang menguji modul Kustomisasi app standar dan Workflow &amp; integrasi. Modul Report &amp; testing sendiri diuji di Review 6 (0050).</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Report &amp; testing") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L325-L335">[1] Odoo 19.0 source: config.py, opsi log</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/sql_db.py#L420-L452">[2] Odoo 19.0 source: sql_db.py, Cursor.execute</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L603-L650">[3] Odoo 19.0 source: tests/common.py, assertQueryCount</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L2703-L2728">[4] Odoo 19.0 source: tests/common.py, warmup</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L14-L24">[5] Odoo 19.0 docs: Performance, Profiling</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L28-L101">[6] Odoo 19.0 docs: Performance, Enable the profiler</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L178-L239">[7] Odoo 19.0 docs: Performance, Collectors</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/profiler.py#L508-L557">[8] Odoo 19.0 source: tools/profiler.py, Profiler</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L268-L288">[9] Odoo 19.0 docs: Performance, pitfalls</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L594-L636">[10] Odoo 19.0 docs: ORM API, Record cache and prefetching</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/constants.py#L11">[11] Odoo 19.0 source: tools/constants.py, PREFETCH_MAX</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6176-L6185">[12] Odoo 19.0 source: models.py, mapped dan fetch</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/performance.rst#L297-L378">[13] Odoo 19.0 docs: Performance, Batch operations</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6077-L6083">[14] Odoo 19.0 source: models.py, with_prefetch</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0040-transactioncase-dan-form.html" rel="prev">← 0040 · TransactionCase, Form, tagged, dan menjalankan test di container</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0042-review-kustomisasi-workflow.html" rel="next">0042 · Review 5: Kustomisasi app standar + Workflow &amp; integrasi →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0041.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

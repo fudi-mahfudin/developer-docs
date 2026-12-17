@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Report action tanda terima servis (lesson 0039). Kode lab belum dijalankan di Odoo.
+     Pola: addons/sale/report/ir_actions_report.xml 19.0 (action_report_saleorder).
+     Field: odoo/addons/base/models/ir_actions_report.py 19.0; docs 19.0 actions.rst "Report Actions".
+     binding_model_id menempelkan report ke menu Print form dan list permintaan servis. -->
+<odoo>
+    <record id="action_report_service_receipt" model="ir.actions.report">
+        <field name="name">Tanda Terima Servis</field>
+        <field name="model">sinar.service.request</field>
+        <field name="report_type">qweb-pdf</field>
+        <!-- report_name = xmlid template QWeb utama (report/service_request_templates.xml). -->
+        <field name="report_name">sinar_service.report_service_receipt</field>
+        <field name="report_file">sinar_service.report_service_receipt</field>
+        <!-- Ekspresi Python untuk nama file unduhan; variabel: object (record) dan time. -->
+        <field name="print_report_name">'Tanda Terima - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="model_sinar_service_request"/>
+        <field name="binding_type">report</field>
+    </record>
+</odoo>

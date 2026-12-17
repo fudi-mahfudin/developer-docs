@@ -406,3 +406,48 @@ API klasik: `/xmlrpc/2/common` (`authenticate` → uid) dan `/xmlrpc/2/object` (
 
 **JSON-2**:
 API eksternal baru di 19.0: `POST /json/2/<model>/<method>`, header `Authorization: bearer <API key>` (opsional `X-Odoo-Database`), satu panggilan satu transaksi; operasi berlangkah disediakan sebagai satu method publik (lesson 0038).
+
+## Report & testing
+
+Slug topik bank soal modul ini: `rt-qweb-report` (0039), `rt-report-inherit` (0039), `rt-transaction-case` (0040), `rt-run-tests` (0040), `rt-sql-log-profiler` (0041), `rt-n-plus-one` (0041).
+
+**Report action (`ir.actions.report`)**:
+Record yang mendaftarkan report: `model`, `report_type` (`qweb-pdf`/`qweb-html`/`qweb-text`), `report_name` (xmlid template), `print_report_name` (nama file, variabel `object`), `binding_model_id` (menu Print), `group_ids`, `paperformat_id`. PDF dibuat wkhtmltopdf dari HTML hasil QWeb (lesson 0039).
+
+**Template report QWeb**:
+`<template>` berisi `web.html_container` → loop `docs` → template dokumen (dipanggil dengan `t-lang` bahasa pelanggan) → `web.external_layout` (kop company) → `<div class="page">`. Nilai field dicetak dengan `t-field` (diformat sesuai tipe, `t-options` untuk widget) atau `t-out` (ekspresi, di-escape); `t-raw` deprecated (lesson 0039).
+_Avoid_: mencetak field ber-`groups` di report yang dicetak user tanpa grup itu; query (`search`, `search_count`) di dalam template
+
+**Model `report.<report_name>`**:
+`AbstractModel` dengan `_get_report_values(docids, data)` yang menyiapkan nilai render tambahan. Kalau ada, `docs`/`doc_ids`/`doc_model` tidak diisi otomatis lagi (lesson 0039).
+
+**Extend report standar**:
+`<template inherit_id="modul.template_dokumen">` + XPath ke anchor ber-`id`/`name` (mis. `//div[@id='informations']` di `sale.report_saleorder_document`). Target template dokumen, bukan template utama, supaya semua varian report ikut (lesson 0039).
+
+**`report.url`**:
+System parameter alamat server yang dipakai wkhtmltopdf untuk mengunduh CSS report; diisi (mis. `http://localhost:8069`) kalau `web.base.url` tidak terjangkau dari server, gejalanya PDF tanpa style (lesson 0039).
+
+**`TransactionCase`**:
+Kelas test: semua method dalam satu transaksi, setiap method di savepoint yang di-rollback, tanpa commit; data bersama di `setUpClass`; `self.env` superuser. Test di subpaket `tests/`, modul `test_*.py` diimpor dari `tests/__init__.py`, method `test_*` (lesson 0040).
+_Avoid_: `cr.commit()` di test; nilai harapan yang dihitung ulang dengan rumus yang sama dengan kode
+
+**`Form` (`odoo.tests.Form`)**:
+Simulasi form view di server: onchange dijalankan saat field diisi, `required`/`readonly`/`invisible` dari view dicek (AssertionError), x2many lewat sub-form `line_ids.new()`. Dipakai untuk menguji perilaku yang hanya ada di view (lesson 0040).
+
+**Tag test (`at_install`, `post_install`, `@tagged`)**:
+Test otomatis bertag `standard` + `at_install` (jalan tepat sesudah addon-nya dipasang). `@tagged('post_install', '-at_install')` (decorator kelas) untuk test yang butuh semua addon, mis. turunan `TestSaleCommon` (lesson 0040).
+
+**`--test-tags`**:
+Filter test `[-][tag][/module][:class][.method]`, menyiratkan `--test-enable` dan `--stop-after-init`; test hanya untuk addon terpasang (`-i`/`-u`). Di lab: `docker compose run --rm odoo -- -d sinar_test -i sinar_service --test-tags /sinar_service --stop-after-init` (lesson 0040).
+
+**`--log-sql` / `sql_log_count`**:
+`--log-sql` = `--log-handler=odoo.sql_db:DEBUG`, mencatat setiap query. `env.cr.sql_log_count` selalu menghitung query, untuk membandingkan dua versi kode; di test, `assertQueryCount` + `@warmup` (lesson 0041).
+
+**Profiler**:
+`odoo.tools.profiler.Profiler` (atau Enable profiling di mode developer, `self.profile()` di test) merekam query dan stack trace (collector `sql`, `traces_async`, `qweb`); hasil di `ir.profile`, dibuka dengan speedscope. `db=None` = tidak disimpan (lesson 0041).
+
+**N+1**:
+Satu query per record karena query dijalankan di dalam loop: `search_count`/`search` per record, `create` per record, `browse(id)` satu per satu. Perbaikan: satu `_read_group` lalu dict, `create(list)`, `browse(ids)` (lesson 0041).
+
+**Prefetch**:
+Membaca field pada satu record mengambil field itu (dan field sederhana tersimpan lain) untuk seluruh recordset asal record, maksimal `PREFETCH_MAX` = 1000; record relasi juga di-prefetch per model. Tidak membantu untuk query eksplisit di dalam loop (lesson 0041).

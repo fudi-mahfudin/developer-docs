@@ -1,0 +1,75 @@
+// Soal lesson 0041 (track Odoo, modul Report & testing): log addon (_logger, --log-handler), --log-sql
+// (odoo.sql_db:DEBUG), sql_log_count, assertQueryCount + warmup, Profiler (collectors sql/traces_async/qweb, db=None,
+// ir.profile, speedscope, jebakan), N+1 (search_count/browse/create di loop) dan perbaikannya (_read_group,
+// create(list), browse(ids)), prefetch (recordset asal, field relasi, PREFETCH_MAX, with_prefetch).
+// Sumber: docs 19.0 performance.rst, orm.rst; odoo/tools/config.py, odoo/sql_db.py, odoo/tools/profiler.py,
+// odoo/tests/common.py, odoo/orm/models.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "rt-sql-log-profiler": "Report & testing: log SQL, hitung query, profiler",
+  "rt-n-plus-one": "Report & testing: N+1 dan prefetch",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0041-01", lesson: "0041", topic: "rt-n-plus-one", type: "mc",
+    prompt: "Compute di <code>res.partner</code> berisi <code>for p in self: p.count = Request.search_count([('partner_id', '=', p.id)])</code>. List view menampilkan 80 partner. Apa masalahnya dan perbaikannya?",
+    options: {
+      a: "Tidak ada masalah; prefetch menggabungkan 80 search_count menjadi satu query",
+      b: "Satu query per partner; ganti dengan satu _read_group untuk self.ids",
+      c: "Compute tak tersimpan dilarang di list; tambahkan store=True sudah cukup",
+      d: "search_count lambat; ganti dengan len(search()) di dalam loop yang sama",
+    },
+    answer: "b",
+    explain: "Docs 19.0 performance.rst (Batch operations): search_count di dalam loop menjalankan satu query per record. Prefetch hanya berlaku untuk membaca field, bukan untuk query yang Anda jalankan sendiri. _read_group([('partner_id', 'in', self.ids)], ['partner_id'], ['__count']) cukup satu query." },
+  { id: "0041-02", lesson: "0041", topic: "rt-sql-log-profiler", type: "mc",
+    prompt: "Anda ingin melihat setiap query SQL yang dijalankan selama satu sesi <code>odoo shell</code>. Opsi mana yang tepat?",
+    options: {
+      a: "--log-sql, yaitu singkatan resmi bawaan dari opsi --log-handler=odoo.sql_db:DEBUG",
+      b: "--dev=all, karena mode developer selalu mencetak setiap query",
+      c: "--log-level=info, karena semua query dicatat di level info",
+      d: "--test-enable, karena query hanya dicatat saat test berjalan",
+    },
+    answer: "a",
+    explain: "odoo/tools/config.py 19.0: --log-sql = append_const ('odoo.sql_db:DEBUG') ke log_handler. sql_db.py Cursor.execute mencatat \"[%.3f ms] query: %s\" hanya kalau logger odoo.sql_db aktif di DEBUG. --dev tidak menyalakan log SQL." },
+  { id: "0041-03", lesson: "0041", topic: "rt-n-plus-one", type: "mc",
+    prompt: "<code>for req in env['sinar.service.request'].search([...]): print(req.product_id.name)</code> atas 300 permintaan. Kira-kira berapa query untuk membaca nama produk?",
+    options: {
+      a: "300, satu query per permintaan karena product_id adalah relasi",
+      b: "600, karena nama produk ada di tabel template terpisah",
+      c: "Sedikit dan tetap; produk dari semua permintaan di-prefetch sekaligus",
+      d: "Nol, karena search sudah mengambil semua field relasi lengkap",
+    },
+    answer: "c",
+    explain: "Docs 19.0 orm.rst (Record cache and prefetching): record relasi yang dibaca dikumpulkan untuk prefetch, jadi membaca product_id.name pertama kali mengambil nama semua produk dari recordset itu sekaligus. Jumlah query tidak bergantung pada 300." },
+  { id: "0041-04", lesson: "0041", topic: "rt-sql-log-profiler", type: "mc",
+    prompt: "Kenapa test lab membandingkan jumlah query untuk 1 dan 5 record, bukan menulis <code>assertQueryCount(3)</code>?",
+    options: {
+      a: "assertQueryCount tidak tersedia di TransactionCase, hanya ada di kelas HttpCase",
+      b: "assertQueryCount selalu gagal kalau cache database belum dipanaskan lebih dulu",
+      c: "Jumlah query Odoo acak, jadi angka pasti tidak pernah stabil",
+      d: "Angka pasti diukur dengan menjalankan test, dan lab tidak dijalankan",
+    },
+    answer: "d",
+    explain: "assertQueryCount (odoo/tests/common.py 19.0, BaseCase) membandingkan dengan angka yang diketahui; angka itu diambil dari menjalankan test (biasanya dengan @warmup). Kode lab tidak dijalankan, jadi test memakai sifat yang bisa dinalar: jumlah query tidak bertambah dengan jumlah record." },
+  { id: "0041-oral-1", lesson: "0041", topic: "rt-n-plus-one", type: "oral",
+    prompt: "\"Tulis kode: field compute <code>open_request_count</code> di <code>res.partner</code> = jumlah permintaan servis berstatus Baru atau Dikerjakan. Versi pertama rekan Anda memakai <code>search_count</code> di dalam loop. Tulis versi tanpa N+1 dan jelaskan cara membuktikan perbaikannya.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "open_request_count = fields.Integer(compute='_compute_open_request_count')\n\ndef _compute_open_request_count(self):\n    groups = self.env['sinar.service.request']._read_group(\n        [('partner_id', 'in', self.ids), ('state', 'in', ('draft', 'progress'))],\n        ['partner_id'], ['__count'])\n    counts = dict(groups)\n    for partner in self:\n        partner.open_request_count = counts.get(partner, 0)\n\nSatu _read_group untuk semua partner, loop hanya membaca dict. Bukti: selisih env.cr.sql_log_count untuk 1 dan 50 partner sama, atau assertQueryCount + @warmup di test; --log-sql memperlihatkan satu GROUP BY.",
+    checklist: [
+      "_read_group dengan domain partner_id in self.ids + filter status",
+      "groupby ['partner_id'], aggregate ['__count']",
+      "dict(...) lalu get(partner, 0) di loop",
+      "tidak ada query di dalam loop",
+      "bukti lewat jumlah query (sql_log_count / assertQueryCount) yang tidak bertambah",
+      "--log-sql atau profiler untuk melihat query-nya",
+    ] },
+  { id: "0041-oral-2", lesson: "0041", topic: "rt-sql-log-profiler", type: "oral",
+    prompt: "\"Klien bilang form pelanggan lambat. Jelaskan langkah Anda dari keluhan itu sampai tahu baris kode mana penyebabnya: alat apa yang Anda pakai, apa yang Anda cari di hasilnya, dan jebakan apa yang perlu diwaspadai.\" (90 detik)",
+    sample: "Reproduksi satu aksi yang lambat dulu. Nyalakan profiler (mode developer → Enable profiling, atau with Profiler() di shell/test, self.profile() di test) dengan collector sql + traces; buka hasilnya di speedscope dan cari query yang berulang dengan pola sama (N+1) atau satu query yang sangat lama. Untuk angka cepat: --log-sql pada aksi itu, atau selisih env.cr.sql_log_count. Jebakan: run pertama dengan cache dingin berbeda, collector SQL menambah overhead, profil panjang boros memori. Setelah memperbaiki (mis. _read_group), ukur lagi tanpa profiler dan kunci dengan test jumlah query.",
+    checklist: [
+      "persempit ke satu aksi yang bisa diulang",
+      "profiler (UI Enable profiling / Profiler() / self.profile()) + speedscope",
+      "cari query berulang (N+1) atau query yang lama, beserta stack-nya",
+      "--log-sql atau sql_log_count untuk angka cepat",
+      "jebakan: cache dingin, overhead collector, memori",
+      "ukur ulang sesudah perbaikan, kunci dengan test jumlah query",
+    ] },
+]);

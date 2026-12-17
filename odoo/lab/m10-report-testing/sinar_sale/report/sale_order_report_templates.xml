@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Extend report standar (lesson 0039): nama proyek di PDF quotation/sales order. Kode lab belum dijalankan di Odoo.
+     <template inherit_id="..."> = view QWeb turunan (docs 19.0 data.rst "template"; odoo/tools/convert.py
+     _tag_template). Anchor: <div id="informations"> di sale.report_saleorder_document
+     (addons/sale/report/ir_actions_report_templates.xml 19.0). Pola: addons/sale_stock/report/sale_order_report_templates.xml.
+     Template dokumen sudah memakai t-lang bahasa pelanggan, jadi label di sini ikut diterjemahkan kalau ada .po. -->
+<odoo>
+    <template id="report_saleorder_document_inherit_sinar_sale" inherit_id="sale.report_saleorder_document">
+        <xpath expr="//div[@id='informations']" position="inside">
+            <div t-if="doc.sinar_project_name" class="col" name="informations_sinar_project">
+                <strong>Proyek</strong>
+                <div t-field="doc.sinar_project_name"/>
+            </div>
+        </xpath>
+    </template>
+</odoo>

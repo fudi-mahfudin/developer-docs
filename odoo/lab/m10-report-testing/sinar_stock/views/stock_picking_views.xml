@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lesson 0032: nama proyek di form transfer, di bawah Source Document. Induk: stock.view_picking_form
+     (addons/stock/views/stock_picking_views.xml 19.0). Field origin hanya muncul sekali di form itu, jadi XPath
+     //field[@name='origin'] tepat sasaran; sale_stock memakai pola yang sama (//field[@name='move_type']).
+     Kode lab belum dijalankan di Odoo. -->
+<odoo>
+    <record id="view_picking_form_inherit_sinar_stock" model="ir.ui.view">
+        <field name="name">stock.picking.form.inherit.sinar_stock</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="sinar_project_name" invisible="not sinar_project_name"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

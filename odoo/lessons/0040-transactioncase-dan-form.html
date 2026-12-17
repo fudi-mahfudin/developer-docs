@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0040 · TransactionCase, Form, tagged, dan menjalankan test di container</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0040 · Odoo · Modul Report &amp; testing · ±20 menit + lab baca</div>
+  <h1>TransactionCase, Form, tagged, dan menjalankan test di container</h1>
+  <p class="subtitle">Setiap kali sinar_sale diubah, seseorang harus mengklik ulang alur konfirmasi pesanan, pembuatan permintaan pemasangan, dan invoice untuk memastikan tidak ada yang rusak. Test otomatis memindahkan klik itu ke kode: logic biaya dan garansi dari modul 4, override Sales dari modul 8, dan report dari lesson 0039 diuji dengan satu perintah di container.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis kelas <code>TransactionCase</code> dengan data di <code>setUpClass</code>, memakai <code>Form</code> untuk menguji perilaku form view (onchange, required, baris One2many), memilih tag <code>at_install</code>/<code>post_install</code> dengan <code>@tagged</code>, dan menjalankan test satu addon di container dengan <code>--test-tags</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0039-qweb-pdf-report.html">lesson 0039</a>: report tanda terima servis. Test di lesson ini juga merender report itu.</p>
+
+<p class="note">Seperti seluruh lab track ini, test di bawah <strong>ditulis tetapi tidak dijalankan</strong> oleh penulis materi. Setiap API dicek ke source 19.0. Kalau test gagal di mesin Anda, baca pesan kegagalannya: test yang gagal adalah informasi, dan source 19.0 yang benar.</p>
+
+<h2>1. Di mana test tinggal</h2>
+<p>Docs: test Python Odoo memakai <code>unittest</code>. Buat subpaket <code>tests</code> di addon; modul test harus berawalan <code>test_</code> dan diimpor dari <code>tests/__init__.py</code>, karena modul yang tidak diimpor dari sana tidak dijalankan.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L20-L45">[1]</a></sup> Method test juga harus berawalan <code>test_</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L74-L90">[2]</a></sup> <code>tests/</code> tidak didaftarkan di manifest dan tidak diimpor dari <code>__init__.py</code> addon.</p>
+<pre><code>sinar_service/
+├── __init__.py              from . import controllers, models, report, wizard
+├── report/ ...
+└── tests/
+    ├── __init__.py          from . import test_service_request
+    └── test_service_request.py</code></pre>
+
+<h2>2. <code>TransactionCase</code>: satu transaksi, savepoint per test</h2>
+<p>Docstring-nya: semua method test berjalan dalam satu transaksi, setiap method di sub-transaksi (savepoint), dan cursor ditutup tanpa commit. Data bersama sebaiknya disiapkan di class method <code>setUpClass</code>, sekali untuk semua method.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L990-L1004">[3]</a></sup> <code>self.env</code> berjalan sebagai superuser, dan <code>commit()</code>/<code>rollback()</code> di cursor test sengaja dibuat melempar error.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L1069-L1080">[4]</a></sup> Savepoint dibuka di <code>setUp</code>, jadi record yang dibuat satu test tidak terlihat di test berikutnya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L1141-L1144">[5]</a></sup></p>
+<pre><code>class TestServiceRequest(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.partner = cls.env['res.partner'].create({'name': "PT Uji Servis"})
+        cls.genset = cls.env['product.product'].create({'name': "Genset Uji 5 kVA"})
+        cls.spark_plug = cls.env['product.product'].create({'name': "Busi Uji"})
+        cls.Request = cls.env['sinar.service.request']
+
+    def test_cost_is_parts_plus_labor_outside_warranty(self):
+        req = self._request(labor_cost=150000, line_ids=[
+            Command.create({'product_id': self.spark_plug.id, 'quantity': 2, 'price_unit': 25000}),
+        ])
+        self.assertEqual(req.parts_cost, 50000)
+        self.assertEqual(req.cost, 200000)</code></pre>
+<p>Nilai yang diharapkan ditulis sebagai angka jadi (50.000 dan 200.000), bukan dihitung ulang dengan rumus yang sama dengan kode. Test yang menyalin rumus akan ikut benar walaupun rumusnya salah. Data dibuat sendiri, bukan diambil dari demo, karena database baru di 19.0 tidak memuat demo kecuali diminta.</p>
+<p><strong>Error yang diharapkan.</strong> <code>self.assertRaises</code> versi Odoo membungkus blok dengan savepoint, sehingga kegagalan di dalamnya tidak merusak transaksi test.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L501-L521">[6]</a></sup> <code>@api.constrains</code> menghasilkan <code>ValidationError</code>. <code>models.Constraint</code> adalah CHECK di PostgreSQL, jadi pelanggarannya muncul sebagai <code>IntegrityError</code> dari psycopg2; addon resmi mengujinya dengan <code>assertRaises(IntegrityError)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/onboarding/tests/test_onboarding.py#L156-L167">[7]</a></sup> <code>mute_logger('odoo.sql_db')</code> meredam log "bad query" yang memang diharapkan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/misc.py#L746-L760">[8]</a></sup></p>
+<pre><code>    def test_purchase_date_after_request_date_is_rejected(self):
+        with self.assertRaises(ValidationError):
+            self._request(purchase_date='2026-03-10')     # date_request 2026-03-02
+
+    def test_negative_labor_cost_is_rejected_by_the_database(self):
+        with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError):
+            self._request(labor_cost=-1)</code></pre>
+<p>Untuk menguji sebagai user lain, buat user dengan <code>new_test_user(env, login, groups='xmlid,...')</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L195-L238">[9]</a></sup> lalu jalankan blok di dalam <code>with self.with_user(login):</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L463-L478">[10]</a></sup> Pola ini cocok untuk menguji record rule teknisi dari modul 6.</p>
+
+<h2>3. <code>Form</code>: perilaku form view di server</h2>
+<p><code>create()</code> langsung tidak menjalankan onchange dan tidak tahu atribut <code>required</code>/<code>readonly</code> di view. <code>odoo.tests.Form</code> adalah "server-side form view implementation (partial)": onchange dipanggil saat record dibuat dan saat field diisi, dan field x2many diisi lewat sub-form <code>new()</code>/<code>edit()</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L27-L104">[11]</a></sup> Mengisi field yang readonly atau invisible di view adalah AssertionError,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L367-L381">[12]</a></sup> begitu pula <code>save()</code> kalau ada field required di view yang masih kosong.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L507-L518">[13]</a></sup> Form permintaan servis mewajibkan nomor seri kalau unit bergaransi (<code>required="under_warranty"</code>, lesson 0018), dan aturan view itu hanya bisa diuji lewat <code>Form</code>:</p>
+<pre><code>    def test_form_purchase_date_marks_warranty_and_requires_serial(self):
+        form = Form(self.env['sinar.service.request'])
+        form.subject = "Genset bunyi kasar"
+        form.partner_id = self.partner
+        form.product_id = self.genset
+        form.purchase_date = fields.Date.subtract(fields.Date.context_today(self.Request), months=2)
+        self.assertTrue(form.under_warranty)        # dihitung lewat onchange, seperti di browser
+        with self.assertRaises(AssertionError):     # view: serial_number required="under_warranty"
+            form.save()
+        form.serial_number = "gs-7788"
+        with form.line_ids.new() as line:
+            line.product_id = self.spark_plug
+            line.quantity = 2
+            line.price_unit = 25000
+        req = form.save()
+        self.assertEqual(req.serial_number, "GS-7788")   # override create (lesson 0016)
+        self.assertEqual(req.cost, 0.0)                  # bergaransi</code></pre>
+<p>Peringatan dari onchange (dict <code>warning</code>) tidak menggagalkan test; <code>Form</code> hanya mencatatnya di log.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L585-L593">[14]</a></sup> Wizard bisa diuji dengan cara serupa: <code>Form.from_action(env, action)</code> membuka form dari dict action yang dikembalikan tombol.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L145-L167">[15]</a></sup></p>
+
+<h2>4. Tag: <code>at_install</code>, <code>post_install</code>, <code>@tagged</code></h2>
+<p>Kelas turunan <code>BaseCase</code> (termasuk <code>TransactionCase</code>) otomatis bertag <code>standard</code> dan <code>at_install</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L309-L318">[16]</a></sup> <code>at_install</code> berarti dijalankan tepat sesudah addon itu dipasang, sebelum addon lain; <code>post_install</code> berarti sesudah semua addon terpasang, dan biasanya dipasangkan dengan <code>-at_install</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L229-L245">[17]</a></sup> <code>@tagged</code> adalah decorator <strong>kelas</strong>; di method ia tidak berpengaruh.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L135-L156">[18]</a></sup> Kalau kelas akhirnya punya keduanya atau tidak punya keduanya, Odoo menulis warning.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L2747-L2769">[19]</a></sup></p>
+<p>Test <code>sinar_sale</code> memakai <code>@tagged('post_install', '-at_install')</code> dan kelas dasar <code>TestSaleCommon</code>, sama dengan test invoice Sales sendiri.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/tests/test_sale_to_invoice.py#L12-L13">[20]</a></sup> Kelas dasar itu menyiapkan company baru dengan chart of accounts, tetapi hanya untuk test post_install,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/tests/common.py#L244-L255">[21]</a></sup> dan menjalankan test sebagai user <code>accountman</code>, bukan superuser.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/tests/common.py#L257-L266">[22]</a></sup> User itu tidak punya grup Servis, jadi test di bawah sekaligus membuktikan bahwa penjual tetap bisa mengonfirmasi pesanan berkat <code>sudo()</code> di <code>_sinar_create_installation_requests</code> (lesson 0031):</p>
+<pre><code>@tagged('post_install', '-at_install')
+class TestSinarSaleOrder(TestSaleCommon):
+
+    def test_confirm_creates_one_installation_request_even_for_a_sales_user(self):
+        self.assertFalse(self.env.user.has_group('sinar_service.group_sinar_service_technician'))
+        order = self._order(sinar_needs_installation=True, sinar_project_name="Gudang Cikarang", order_line=[
+            Command.create({'product_id': self.genset.id}),     # garansi 24 bulan
+            Command.create({'product_id': self.cable.id}),      # garansi 12 bulan (default)
+        ])
+        order.action_confirm()
+        requests = order.sudo().sinar_service_request_ids        # field ber-groups Teknisi
+        self.assertRecordValues(requests, [{
+            'partner_id': order.partner_shipping_id.id,
+            'company_id': order.company_id.id,
+            'warranty_months': 24,
+        }])</code></pre>
+<p>Test lain di file yang sama: validasi nama proyek sebelum <code>super()</code> (pesanan tetap <code>draft</code>), dua proyek berbeda menghasilkan dua invoice lewat <code>_create_invoices()</code> (grouping key), dan PDF quotation memuat nama proyek. Di mode test, report PDF dirender sebagai HTML, jadi test report tidak butuh wkhtmltopdf.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1021-L1033">[23]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> test addon klien lolos di laptop developer, tetapi gagal di server staging yang memasang addon lokalisasi tambahan. Test-nya <code>at_install</code>, sehingga berjalan sebelum addon lain terpasang di laptop, sedangkan di staging datanya bergantung pada pajak dan akun dari lokalisasi. Aturan praktis: test logic addon sendiri boleh <code>at_install</code>; test yang menyentuh Sales, Accounting, atau Inventory dibuat <code>post_install</code> dengan kelas dasar resmi (<code>TestSaleCommon</code>, <code>AccountTestInvoicingCommon</code>) yang menyiapkan company dan akunnya sendiri. Kelas dasar addon resmi juga mematikan tracking dan notifikasi mail lewat context untuk mempercepat test.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/tests/common.py#L11-L29">[24]</a></sup>
+</aside>
+
+<h2>5. Menjalankan test di container</h2>
+<p>Docs: test dijalankan saat addon dipasang atau di-upgrade kalau server dijalankan dengan <code>--test-enable</code>. <code>--test-tags</code> sudah menyiratkan <code>--test-enable</code>, dan nilai default-nya <code>+standard</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L101-L133">[25]</a></sup> Format spec-nya <code>[-][tag][/module][:class][.method]</code>; <code>/sinar_service</code> berarti semua test standar addon itu, dan nilai yang dipisah koma bersifat aditif.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L197-L225">[26]</a></sup> Test hanya berjalan di addon yang terpasang, jadi database baru butuh <code>-i</code> sekali.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L250-L257">[27]</a></sup> Di source, menyalakan test juga menyalakan <code>--stop-after-init</code>, dan tanpa <code>-d</code> Odoo memperingatkan bahwa test tidak akan jalan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L716-L729">[28]</a></sup></p>
+<table>
+  <tr><th>Perintah</th><th>Kegunaan</th></tr>
+  <tr><td><code>docker compose run --rm odoo -- -d sinar_test -i sinar_service,sinar_sale --test-tags /sinar_service,/sinar_sale --stop-after-init</code></td><td>database test terpisah, pasang addon, jalankan semua test kedua addon</td></tr>
+  <tr><td><code>docker compose run --rm odoo -- -d sinar_test -u sinar_service --test-tags /sinar_service --stop-after-init</code></td><td>sesudah mengubah kode: upgrade lalu test ulang</td></tr>
+  <tr><td><code>... --test-tags /sinar_service:TestServiceRequest.test_form_purchase_date_marks_warranty_and_requires_serial</code></td><td>satu method saja</td></tr>
+</table>
+<p>Pakai database terpisah (<code>sinar_test</code>), bukan database lab <code>sinar</code>: memasang addon di database test tidak mengotori data lab, dan <code>TransactionCase</code> sendiri tidak meng-commit apa pun.</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — TransactionCase dan Form</h2>
+  <div class="quiz" data-bank-lesson="0040" data-bank-topic="rt-transaction-case" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Tag dan menjalankan test</h2>
+  <div class="quiz" data-bank-lesson="0040" data-bank-topic="rt-run-tests" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: test wizard tutup servis</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0050.</p>
+  <blockquote>"Tulis kode: test <code>TransactionCase</code> untuk wizard tutup servis (lesson 0035). Satu test: menutup permintaan berstatus Dikerjakan mengisi status Selesai dan hasil pekerjaan. Satu test: permintaan berstatus Baru ditolak. Jelaskan pilihan Anda." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class TestCloseWizard(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        partner = cls.env['res.partner'].create({'name': "PT Uji"})
+        cls.req = cls.env['sinar.service.request'].create({
+            'subject': "Genset mati", 'partner_id': partner.id, 'user_id': cls.env.uid})
+
+    def _wizard(self, requests):
+        return self.env['sinar.service.close.wizard'].with_context(
+            active_model='sinar.service.request', active_ids=requests.ids).create({'resolution': "Ganti busi"})
+
+    def test_close_marks_request_done_with_resolution(self):
+        self.req.action_start()
+        self._wizard(self.req).action_close()
+        self.assertRecordValues(self.req, [{'state': 'done', 'resolution': "Ganti busi"}])
+
+    def test_new_request_cannot_be_closed(self):
+        with self.assertRaises(UserError):
+            self._wizard(self.req).action_close()</code></pre>
+    <p>"Data bersama di <code>setUpClass</code>, dan karena setiap test berjalan di savepoint, <code>action_start</code> di test pertama tidak terbawa ke test kedua. Wizard dibuat dengan context <code>active_model</code> dan <code>active_ids</code>, sama seperti yang dikirim tombol, supaya default <code>request_ids</code> ikut diuji. Saya memanggil <code>action_close</code>, method publik yang dipanggil tombol, bukan <code>_close_with_resolution</code> secara langsung. Hasilnya dicek dengan <code>assertRecordValues</code> memakai nilai jadi. Kasus gagal memakai <code>assertRaises(UserError)</code>. Teknisi diisi user test karena <code>action_done</code> menolak permintaan tanpa teknisi."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>kelas <code>TransactionCase</code> + data di <code>setUpClass</code> (<code>super()</code> dulu)?</li>
+      <li>wizard dibuat dengan context <code>active_model</code>/<code>active_ids</code>?</li>
+      <li>memanggil method tombol (<code>action_close</code>), bukan menulis field langsung?</li>
+      <li>assert nilai jadi (<code>state</code> done, <code>resolution</code>)?</li>
+      <li><code>assertRaises(UserError)</code> untuk status Baru?</li>
+      <li>isolasi savepoint antar test / teknisi diisi agar <code>action_done</code> lolos?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — at_install atau post_install</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan beda <code>at_install</code> dan <code>post_install</code>, kapan Anda memakai masing-masing, dan perintah lengkap untuk menjalankan hanya test <code>sinar_sale</code> di container." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Test turunan <code>TransactionCase</code> otomatis bertag <code>standard</code> dan <code>at_install</code>. <code>at_install</code> dijalankan tepat sesudah addon itu dipasang, sebelum addon lain; <code>post_install</code> dijalankan sesudah semua addon terpasang. Saya memakai <code>at_install</code> untuk logic addon sendiri dan <code>@tagged('post_install', '-at_install')</code> untuk test yang bergantung pada Sales atau Accounting, misalnya dengan <code>TestSaleCommon</code>, yang hanya membuat company dan chart of accounts di post_install. <code>@tagged</code> dipasang di kelas, bukan di method. Perintahnya <code>docker compose run --rm odoo -- -d sinar_test -i sinar_sale --test-tags /sinar_sale --stop-after-init</code>. <code>--test-tags</code> sudah menyalakan test, dan <code>-i</code> diperlukan karena test hanya berjalan di addon yang terpasang."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>tag default <code>standard</code> + <code>at_install</code>?</li>
+      <li><code>at_install</code> = sesudah addon itu, sebelum addon lain?</li>
+      <li><code>post_install</code> = sesudah semua addon, dipasangkan dengan <code>-at_install</code>?</li>
+      <li><code>@tagged</code> di kelas, bukan method?</li>
+      <li><code>--test-tags /sinar_sale</code> (menyiratkan <code>--test-enable</code>) + <code>-d</code> database test?</li>
+      <li><code>-i</code>/<code>-u</code> karena test hanya untuk addon terpasang, <code>--stop-after-init</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menjalankan test sinar_service dan sinar_sale</h2>
+<p>File lengkap: <a href="../lab/m10-report-testing/sinar_service/tests/test_service_request.py">sinar_service/tests/test_service_request.py</a> (12 test: compute, inverse, constraint, create, ondelete, <code>Form</code>, report, jumlah query), <a href="../lab/m10-report-testing/sinar_service/tests/__init__.py">sinar_service/tests/__init__.py</a>, dan <a href="../lab/m10-report-testing/sinar_sale/tests/test_sale_order.py">sinar_sale/tests/test_sale_order.py</a> (6 test post_install). Bind mount <code>compose.yaml</code> menunjuk <code>./m10-report-testing</code> (lab 0039).</p>
+<ol>
+  <li>Jalankan perintah pertama di tabel bagian 5. Odoo membuat database <code>sinar_test</code>, memasang addon, menjalankan test <code>at_install</code> <code>sinar_service</code> sesudah addon itu terpasang, lalu test <code>post_install</code> <code>sinar_sale</code> di akhir, kemudian berhenti.</li>
+  <li>Baca log. Format barisnya berasal dari source: test <code>at_install</code> dijalankan per addon saat addon dimuat,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L281-L319">[29]</a></sup> test <code>post_install</code> diawali "Starting post tests",<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1603-L1615">[30]</a></sup> dan ringkasannya berbentuk "%s when loading database %r"<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L723-L728">[31]</a></sup> dengan <code>%s</code> = "N failed, N error(s) of N tests".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/result.py#L197-L198">[32]</a></sup></li>
+</ol>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Hanya baris ringkasan, angka waktu dan query dikarang, prefiks log dipotong)</p>
+<pre class="output"><code>... odoo.service.server: Starting post tests
+... odoo.service.server: 6 post-tests in 9.84s, 4210 queries
+... odoo.tests.result: 0 failed, 0 error(s) of 18 tests when loading database 'sinar_test'</code></pre>
+<p>18 = 12 test <code>sinar_service</code> + 6 test <code>sinar_sale</code>. Kalau ada yang gagal, Odoo juga menulis baris "Module %s: %d failures, %d errors of %d tests" untuk addon itu, dan traceback setiap test yang gagal ada di atasnya. Untuk mengulang satu test sesudah memperbaiki kode, pakai baris ketiga tabel dengan <code>-u</code>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst">Dokumentasi Odoo 19.0, Testing Odoo</a>, bagian "Testing Python code" dan "Test selection". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0041-debugging-dan-profiling.html">lesson 0041</a>: log SQL, profiler, dan cara menemukan N+1.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Report &amp; testing") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L20-L45">[1] Odoo 19.0 docs: Testing Odoo, Testing Python code</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L74-L90">[2] Odoo 19.0 docs: Testing Odoo, TransactionCase dan method test_</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L990-L1004">[3] Odoo 19.0 source: tests/common.py, docstring TransactionCase</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L1069-L1080">[4] Odoo 19.0 source: tests/common.py, cursor test dan env superuser</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L1141-L1144">[5] Odoo 19.0 source: tests/common.py, savepoint di setUp</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L501-L521">[6] Odoo 19.0 source: tests/common.py, _assertRaises</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/onboarding/tests/test_onboarding.py#L156-L167">[7] Odoo 19.0 source: onboarding test_onboarding.py, IntegrityError</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/misc.py#L746-L760">[8] Odoo 19.0 source: tools/misc.py, mute_logger</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L195-L238">[9] Odoo 19.0 source: tests/common.py, new_test_user</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L463-L478">[10] Odoo 19.0 source: tests/common.py, with_user</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L27-L104">[11] Odoo 19.0 source: tests/form.py, docstring Form</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L367-L381">[12] Odoo 19.0 source: tests/form.py, __setitem__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L507-L518">[13] Odoo 19.0 source: tests/form.py, cek required saat save</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L585-L593">[14] Odoo 19.0 source: tests/form.py, warning onchange</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L145-L167">[15] Odoo 19.0 source: tests/form.py, from_action</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L309-L318">[16] Odoo 19.0 source: tests/common.py, tag default</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L229-L245">[17] Odoo 19.0 docs: Testing Odoo, special tags</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L135-L156">[18] Odoo 19.0 docs: Testing Odoo, tagged</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L2747-L2769">[19] Odoo 19.0 source: tests/common.py, tagged</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/tests/test_sale_to_invoice.py#L12-L13">[20] Odoo 19.0 source: sale test_sale_to_invoice.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/tests/common.py#L244-L255">[21] Odoo 19.0 source: account tests/common.py, setup_independent_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/tests/common.py#L257-L266">[22] Odoo 19.0 source: account tests/common.py, setup_independent_user</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1021-L1033">[23] Odoo 19.0 source: ir_actions_report.py, fallback HTML di mode test</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/tests/common.py#L11-L29">[24] Odoo 19.0 source: base tests/common.py, DISABLED_MAIL_CONTEXT</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L101-L133">[25] Odoo 19.0 docs: Testing Odoo, running tests dan invocation</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L197-L225">[26] Odoo 19.0 docs: Testing Odoo, format test-tags</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/testing.rst#L250-L257">[27] Odoo 19.0 docs: Testing Odoo, catatan addon terpasang</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L716-L729">[28] Odoo 19.0 source: config.py, test_enable dan stop_after_init</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L281-L319">[29] Odoo 19.0 source: loading.py, test at_install per addon</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L1603-L1615">[30] Odoo 19.0 source: server.py, post tests</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L723-L728">[31] Odoo 19.0 source: server.py, ringkasan test</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/result.py#L197-L198">[32] Odoo 19.0 source: tests/result.py, OdooTestResult.__str__</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0039-qweb-pdf-report.html" rel="prev">← 0039 · QWeb PDF report dan extend report standar</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0041-debugging-dan-profiling.html" rel="next">0041 · Debugging dan profiling: log SQL, profiler, N+1, prefetch →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0040.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -25,9 +25,9 @@ const LESSONS = {
   "0037": { file: "0037-mail-thread-dan-chatter.html", topics: ["wf-mail-tracking", "wf-activity"] },
   "0038": { file: "0038-controller-dan-rpc-eksternal.html", topics: ["wf-controller", "wf-external-rpc"] },
 };
-// 0035 datang dari Review 4 (0034); 0038 lanjut ke 0039 (modul Report & testing) yang belum ada.
+// 0035 datang dari Review 4 (0034); 0038 lanjut ke 0039 (modul Report & testing).
 const PREV_FILE = "0034-review-security-alur.html";
-const NEXT_FILE = null;
+const NEXT_FILE = "0039-qweb-pdf-report.html";
 // Kata kunci dicari di HTML mentah, jadi tag XML ditulis ter-escape (&lt;chatter).
 const KEYWORDS = {
   "0035": ["TransientModel", "_transient_vacuum", "transient_age_limit", "target", "new", "active_ids",
@@ -320,11 +320,6 @@ test("0034 now links forward to 0035", () => {
   const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
   assert.match(nav, new RegExp(`<a href="${LESSONS["0035"].file}" rel="next">`));
   assert.doesNotMatch(html, /0035 · Wizard dengan TransientModel \(segera\)/);
-});
-
-test("0038 marks 0039 as coming soon in the nav", () => {
-  const nav = (od.readLesson("0038").match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
-  assert.match(nav, /<span class="disabled">0039 · [^<]+\(segera\) →<\/span>/);
 });
 
 const cites = (n, quote, file) => assert.match(od.readLesson(n),

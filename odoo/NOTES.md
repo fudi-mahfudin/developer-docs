@@ -18,6 +18,7 @@
 - **Contoh output diberi label "ilustrasi".** Yang bisa diturunkan langsung dari kode boleh ditulis pasti (mis. hasil `mapped()` atas data dari langkah sebelumnya).
 - **Teks persis:** pesan error dan format log hanya ditulis persis kalau disalin dari source 19.0 dengan sitasi ke barisnya. Selain itu diparafrasekan.
 - **Cek murah tanpa Odoo:** `tests/odoo/lab.test.js` menjalankan `python3` untuk `py_compile` semua `.py` dan mem-parse semua `.xml` di `odoo/lab/`. Test di-skip kalau `python3` tidak ada. Ini hanya cek sintaks, bukan bukti addon terinstal.
+- **Test addon juga tidak dijalankan.** Test `TransactionCase`/`Form` di `lab/m10-report-testing/*/tests/` (modul Report & testing) ditulis dengan API yang dicek ke source 19.0, tetapi belum pernah dijalankan; karena itu test jumlah query membandingkan 1 dan N record, bukan angka `assertQueryCount` pasti. Perintah menjalankannya ada di lesson 0040.
 
 ## Kotak di lesson
 
