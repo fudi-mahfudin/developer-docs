@@ -1,0 +1,72 @@
+// Soal lesson 0011 (track Odoo, modul ORM dasar): env, create, search, browse, write, unlink, recordset, mapped/filtered/sorted.
+// Sumber: docs 19.0 ORM API (Recordsets, Environment, Common ORM methods); odoo/orm/models.py, environments.py,
+// fields.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "orm-crud-env": "ORM: env dan CRUD (create, search, browse, write, unlink)",
+  "orm-recordset-ops": "ORM: recordset, singleton, mapped/filtered/sorted",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0011-01", lesson: "0011", topic: "orm-crud-env", type: "mc",
+    prompt: "Apa yang dikembalikan <code>self.env['sinar.service.request']</code>?",
+    options: {
+      a: "Semua record model itu, seperti search kosong",
+      b: "Kelas Python model, bukan recordset sama sekali",
+      c: "Record pertama model itu sesuai urutan _order",
+      d: "Recordset kosong dari model itu, siap dipakai",
+    },
+    answer: "d",
+    explain: "Environment.__getitem__: \"Return an empty recordset from the given model.\" Dari recordset kosong itu Anda memanggil search, create, atau browse." },
+  { id: "0011-02", lesson: "0011", topic: "orm-recordset-ops", type: "mc",
+    prompt: "<code>reqs</code> berisi 3 permintaan. Apa hasil <code>reqs.subject</code>?",
+    options: {
+      a: "List tiga subject, seperti <code>mapped('subject')</code>",
+      b: "<code>ValueError</code> Expected singleton, dari <code>ensure_one()</code>",
+      c: "Subject record pertama, sisanya diabaikan",
+      d: "String gabungan tiga subject berkoma",
+    },
+    answer: "b",
+    explain: "Field.__get__ memanggil ensure_one() kalau recordset berisi lebih dari satu record (untuk field non-relasional), dan ensure_one melempar ValueError(\"Expected singleton: %s\"). Pakai mapped atau loop." },
+  { id: "0011-03", lesson: "0011", topic: "orm-crud-env", type: "mc",
+    prompt: "Record id 42 sudah dihapus orang lain. Apa yang terjadi saat <code>env['sinar.service.request'].browse(42)</code> dipanggil?",
+    options: {
+      a: "Recordset berisi id 42 dikembalikan tanpa query",
+      b: "Error langsung karena record tidak ditemukan lagi",
+      c: "Recordset kosong karena browse memeriksa database dulu",
+      d: "Odoo membuat ulang record dengan id 42",
+    },
+    answer: "a",
+    explain: "browse hanya membungkus id menjadi recordset (models.py), tanpa query. Gunakan exists() untuk mendapatkan bagian yang memang masih ada di database." },
+  { id: "0011-04", lesson: "0011", topic: "orm-recordset-ops", type: "mc",
+    prompt: "Apa hasil <code>reqs.mapped('partner_id')</code> kalau dua dari tiga permintaan milik pelanggan yang sama?",
+    options: {
+      a: "List tiga id pelanggan, termasuk yang ganda",
+      b: "List tiga record pelanggan berurutan sesuai reqs",
+      c: "Recordset <code>res.partner</code> berisi dua pelanggan yang unik",
+      d: "Error karena partner_id adalah sebuah field relasional",
+    },
+    answer: "c",
+    explain: "mapped pada field relasional mengembalikan gabungan (union) recordset comodel, tanpa duplikat; pada field biasa mengembalikan list nilai." },
+  { id: "0011-oral-1", lesson: "0011", topic: "orm-crud-env", type: "oral",
+    prompt: "\"Tulis kode: dari <code>odoo shell</code>, cari semua permintaan berstatus <code>progress</code> yang bergaransi, set biayanya 0 dan statusnya <code>done</code>, lalu cetak nama pelanggan unik yang terdampak. Jelaskan apa yang terjadi kalau Anda keluar tanpa commit.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "Req = env['sinar.service.request']\nreqs = Req.search([('state', '=', 'progress'), ('under_warranty', '=', True)])\nreqs.write({'cost': 0.0, 'state': 'done'})\nprint(reqs.mapped('partner_id.name'))\nenv.cr.commit()\n\nenv[...] memberi recordset kosong; search dengan dua kondisi (AND) mengembalikan recordset. write mengubah semua record sekaligus, tanpa loop. mapped('partner_id.name') mengikuti relasi dan memberi list nama dari partner unik. Shell berjalan dalam transaksi: tanpa env.cr.commit() perubahan di-rollback saat keluar.",
+    checklist: [
+      "model diambil lewat env['sinar.service.request']",
+      "search dengan dua kondisi (AND implisit)",
+      "satu write untuk semua record, tanpa loop",
+      "mapped('partner_id.name') atau mapped('partner_id') untuk pelanggan unik",
+      "env.cr.commit(), kalau tidak di-rollback saat keluar",
+      "tidak membaca field langsung pada recordset banyak (Expected singleton)",
+    ] },
+  { id: "0011-oral-2", lesson: "0011", topic: "orm-recordset-ops", type: "oral",
+    prompt: "\"Jelaskan beda <code>search</code> dan <code>browse</code>, kenapa <code>browse</code> perlu <code>exists()</code>, dan kapan error <code>Expected singleton</code> muncul serta cara menghindarinya.\" (90 detik)",
+    sample: "search menjalankan query dengan domain dan mengembalikan record yang cocok, urut _order kecuali diberi order. browse hanya membungkus id yang sudah dipunya menjadi recordset tanpa query, jadi id yang sudah dihapus tetap 'ada' sampai field-nya dibaca; exists() menyaring yang benar-benar ada. Expected singleton muncul saat membaca field non-relasional pada recordset berisi lebih dari satu record, karena getter field memanggil ensure_one(). Hindari dengan for rec in self, mapped, atau ensure_one() eksplisit kalau memang hanya boleh satu.",
+    checklist: [
+      "search = query dengan domain, hasil urut _order",
+      "browse = bungkus id tanpa query",
+      "exists() untuk menyaring record yang benar-benar ada",
+      "Expected singleton saat membaca field pada 2+ record",
+      "penyebabnya ensure_one() di getter field",
+      "solusi: loop for rec in self, mapped, atau ensure_one() eksplisit",
+    ] },
+]);

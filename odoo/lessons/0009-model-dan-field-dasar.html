@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0009 · models.Model, _name, _order, _rec_name, dan field dasar</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0009 · Odoo · Modul ORM dasar · ±20 menit + lab baca</div>
+  <h1>models.Model, _name, _order, _rec_name, dan field dasar</h1>
+  <p class="subtitle">Satu kelas Python, satu tabel PostgreSQL. Lesson ini mengisi addon <code>sinar_service</code> yang masih kosong dengan model pertamanya, <code>sinar.service.request</code>, beserta field dasarnya.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis model Odoo 19.0 dengan <code>_name</code>, <code>_description</code>, <code>_order</code>, dan <code>_rec_name</code>, memilih tipe field dasar yang tepat (Char, Text, Integer, Float, Boolean, Date, Selection), dan tahu apa yang terjadi di database saat addon di-upgrade.
+</div>
+
+<p>Sebelumnya, di <a href="0006-anatomi-addon.html">lesson 0006</a>: addon <code>sinar_service</code> terpasang tetapi kosong, dan <code>__init__.py</code> menunggu baris <code>from . import models</code>. Di <a href="0001-kelas-dan-self.html">lesson 0001</a> Anda melihat bahwa field adalah atribut kelas. Sekarang keduanya bertemu.</p>
+
+<h2>1. Model = kelas Python + tabel</h2>
+<p>Objek bisnis Odoo ditulis sebagai kelas turunan <code>models.Model</code>, dan ORM mengurus penyimpanannya. Atribut terpenting adalah <code>_name</code>, yang wajib dan menjadi nama model di seluruh sistem. Konvensinya, model ada di folder <code>models/</code>, satu file per model.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L40-L60">[1]</a></sup> Field ditulis sebagai atribut kelas; nama field tidak boleh sama dengan nama method, karena yang belakangan akan menimpa yang pertama tanpa peringatan.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L19-L40">[2]</a></sup></p>
+<pre><code>from odoo import fields, models
+
+
+class ServiceRequest(models.Model):
+    _name = 'sinar.service.request'          # tabel: sinar_service_request
+    _description = "Permintaan Servis"
+    _order = 'priority desc, id desc'
+    _rec_name = 'subject'
+
+    subject = fields.Char(string="Keluhan", required=True)
+    description = fields.Text(string="Rincian")
+    date_request = fields.Date(string="Tanggal masuk")
+    under_warranty = fields.Boolean(string="Garansi")
+    cost = fields.Float(string="Biaya", digits=(16, 2))</code></pre>
+<p>Nama tabel diturunkan dari <code>_name</code> dengan mengganti titik menjadi garis bawah, jadi <code>_table</code> = <code>sinar_service_request</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L266">[3]</a></sup> <code>models.Model</code> memasang <code>_auto = True</code>: ORM membuat dan memperbarui tabelnya sendiri.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L7068-L7079">[4]</a></sup></p>
+<div class="flow">
+  <span class="box">class ServiceRequest(models.Model)</span><span class="arrow">→</span>
+  <span class="box">_name sinar.service.request</span><span class="arrow">→</span>
+  <span class="box">tabel sinar_service_request</span><span class="arrow">→</span>
+  <span class="box">field = kolom</span>
+</div>
+
+<h2>2. Atribut model: <code>_description</code>, <code>_order</code>, <code>_rec_name</code></h2>
+<ul>
+  <li><code>_description</code>: nama model yang dibaca manusia. <code>_order</code>: urutan default hasil pencarian, nilainya <code>'id'</code> kalau tidak ditulis. <code>_rec_name</code>: field yang dipakai sebagai label record.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L392-L434">[5]</a></sup></li>
+  <li><code>_order</code> berupa daftar field dipisah koma, masing-masing boleh diberi <code>asc</code>/<code>desc</code> dan <code>nulls first</code>/<code>nulls last</code>; format ini divalidasi dengan regex <code>regex_order</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L93-L104">[6]</a></sup> <code>'priority desc, id desc'</code> berarti yang mendesak dulu, lalu yang terbaru.</li>
+  <li>Kalau <code>_rec_name</code> tidak ditulis, Odoo memakai field <code>name</code> bila ada.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L433-L441">[7]</a></sup> <code>sinar.service.request</code> tidak punya field <code>name</code> (nomor dokumen menyusul di modul 9), jadi kita tunjuk <code>subject</code>. Tanpa keduanya, <code>display_name</code> menjadi teks seperti <code>sinar.service.request,7</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1438-L1452">[8]</a></sup></li>
+</ul>
+<p>Selain field yang Anda tulis, setiap model mendapat field otomatis: <code>id</code>, <code>display_name</code>, dan empat field log akses <code>create_date</code>, <code>create_uid</code>, <code>write_date</code>, <code>write_uid</code> (selama <code>_log_access</code> aktif, defaultnya mengikuti <code>_auto</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L391-L441">[9]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 17 (sampai 16.3):</strong> label record dibuat dengan meng-override <code>name_get()</code>. Sejak 16.4 <code>name_get</code> deprecated dan diganti field <code>display_name</code>; di 19.0 yang di-override adalah <code>_compute_display_name</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L105-L110">[10]</a></sup> Kalau tutorial lama menulis <code>def name_get(self)</code>, terjemahkan ke <code>_rec_name</code> atau <code>_compute_display_name</code>.
+</aside>
+
+<h2>3. Field dasar dan atribut umumnya</h2>
+<p>Field dasar (simple) menyimpan nilai atomik langsung di kolom tabel; field relasional menghubungkan record (lesson 0010).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L170-L178">[11]</a></sup> Semua kelas field diekspor dari <code>odoo.fields</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/fields/__init__.py#L5-L18">[12]</a></sup></p>
+<table>
+  <tr><th>Field</th><th>Isi</th><th>Di <code>sinar.service.request</code></th></tr>
+  <tr><td><code>fields.Char</code></td><td>teks satu baris, bisa dibatasi <code>size</code></td><td><code>subject</code>, <code>serial_number</code></td></tr>
+  <tr><td><code>fields.Text</code></td><td>teks panjang, banyak baris</td><td><code>description</code></td></tr>
+  <tr><td><code>fields.Integer</code> / <code>fields.Float</code></td><td>angka; Float menerima <code>digits=(total, desimal)</code></td><td><code>cost</code> (Float)</td></tr>
+  <tr><td><code>fields.Boolean</code></td><td>benar/salah</td><td><code>under_warranty</code></td></tr>
+  <tr><td><code>fields.Date</code> / <code>Datetime</code></td><td>tanggal; Datetime disimpan dalam UTC (lesson 0004)</td><td><code>date_request</code></td></tr>
+  <tr><td><code>fields.Selection</code></td><td>satu pilihan dari daftar pasangan <code>(nilai, label)</code></td><td><code>state</code>, <code>priority</code></td></tr>
+</table>
+<p class="note">Sumber tabel: Char <code>size</code> dan Float <code>digits</code> dari docstring source,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_textual.py#L478-L500">[13]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_numeric.py#L60-L67">[14]</a></sup> Selection berupa list pasangan <code>(value, label)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_selection.py#L20-L27">[15]</a></sup></p>
+<p>Atribut yang berlaku di semua field: <code>string</code> (label di UI, default diturunkan dari nama field), <code>required</code> (tidak boleh kosong; kolom menjadi NOT NULL), <code>help</code> (tooltip), dan <code>index</code> (minta index database).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L216-L250">[16]</a></sup> Di source, atribut itu bersama <code>readonly</code>, <code>copy</code>, dan <code>default</code> didefinisikan di kelas <code>Field</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L278-L298">[17]</a></sup></p>
+<pre><code>    priority = fields.Selection(
+        [('0', "Normal"), ('1', "Mendesak")], string="Prioritas", default='0')
+    state = fields.Selection(
+        [('draft', "Baru"), ('progress', "Dikerjakan"), ('done', "Selesai"), ('cancel', "Batal")],
+        string="Status", required=True, default='draft')</code></pre>
+<p><code>default</code> di sini berupa nilai tetap. Default berupa fungsi (mis. tanggal hari ini) dibahas di modul Logic ORM; docs menunjukkan keduanya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L41-L53">[18]</a></sup> Yang disimpan di database adalah <em>nilai</em> Selection (<code>'draft'</code>), bukan labelnya, jadi kode selalu membandingkan dengan nilai.</p>
+
+<h2>4. Mendaftarkan model dan meng-upgrade</h2>
+<p>File model baru harus diimpor: <code>sinar_service/__init__.py</code> berisi <code>from . import models</code>, dan <code>models/__init__.py</code> mengimpor setiap file (lesson 0004). Karena model baru mengubah skema database, jalankan <code>-u sinar_service</code>, bukan sekadar restart (lesson 0006).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L82-L91">[19]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> developer baru memasang model, lalu admin non-teknis melapor "modelnya tidak bisa dibuka". Saat install atau upgrade, Odoo 19.0 memeriksa model konkret yang belum punya baris di <code>ir.model.access</code> dan menulis warning yang diawali <code>The models [...] have no access rules in module sinar_service, consider adding some, like:</code>, diikuti contoh baris CSV.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L249-L264">[20]</a></sup> Tanpa ACL, hanya superuser (mis. <code>odoo shell</code>) yang bisa membaca model itu. Di modul ini kita sengaja memakai shell saja; ACL dibahas di modul Security. Di proyek nyata, jangan biarkan warning ini lolos ke produksi.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Model dan atributnya</h2>
+  <div class="quiz" data-bank-lesson="0009" data-bank-topic="orm-model-atribut" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Field dasar</h2>
+  <div class="quiz" data-bank-lesson="0009" data-bank-topic="orm-field-dasar" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: model pertama</h2>
+  <p>Tulis di kertas dulu, tanpa IDE, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0017.</p>
+  <blockquote>"Tulis kode: model <code>sinar.service.tag</code> (label servis) dengan field nama wajib dan warna (angka), urut berdasarkan nama. Lalu jelaskan kenapa model ini tidak butuh <code>_rec_name</code>." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>from odoo import fields, models
+
+
+class ServiceTag(models.Model):
+    _name = 'sinar.service.tag'
+    _description = "Label Servis"
+    _order = 'name'
+
+    name = fields.Char(string="Nama", required=True)
+    color = fields.Integer(string="Warna")
+
+# models/__init__.py: from . import service_tag</code></pre>
+    <p>"Kelas turunan <code>models.Model</code> dengan <code>_name</code> bertitik; tabelnya <code>sinar_service_tag</code>. <code>_description</code> ditulis supaya model punya nama yang terbaca. <code>_order = 'name'</code>. Karena ada field <code>name</code>, Odoo otomatis memakainya sebagai <code>_rec_name</code>. File diimpor dari <code>models/__init__.py</code>, lalu <code>-u sinar_service</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>kelas turunan <code>models.Model</code> dengan <code>_name</code> bertitik?</li>
+      <li><code>_description</code> ditulis?</li>
+      <li><code>_order = 'name'</code>?</li>
+      <li><code>fields.Char</code> dengan <code>required=True</code> dan <code>fields.Integer</code>?</li>
+      <li>field <code>name</code> otomatis menjadi <code>_rec_name</code>?</li>
+      <li>impor di <code>models/__init__.py</code> lalu <code>-u</code> (skema berubah)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Dari kelas ke tabel</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan apa yang dibuat ORM di database dari model <code>sinar.service.request</code>: nama tabel, kolom, field otomatis, dan bagaimana <code>_order</code> dan <code>_rec_name</code> dipakai." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Tabelnya <code>sinar_service_request</code>, dari <code>_name</code> dengan titik diganti garis bawah. Setiap field dasar menjadi kolom; <code>required=True</code> membuat kolom NOT NULL. ORM menambah <code>id</code> dan empat field log akses: <code>create_date</code>, <code>create_uid</code>, <code>write_date</code>, <code>write_uid</code>. <code>_order</code> menjadi urutan default <code>search</code>, di sini prioritas menurun lalu id menurun. <code>_rec_name</code> menunjuk field yang menjadi <code>display_name</code>, di sini <code>subject</code>, karena tidak ada field <code>name</code>. Semua itu baru terjadi setelah <code>-u</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>nama tabel <code>sinar_service_request</code> (titik jadi garis bawah)?</li>
+      <li>field dasar = kolom, <code>required</code> = NOT NULL?</li>
+      <li>field otomatis <code>id</code> dan log akses (<code>create_date</code>, <code>write_uid</code>, …)?</li>
+      <li><code>_order</code> = urutan default hasil <code>search</code>?</li>
+      <li><code>_rec_name</code> → <code>display_name</code>, default field <code>name</code>?</li>
+      <li>perlu <code>-u</code> agar tabel dibuat atau diubah?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Model pertama di <code>sinar_service</code></h2>
+<p>Snapshot akhir modul ini ada di <code>odoo/lab/m03-orm-dasar/</code>. File yang relevan untuk lesson ini: <a href="../lab/m03-orm-dasar/sinar_service/models/service_request.py">models/service_request.py</a>, <a href="../lab/m03-orm-dasar/sinar_service/models/service_tag.py">models/service_tag.py</a>, <a href="../lab/m03-orm-dasar/sinar_service/models/__init__.py">models/__init__.py</a>, dan <a href="../lab/m03-orm-dasar/sinar_service/__init__.py">__init__.py</a>. Manifest (<a href="../lab/m03-orm-dasar/sinar_service/__manifest__.py">__manifest__.py</a>) kini bergantung pada <code>product</code> (alasannya di lesson 0010). Perintah harian: <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+<ol>
+  <li>Di <code>odoo/lab/compose.yaml</code>, ganti bind mount <code>./m02-setup</code> menjadi <code>./m03-orm-dasar</code>, lalu <code>docker compose up -d</code>.</li>
+  <li>Upgrade addon di database <code>sinar</code>. Karena <code>depends</code> bertambah, upgrade juga memasang <code>product</code> beserta dependensinya.</li>
+  <li>Buka shell dan periksa field model.</li>
+</ol>
+<pre><code>docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init
+docker compose restart odoo
+docker compose exec odoo odoo shell -d sinar</code></pre>
+<pre><code>&gt;&gt;&gt; Req = env['sinar.service.request']
+&gt;&gt;&gt; Req._table, Req._order, Req._rec_name
+&gt;&gt;&gt; sorted(f for f in Req._fields if f.startswith(('create_', 'write_')))
+&gt;&gt;&gt; Req._fields['state'].selection</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan, nilai diturunkan dari kode lab)</p>
+<pre class="output"><code>('sinar_service_request', 'priority desc, id desc', 'subject')
+['create_date', 'create_uid', 'write_date', 'write_uid']
+[('draft', 'Baru'), ('progress', 'Dikerjakan'), ('done', 'Selesai'), ('cancel', 'Batal')]</code></pre>
+<p>Di log upgrade, cari warning <code>have no access rules</code> dari kotak "Di lapangan". Itu diharapkan di snapshot ini.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 3: Models And Basic Fields</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0010-relasi-dan-ondelete.html">lesson 0010</a>: menghubungkan permintaan servis ke pelanggan, produk, dan teknisi dengan field relasional.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "ORM dasar") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L40-L60">[1] Odoo 19.0 docs: Server framework 101, Chapter 3, Object-Relational Mapping</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L19-L40">[2] Odoo 19.0 docs: ORM API, Models</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L266">[3] Odoo 19.0 source: model_classes.py, _table dari _name</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L7068-L7079">[4] Odoo 19.0 source: class Model, _auto = True</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L392-L434">[5] Odoo 19.0 source: BaseModel, atribut _name, _description, _rec_name, _order</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L93-L104">[6] Odoo 19.0 source: regex_order</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L433-L441">[7] Odoo 19.0 source: model_classes.py, default _rec_name</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1438-L1452">[8] Odoo 19.0 source: _compute_display_name</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L391-L441">[9] Odoo 19.0 docs: ORM API, Automatic fields</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L105-L110">[10] Odoo 19.0 docs: ORM changelog, 16.4 (name_get deprecated)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L170-L178">[11] Odoo 19.0 docs: Server framework 101, Chapter 3, Types</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/fields/__init__.py#L5-L18">[12] Odoo 19.0 source: odoo/fields/__init__.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_textual.py#L478-L500">[13] Odoo 19.0 source: class Char</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_numeric.py#L60-L67">[14] Odoo 19.0 source: class Float</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_selection.py#L20-L27">[15] Odoo 19.0 source: class Selection</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L216-L250">[16] Odoo 19.0 docs: Server framework 101, Chapter 3, Common Attributes</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L278-L298">[17] Odoo 19.0 source: class Field, atribut umum</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L41-L53">[18] Odoo 19.0 docs: ORM API, default values</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L82-L91">[19] Odoo 19.0 docs: Server framework 101, Chapter 3 (restart dan -u)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L249-L264">[20] Odoo 19.0 source: loading.py, warning model tanpa access rules</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0008-review-python.html" rel="prev">← 0008 · Review 1: Python untuk Odoo</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0010-relasi-dan-ondelete.html" rel="next">0010 · Many2one, One2many, Many2many, dan ondelete →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0009.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

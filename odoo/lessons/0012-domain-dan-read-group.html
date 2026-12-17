@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0012 · Domain dan Domain API, dot path, search_count, _read_group</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0012 · Odoo · Modul ORM dasar · ±20 menit + lab baca</div>
+  <h1>Domain dan Domain API, dot path, search_count, _read_group</h1>
+  <p class="subtitle">Domain adalah bahasa kondisi Odoo: dipakai di <code>search</code>, filter view, record rule, dan banyak tempat lain. Lesson ini menulis domain dalam dua bentuk, menelusuri relasi dengan titik, menghitung, dan mengelompokkan langsung di database.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis domain sebagai list tuple dan sebagai objek <code>Domain</code> Odoo 19.0, menggabungkannya dengan AND/OR/NOT tanpa salah prefiks, memakai dot path dan operator <code>any</code>, lalu menjawab pertanyaan "berapa" dan "per apa" dengan <code>search_count</code> dan <code>_read_group</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0011-recordset-dan-crud.html">lesson 0011</a>: <code>search([('state', '=', 'draft')])</code>. Argumen itu adalah domain. Sekarang kita bedah.</p>
+
+<h2>1. Domain sebagai list: kondisi dan prefiks</h2>
+<p>Satu kondisi berbentuk <code>(field_expr, operator, value)</code>. Operator yang paling sering: <code>=</code>, <code>!=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>in</code>/<code>not in</code> (value berupa koleksi), <code>like</code>/<code>ilike</code> (mengandung, <code>ilike</code> tanpa beda huruf besar-kecil), <code>=?</code> (kosong atau sama), <code>child_of</code>, dan <code>any</code>. Beberapa kondisi dalam satu list digabung dengan AND; operator <code>'&amp;'</code>, <code>'|'</code>, dan <code>'!'</code> ditulis <em>di depan</em> (notasi prefiks).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L894-L1027">[1]</a></sup></p>
+<pre><code># status draft DAN prioritas mendesak (AND implisit)
+[('state', '=', 'draft'), ('priority', '=', '1')]
+
+# (bergaransi ATAU biaya 0) DAN bukan batal
+['|', ('under_warranty', '=', True), ('cost', '=', 0), ('state', '!=', 'cancel')]
+
+# subject mengandung "pompa", huruf besar-kecil diabaikan
+[('subject', 'ilike', 'pompa')]</code></pre>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> filter "permintaan Surabaya atau Sidoarjo yang belum selesai" ditulis <code>[('state', '!=', 'done'), '|', ('partner_id.city', '=', 'Surabaya'), ('partner_id.city', '=', 'Sidoarjo')]</code> dan benar. Seorang rekan "merapikan" urutannya menjadi <code>['|', ('state', '!=', 'done'), ('partner_id.city', '=', 'Surabaya'), ('partner_id.city', '=', 'Sidoarjo')]</code>. Karena <code>'|'</code> hanya mengikat dua kondisi sesudahnya, artinya berubah menjadi (belum selesai ATAU Surabaya) DAN Sidoarjo. Tidak ada error; datanya saja yang salah. Objek <code>Domain</code> di bagian 2 menghindari jebakan ini.
+</aside>
+
+<h2>2. Objek <code>Domain</code> (sejak 18.1)</h2>
+<p>Odoo 18.1 menambah API <code>Domain</code> untuk menyusun dan mengolah domain.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L47-L54">[2]</a></sup> Di 19.0 diimpor dengan <code>from odoo.fields import Domain</code>, seperti di addon Sales.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/fields/__init__.py#L19-L20">[3]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L11">[4]</a></sup> <code>Domain(field, operator, value)</code> membuat satu kondisi, <code>Domain(list)</code> mem-parse bentuk list, dan <code>&amp;</code>, <code>|</code>, <code>~</code> menggabungkan dengan AND, OR, NOT. <code>Domain.AND([...])</code>/<code>Domain.OR([...])</code> menggabungkan banyak domain, dan <code>Domain.TRUE</code>/<code>Domain.FALSE</code> adalah konstanta.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/domains.py#L196-L245">[5]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/domains.py#L277-L335">[6]</a></sup></p>
+<pre><code>from odoo.fields import Domain
+
+open_ = Domain('state', '!=', 'done')
+city = Domain('partner_id.city', '=', 'Surabaya') | Domain('partner_id.city', '=', 'Sidoarjo')
+domain = open_ &amp; city                       # urutan operand tidak mengubah arti
+reqs = env['sinar.service.request'].search(domain)
+
+list(domain)       # kembali ke bentuk list prefiks, mis. untuk dikirim lewat RPC
+# ['&amp;', ('state', '!=', 'done'), '|', ('partner_id.city', '=', 'Surabaya'), ...]</code></pre>
+<p><code>search</code>, <code>search_count</code>, dan <code>filtered</code> menerima keduanya. Bentuk list tetap sah dan masih banyak di kode serta XML; <code>list(domain)</code> menserialisasi objek <code>Domain</code> ke list.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1012-L1027">[7]</a></sup> Addon Sales memakai pola yang sama, mis. <code>super()._get_product_catalog_domain() &amp; Domain('sale_ok', '=', True)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1416">[8]</a></sup> (Komentar contoh pada potongan di atas memangkas list; bentuk persisnya bisa berbeda setelah Odoo menormalkan domain.)</p>
+
+<h2>3. Dot path, <code>any</code>, dan tanggal relatif</h2>
+<ul>
+  <li><strong>Dot path:</strong> <code>field_expr</code> boleh menelusuri Many2one dengan titik, mis. <code>'partner_id.city'</code>. Untuk field tanggal, <code>'date_request.month_number'</code> membandingkan bagian tanggal sebagai angka.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L924-L934">[9]</a></sup></li>
+  <li><strong><code>any</code>:</strong> cocok kalau <em>minimal satu</em> record di relasi (Many2one, One2many, atau Many2many) memenuhi sub-domain. Contoh: permintaan yang memakai seal, <code>Domain('line_ids', 'any', Domain('product_id.name', 'ilike', 'seal'))</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L981-L1010">[10]</a></sup></li>
+  <li><strong>Tanggal relatif (baru di 19.0):</strong> untuk field Date/Datetime, value boleh berupa <code>'today'</code>, <code>'now'</code>, atau suku seperti <code>'-30d'</code>, dihitung di zona waktu user, mis. <code>Domain('date_request', '&gt;=', 'today -30d')</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1039-L1066">[11]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L7-L15">[12]</a></sup></li>
+</ul>
+
+<h2>4. <code>search_count</code> dan <code>_read_group</code></h2>
+<p><code>search_count(domain, limit=None)</code> mengembalikan jumlah record yang cocok sebagai <code>int</code>; ia memakai query yang sama dengan <code>search</code> tanpa membuat recordset.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1360-L1372">[13]</a></sup> Untuk "berapa permintaan draft?" pakai <code>search_count</code>, bukan <code>len(search(...))</code>.</p>
+<p><code>_read_group(domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None)</code> mengelompokkan di database dan mengembalikan list tuple: nilai groupby dulu, lalu nilai agregat, sesuai urutan argumen. Agregat ditulis <code>'field:fungsi'</code> (fungsi agregat PostgreSQL seperti <code>sum</code>, <code>avg</code>, <code>max</code>, plus <code>count_distinct</code> dan <code>recordset</code>); groupby tanggal boleh diberi granularitas, mis. <code>'date_request:month'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1867-L1910">[14]</a></sup> <code>'__count'</code> berarti <code>COUNT(*)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1964-L1965">[15]</a></sup> Nilai groupby relasional dikembalikan sebagai recordset, dan NULL menjadi nilai kosong (untuk Many2one: recordset kosong).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L2254-L2281">[16]</a></sup></p>
+<pre><code>Req = env['sinar.service.request']
+Req.search_count([('state', '=', 'draft')])                 # → int
+
+rows = Req._read_group(
+    [('state', '!=', 'cancel')],
+    groupby=['user_id'],
+    aggregates=['__count', 'cost:sum'],
+)
+for technician, count, total in rows:                       # tuple: groupby lalu agregat
+    print(technician.name or "(belum ada teknisi)", count, total)</code></pre>
+<p>Kode resmi memakai bentuk yang sama, mis. <code>sale.order</code> membaca status invoice per order dengan <code>self.env['sale.order.line']._read_group(domain, ['order_id', 'invoice_status'])</code> lalu meng-unpack <code>for order, invoice_status in ...</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L633-L640">[17]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 17 (dan 18.0):</strong> kode lama memanggil <code>read_group(domain, fields, groupby, lazy=True)</code>, yang mengembalikan list dict dengan kunci seperti <code>user_id_count</code>. Sejak 18.2, <code>read_group</code> deprecated: pakai <code>_read_group</code> di backend dan <code>formatted_read_group</code> untuk hasil berformat publik.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L37-L45">[18]</a></sup> Di 19.0 <code>read_group</code> masih ada, dibungkus <code>@api.deprecated("Since 19.0, read_group is deprecated. Please use _read_group in the backend code or formatted_read_group for a complete formatted result")</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L2754-L2755">[19]</a></sup> <code>formatted_read_group</code> didefinisikan di addon <code>web</code>, bukan di core ORM.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/models/models.py#L802">[20]</a></sup>
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Domain</h2>
+  <div class="quiz" data-bank-lesson="0012" data-bank-topic="orm-domain" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — search_count dan _read_group</h2>
+  <div class="quiz" data-bank-lesson="0012" data-bank-topic="orm-count-read-group" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: laporan per teknisi</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0017.</p>
+  <blockquote>"Tulis kode: hitung, per teknisi, jumlah permintaan dan total biaya untuk permintaan yang belum batal dan pelanggannya di Surabaya. Pakai objek <code>Domain</code> dan <code>_read_group</code>, lalu jelaskan bentuk hasilnya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>from odoo.fields import Domain
+
+domain = Domain('state', '!=', 'cancel') &amp; Domain('partner_id.city', '=', 'Surabaya')
+rows = env['sinar.service.request']._read_group(
+    domain, groupby=['user_id'], aggregates=['__count', 'cost:sum'])
+for user, count, total in rows:
+    print(user.name or "-", count, total)</code></pre>
+    <p>"Dua kondisi digabung dengan <code>&amp;</code>; kota pelanggan dibaca lewat dot path <code>partner_id.city</code>. <code>_read_group</code> mengelompokkan di database. Hasilnya list tuple: nilai groupby dulu, lalu agregat sesuai urutan. <code>user_id</code> dikembalikan sebagai record <code>res.users</code>, kosong untuk permintaan tanpa teknisi. <code>__count</code> = jumlah baris, <code>cost:sum</code> = total biaya."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>from odoo.fields import Domain</code> dan penggabungan dengan <code>&amp;</code>?</li>
+      <li>dot path <code>partner_id.city</code>?</li>
+      <li><code>_read_group</code> dengan <code>groupby=['user_id']</code>?</li>
+      <li>agregat <code>__count</code> dan <code>cost:sum</code>?</li>
+      <li>hasil = list tuple (groupby lalu agregat), di-unpack di loop?</li>
+      <li>nilai Many2one = recordset, kosong kalau NULL?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Membaca domain prefiks</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan arti <code>['|', ('under_warranty', '=', True), ('cost', '=', 0), ('state', '!=', 'cancel')]</code>, tulis ulang dengan objek <code>Domain</code>, dan sebutkan kapan memakai <code>search_count</code> alih-alih <code>len(search(...))</code>." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Kondisi dalam list digabung AND kecuali diberi operator prefiks. <code>'|'</code> mengikat tepat dua kondisi sesudahnya, jadi artinya (bergaransi ATAU biaya 0) DAN bukan batal. Dengan objek: <code>(Domain('under_warranty', '=', True) | Domain('cost', '=', 0)) &amp; Domain('state', '!=', 'cancel')</code>; tanda kurungnya eksplisit. <code>list(domain)</code> kembali ke bentuk prefiks. Kalau hanya butuh jumlah, <code>search_count</code> mengembalikan <code>int</code> langsung tanpa membuat recordset."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>kondisi dalam list digabung AND secara implisit?</li>
+      <li><code>'|'</code> prefiks mengikat dua kondisi sesudahnya?</li>
+      <li>arti akhirnya (A ATAU B) DAN C?</li>
+      <li>versi <code>Domain</code> dengan <code>|</code> dan <code>&amp;</code>?</li>
+      <li><code>list(domain)</code> untuk kembali ke bentuk list?</li>
+      <li><code>search_count</code> mengembalikan <code>int</code> tanpa membuat recordset?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Query permintaan servis</h2>
+<p>Model: <a href="../lab/m03-orm-dasar/sinar_service/models/service_request.py">models/service_request.py</a> dan <a href="../lab/m03-orm-dasar/sinar_service/models/service_line.py">models/service_line.py</a>. Ini akhir modul ORM dasar: snapshot <code>m03-orm-dasar</code> lengkap. Anggap data lesson 0010 dan 0011 sudah di-<code>env.cr.commit()</code>: satu permintaan "Pompa tidak menyedot" dengan teknisi admin dan satu baris seal, plus tiga permintaan tanpa teknisi (biaya 250000, 400000, 0; satu bergaransi dan <code>done</code>), semuanya milik pelanggan Surabaya.</p>
+<pre><code>from odoo.fields import Domain
+Req = env['sinar.service.request']
+Req.search_count([])
+Req.search_count(Domain('partner_id.city', '=', 'Surabaya') &amp; Domain('state', '=', 'draft'))
+Req.search(Domain('line_ids', 'any', Domain('product_id.name', 'ilike', 'seal'))).mapped('subject')
+[(u.name or '-', n, total) for u, n, total in
+ Req._read_group([], groupby=['user_id'], aggregates=['__count', 'cost:sum'], order='user_id')]</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nilai diturunkan dari data yang dijelaskan di atas; nama partner admin di data base adalah Administrator, data demo bisa menggantinya)</p>
+<pre class="output"><code>4
+3
+['Pompa tidak menyedot']
+[('Administrator', 1, 0.0), ('-', 3, 650000.0)]</code></pre>
+<p>Baris kedua bernilai 3: permintaan "Motor panas" sudah <code>done</code>, jadi tidak dihitung. Grup tanpa teknisi muncul sebagai recordset kosong, sehingga <code>u.name</code> bernilai <code>False</code> dan dicetak <code>'-'</code>. Urutan grup mengikuti <code>order='user_id'</code>; posisi grup kosong bisa berbeda, jadi jangan mengandalkannya di kode.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst">Dokumentasi Odoo 19.0, ORM API</a>, bagian "Search domains" dan "Dynamic time values". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0013 (modul Logic ORM, segera): field compute dengan <code>@api.depends</code>, <code>store</code>, <code>inverse</code>, dan <code>search</code>. Modul ORM dasar ini diuji di Review 2 (0017), setelah jeda satu modul.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "ORM dasar") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L894-L1027">[1] Odoo 19.0 docs: ORM API, Search domains</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L47-L54">[2] Odoo 19.0 docs: ORM changelog, 18.1 (Domain API)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/fields/__init__.py#L19-L20">[3] Odoo 19.0 source: odoo/fields/__init__.py (Command, Domain)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L11">[4] Odoo 19.0 source: sale_order.py, impor Command dan Domain</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/domains.py#L196-L245">[5] Odoo 19.0 source: class Domain, __new__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/domains.py#L277-L335">[6] Odoo 19.0 source: Domain.TRUE/FALSE, AND/OR, &amp; | ~</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1012-L1027">[7] Odoo 19.0 docs: ORM API, serialisasi Domain ke list</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1416">[8] Odoo 19.0 source: sale_order.py, _get_product_catalog_domain</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L924-L934">[9] Odoo 19.0 docs: ORM API, field_expr dan dot path</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L981-L1010">[10] Odoo 19.0 docs: ORM API, operator any dan contoh</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1039-L1066">[11] Odoo 19.0 docs: ORM API, Dynamic time values</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L7-L15">[12] Odoo 19.0 docs: ORM changelog, 19.0</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1360-L1372">[13] Odoo 19.0 source: BaseModel.search_count</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1867-L1910">[14] Odoo 19.0 source: BaseModel._read_group</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1964-L1965">[15] Odoo 19.0 source: _read_group_select, __count</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L2254-L2281">[16] Odoo 19.0 source: _read_group_postprocess_groupby</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L633-L640">[17] Odoo 19.0 source: sale_order.py, _read_group invoice_status</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L37-L45">[18] Odoo 19.0 docs: ORM changelog, 18.2 (read_group deprecated)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L2754-L2755">[19] Odoo 19.0 source: read_group, @api.deprecated</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/models/models.py#L802">[20] Odoo 19.0 source: addons/web, formatted_read_group</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0011-recordset-dan-crud.html" rel="prev">← 0011 · Recordset dan CRUD: create, search, browse, write, unlink, env</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0013 · Compute field: @api.depends, store, inverse, search (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0012.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

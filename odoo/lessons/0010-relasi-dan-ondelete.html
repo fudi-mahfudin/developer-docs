@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0010 · Many2one, One2many, Many2many, dan ondelete</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0010 · Odoo · Modul ORM dasar · ±20 menit + lab baca</div>
+  <h1>Many2one, One2many, Many2many, dan ondelete</h1>
+  <p class="subtitle">Permintaan servis tidak berdiri sendiri: ada pelanggan, produk, teknisi, suku cadang, dan label. Tiga jenis field relasional menghubungkannya, dan <code>ondelete</code> menentukan apa yang terjadi saat salah satu sisi dihapus.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa memilih antara Many2one, One2many, dan Many2many untuk sebuah relasi, menulis ketiganya di Odoo 19.0, menjelaskan apa yang dibuat di database untuk masing-masing, dan memilih <code>ondelete</code> (<code>'set null'</code>, <code>'restrict'</code>, <code>'cascade'</code>) dengan alasan bisnis.
+</div>
+
+<p>Sebelumnya, di <a href="0009-model-dan-field-dasar.html">lesson 0009</a>: model <code>sinar.service.request</code> dengan field dasar. Sekarang kita tambahkan relasinya. Ketiga jenis relasi ada di model yang sama di snapshot <code>m03-orm-dasar</code>.</p>
+
+<h2>1. Many2one: "banyak permintaan ke satu pelanggan"</h2>
+<p>Many2one adalah tautan sederhana ke record lain; konvensinya berakhiran <code>_id</code>, dan nilainya dibaca dengan titik, mis. <code>request.partner_id.name</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/07_relations.rst#L40-L56">[1]</a></sup> Nilainya selalu recordset berisi 0 atau 1 record. Di database, Many2one adalah kolom integer (<code>int4</code>) dengan foreign key ke tabel comodel.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L213-L247">[2]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L306-L320">[3]</a></sup></p>
+<pre><code>    partner_id = fields.Many2one('res.partner', string="Pelanggan", required=True, ondelete='restrict')
+    product_id = fields.Many2one('product.product', string="Produk", ondelete='restrict')
+    user_id = fields.Many2one('res.users', string="Teknisi")</code></pre>
+<ul>
+  <li><code>res.partner</code> adalah model kontak (pelanggan, pemasok, alamat).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_partner.py#L185-L188">[4]</a></sup> <code>res.users</code> adalah user login; setiap user punya partner sendiri lewat <code>_inherits = {'res.partner': 'partner_id'}</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L163-L166">[5]</a></sup> Teknisi CV Sinar Teknik login ke Odoo, jadi relasinya ke <code>res.users</code>.</li>
+  <li><code>product.product</code> adalah <em>varian</em> produk, yang mewarisi <code>product.template</code> lewat <code>_inherits</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L17-L21">[6]</a></sup> Baris order penjualan juga menunjuk <code>product.product</code> dengan <code>ondelete='restrict'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L84-L89">[7]</a></sup> Model ini didefinisikan addon <code>product</code>, jadi <code>product</code> harus ada di <code>depends</code>: modul di sana dimuat lebih dulu karena addon kita memakai fiturnya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L75-L78">[8]</a></sup></li>
+</ul>
+
+<h2>2. One2many: sisi balik Many2one</h2>
+<p>One2many adalah kebalikan Many2one: semua record comodel yang Many2one-nya menunjuk record ini. Parameter kedua (<code>inverse_name</code>) adalah nama Many2one di comodel, konvensinya berakhiran <code>_ids</code>, dan relasinya <em>virtual</em>: Many2one di comodel <strong>wajib</strong> ada.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/07_relations.rst#L189-L232">[9]</a></sup> Tidak ada kolom di tabel permintaan; datanya hanya kolom <code>request_id</code> di tabel baris. One2many juga tidak ikut disalin saat record di-<code>copy()</code>, kecuali ditandai <code>copy=True</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L846-L882">[10]</a></sup></p>
+<pre><code># models/service_request.py
+    line_ids = fields.One2many('sinar.service.line', 'request_id', string="Suku cadang")
+
+# models/service_line.py
+class ServiceLine(models.Model):
+    _name = 'sinar.service.line'
+    _description = "Suku Cadang Servis"
+
+    request_id = fields.Many2one(
+        'sinar.service.request', string="Permintaan", required=True, ondelete='cascade', index=True)
+    product_id = fields.Many2one('product.product', string="Suku cadang", required=True, ondelete='restrict')
+    quantity = fields.Float(string="Jumlah", default=1.0)</code></pre>
+<p>Pola ini sama dengan <code>sale.order</code>: <code>order_line = fields.One2many(comodel_name='sale.order.line', inverse_name='order_id', ...)</code>, dan <code>order_id</code> di baris order adalah Many2one <code>required=True, ondelete='cascade'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L227-L231">[11]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L35-L38">[12]</a></sup></p>
+
+<h2>3. Many2many: tabel relasi</h2>
+<p>Many2many adalah relasi banyak-ke-banyak dua arah; konvensinya juga berakhiran <code>_ids</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/07_relations.rst#L126-L160">[13]</a></sup> Datanya disimpan di tabel ketiga. Kalau <code>relation</code>, <code>column1</code>, dan <code>column2</code> tidak ditulis, nama tabel dibentuk dari dua nama tabel yang diurutkan alfabetis: <code>'%s_%s_rel'</code>; kolomnya <code>&lt;tabel&gt;_id</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L1296-L1310">[14]</a></sup></p>
+<pre><code>    tag_ids = fields.Many2many('sinar.service.tag', string="Label")
+    # tabel otomatis: sinar_service_request_sinar_service_tag_rel
+    #   kolom sinar_service_request_id, sinar_service_tag_id</code></pre>
+<p>Dua Many2many ke comodel yang sama di satu model akan berebut tabel otomatis yang sama, dan ORM menolaknya; tulis <code>relation</code> eksplisit.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L1214-L1240">[15]</a></sup> <code>sale.order.tag_ids</code> menulisnya lengkap: <code>relation='sale_order_tag_rel', column1='order_id', column2='tag_id'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L289-L293">[16]</a></sup></p>
+
+<svg class="diagram" viewBox="0 0 640 210" role="img" aria-label="Relasi sinar.service.request ke res.partner, product.product, res.users, sinar.service.line, dan sinar.service.tag">
+  <rect x="230" y="80" width="180" height="44" rx="6" fill="none" stroke="currentColor"/>
+  <text x="320" y="107" text-anchor="middle" font-size="13">sinar.service.request</text>
+  <rect x="10" y="10" width="130" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="75" y="32" text-anchor="middle" font-size="12">res.partner</text>
+  <rect x="255" y="10" width="130" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="320" y="32" text-anchor="middle" font-size="12">product.product</text>
+  <rect x="500" y="10" width="130" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="565" y="32" text-anchor="middle" font-size="12">res.users</text>
+  <rect x="10" y="166" width="150" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="85" y="188" text-anchor="middle" font-size="12">sinar.service.line</text>
+  <rect x="480" y="166" width="150" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="555" y="188" text-anchor="middle" font-size="12">sinar.service.tag</text>
+  <line x1="260" y1="80" x2="100" y2="44" stroke="currentColor"/>
+  <text x="120" y="70" font-size="11">partner_id (M2O, restrict)</text>
+  <line x1="320" y1="80" x2="320" y2="44" stroke="currentColor"/>
+  <text x="326" y="64" font-size="11">product_id (M2O)</text>
+  <line x1="380" y1="80" x2="540" y2="44" stroke="currentColor"/>
+  <text x="450" y="70" font-size="11">user_id (M2O)</text>
+  <line x1="260" y1="124" x2="100" y2="166" stroke="currentColor"/>
+  <text x="70" y="150" font-size="11">line_ids (O2M) ↔ request_id (cascade)</text>
+  <line x1="380" y1="124" x2="540" y2="166" stroke="currentColor"/>
+  <text x="440" y="150" font-size="11">tag_ids (M2M, tabel _rel)</text>
+</svg>
+
+<h2>4. <code>ondelete</code>: saat record di sisi lain dihapus</h2>
+<p>Untuk Many2one, <code>ondelete</code> bernilai <code>'set null'</code>, <code>'restrict'</code>, atau <code>'cascade'</code>, dan diteruskan ke foreign key PostgreSQL.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L213-L247">[2]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L306-L320">[3]</a></sup> Kalau tidak ditulis, Odoo 19.0 memilih <code>'restrict'</code> untuk field <code>required</code> dan <code>'set null'</code> untuk yang opsional. Kombinasi <code>required=True</code> + <code>ondelete='set null'</code> ditolak dengan <code>ValueError</code>, dan <code>'restrict'</code> tidak boleh dipakai ke model teknis <code>ir.model*</code>/<code>ir.module.module</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L266-L294">[17]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L37-L40">[18]</a></sup> (Dari model sementara/TransientModel default-nya berbeda; wizard dibahas di modul 9.)</p>
+<table>
+  <tr><th>Field</th><th><code>ondelete</code></th><th>Alasan bisnis</th></tr>
+  <tr><td><code>partner_id</code></td><td><code>'restrict'</code></td><td>riwayat servis tidak boleh hilang karena kontak dihapus</td></tr>
+  <tr><td><code>product_id</code></td><td><code>'restrict'</code></td><td>produk yang pernah diservis tetap tercatat</td></tr>
+  <tr><td><code>user_id</code></td><td>default (<code>'set null'</code>)</td><td>teknisi keluar: permintaan tetap ada, teknisinya kosong</td></tr>
+  <tr><td><code>request_id</code> (baris)</td><td><code>'cascade'</code></td><td>baris suku cadang tidak berarti tanpa permintaannya</td></tr>
+</table>
+<p>Many2many hanya menerima <code>'cascade'</code> (default) atau <code>'restrict'</code>, berlaku untuk foreign key ke comodel di tabel relasi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L1255-L1293">[19]</a></sup> Menghapus label hanya menghapus baris di tabel <code>_rel</code>, bukan permintaannya.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> versi awal addon menulis <code>partner_id = fields.Many2one('res.partner', ondelete='cascade')</code> "supaya tidak ada error saat menghapus kontak". Staf admin membersihkan kontak ganda, dan semua permintaan servis milik kontak itu ikut terhapus oleh foreign key <code>ON DELETE CASCADE</code>, tanpa peringatan di UI. Untuk data transaksi milik pelanggan, pilih <code>'restrict'</code> dan arahkan pengguna untuk menggabungkan atau mengarsipkan kontak.
+</aside>
+
+<h2>5. Mengisi relasi dari kode</h2>
+<p>Many2one diisi dengan id (atau record). One2many dan Many2many diisi dengan daftar <code>Command</code>: <code>Command.create(vals)</code> membuat record baru di comodel dan menautkannya, <code>Command.link(id)</code> menambah tautan, <code>Command.set(ids)</code> mengganti seluruh tautan, <code>Command.unlink(id)</code> melepas tautan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/commands.py#L11-L126">[20]</a></sup> <code>Command</code> diimpor dengan <code>from odoo.fields import Command</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/fields/__init__.py#L19-L20">[21]</a></sup> Membaca relasi selalu menghasilkan recordset, kosong kalau tidak diisi.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L590-L592">[22]</a></sup></p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Memilih jenis relasi</h2>
+  <div class="quiz" data-bank-lesson="0010" data-bank-topic="orm-relasi" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — ondelete</h2>
+  <div class="quiz" data-bank-lesson="0010" data-bank-topic="orm-ondelete" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: relasi baris</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0017.</p>
+  <blockquote>"Tulis kode: tambahkan suku cadang ke <code>sinar.service.request</code> sebagai One2many <code>line_ids</code> ke model <code>sinar.service.line</code>. Tulis kedua sisi relasi dan pilih <code>ondelete</code>-nya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code># service_request.py
+    line_ids = fields.One2many('sinar.service.line', 'request_id', string="Suku cadang")
+
+# service_line.py
+class ServiceLine(models.Model):
+    _name = 'sinar.service.line'
+    _description = "Suku Cadang Servis"
+
+    request_id = fields.Many2one(
+        'sinar.service.request', required=True, ondelete='cascade', index=True)
+    product_id = fields.Many2one('product.product', required=True, ondelete='restrict')
+    quantity = fields.Float(default=1.0)</code></pre>
+    <p>"One2many butuh Many2one balik di comodel, di sini <code>request_id</code>; nama itu parameter kedua One2many. Datanya hanya kolom <code>request_id</code> di tabel baris. <code>request_id</code> wajib dan <code>cascade</code>, karena baris tidak berarti tanpa permintaannya, sama seperti <code>sale.order.line.order_id</code>. Produk <code>restrict</code> supaya produk yang pernah dipakai tidak bisa dihapus."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>fields.One2many(comodel, inverse_name)</code> dengan sufiks <code>_ids</code>?</li>
+      <li>Many2one balik <code>request_id</code> di comodel (wajib ada)?</li>
+      <li>tidak ada kolom untuk One2many; datanya kolom Many2one di tabel baris?</li>
+      <li><code>required=True, ondelete='cascade'</code> untuk <code>request_id</code>, dengan alasan?</li>
+      <li><code>product_id</code> ke <code>product.product</code> dengan <code>restrict</code>?</li>
+      <li>file model baru diimpor di <code>models/__init__.py</code> dan <code>-u</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tiga relasi dan tabelnya</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan apa yang dibuat di database untuk Many2one, One2many, dan Many2many, lalu kapan memakai <code>'restrict'</code>, <code>'cascade'</code>, dan <code>'set null'</code>." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Many2one adalah kolom integer dengan foreign key ke tabel comodel. One2many tidak punya kolom; ia membaca Many2one balik di comodel. Many2many memakai tabel relasi ketiga, namanya otomatis <code>tabelA_tabelB_rel</code> kalau tidak ditulis. <code>ondelete</code> Many2one diteruskan ke foreign key: <code>restrict</code> untuk data yang harus dipertahankan, mis. pelanggan dengan riwayat servis; <code>cascade</code> untuk anak yang tidak berarti tanpa induknya, mis. baris; <code>set null</code> untuk tautan opsional, mis. teknisi. Default-nya <code>restrict</code> kalau required, <code>set null</code> kalau tidak; required plus set null ditolak."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>Many2one = kolom integer + foreign key?</li>
+      <li>One2many virtual, butuh Many2one balik?</li>
+      <li>Many2many = tabel relasi (otomatis <code>…_rel</code>)?</li>
+      <li><code>restrict</code> untuk data yang harus dipertahankan, dengan contoh?</li>
+      <li><code>cascade</code> untuk anak yang ikut induk, <code>set null</code> untuk tautan opsional?</li>
+      <li>default: required → restrict, opsional → set null; required + set null ditolak?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Mengisi relasi lewat <code>odoo shell</code></h2>
+<p>File lengkap: <a href="../lab/m03-orm-dasar/sinar_service/models/service_request.py">models/service_request.py</a>, <a href="../lab/m03-orm-dasar/sinar_service/models/service_line.py">models/service_line.py</a>, <a href="../lab/m03-orm-dasar/sinar_service/models/service_tag.py">models/service_tag.py</a>, dan <a href="../lab/m03-orm-dasar/sinar_service/__manifest__.py">__manifest__.py</a> (<code>depends</code> kini <code>['base', 'product']</code>). Setelah <code>-u sinar_service</code> (lesson 0009), buka <code>docker compose exec odoo odoo shell -d sinar</code>.</p>
+<pre><code>from odoo.fields import Command
+cust = env['res.partner'].create({'name': "PT Maju Jaya (fiktif)", 'city': "Surabaya"})
+pump = env['product.product'].create({'name': "Pompa Air 125 W"})
+seal = env['product.product'].create({'name': "Mechanical seal"})
+tags = env['sinar.service.tag'].create([{'name': "Pompa"}, {'name': "Garansi"}])
+req = env['sinar.service.request'].create({
+    'subject': "Pompa tidak menyedot",
+    'partner_id': cust.id,
+    'product_id': pump.id,
+    'user_id': env.ref('base.user_admin').id,
+    'line_ids': [Command.create({'product_id': seal.id, 'quantity': 2})],
+    'tag_ids': [Command.set(tags.ids)],
+})
+req.partner_id.name, req.line_ids.product_id.name, sorted(req.tag_ids.mapped('name'))</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan, nilai diturunkan dari data di atas)</p>
+<pre class="output"><code>('PT Maju Jaya (fiktif)', 'Mechanical seal', ['Garansi', 'Pompa'])</code></pre>
+<p><code>mapped('name')</code> menghasilkan list nama; <code>sorted()</code> dipakai supaya urutannya pasti (lesson 0011). Sekarang coba hapus kontaknya dengan <code>cust.unlink()</code>: foreign key <code>restrict</code> menolak, dan Odoo melaporkan bahwa record masih dipakai (teks pesannya tidak disalin di sini). Sebaliknya, <code>req.unlink()</code> ikut menghapus baris suku cadang (<code>cascade</code>). Akhiri dengan <code>env.cr.rollback()</code> atau keluar tanpa commit supaya database tetap bersih (lesson 0007).</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/07_relations.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 7: Relations Between Models</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0011-recordset-dan-crud.html">lesson 0011</a>: bekerja dengan recordset: <code>create</code>, <code>search</code>, <code>browse</code>, <code>write</code>, <code>unlink</code>, dan <code>env</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "ORM dasar") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/07_relations.rst#L40-L56">[1] Odoo 19.0 docs: Server framework 101, Chapter 7, Many2one</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L213-L247">[2] Odoo 19.0 source: class Many2one</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L306-L320">[3] Odoo 19.0 source: Many2one.update_db_foreign_key</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_partner.py#L185-L188">[4] Odoo 19.0 source: res.partner</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_users.py#L163-L166">[5] Odoo 19.0 source: res.users (_inherits res.partner)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L17-L21">[6] Odoo 19.0 source: product.product</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L84-L89">[7] Odoo 19.0 source: sale.order.line.product_id</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L75-L78">[8] Odoo 19.0 docs: Module Manifests, depends</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/07_relations.rst#L189-L232">[9] Odoo 19.0 docs: Server framework 101, Chapter 7, One2many</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L846-L882">[10] Odoo 19.0 source: class One2many</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L227-L231">[11] Odoo 19.0 source: sale.order.order_line</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L35-L38">[12] Odoo 19.0 source: sale.order.line.order_id</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/07_relations.rst#L126-L160">[13] Odoo 19.0 docs: Server framework 101, Chapter 7, Many2many</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L1296-L1310">[14] Odoo 19.0 source: Many2many._setup_relation, nama tabel otomatis</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L1214-L1240">[15] Odoo 19.0 source: class Many2many (docstring)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L289-L293">[16] Odoo 19.0 source: sale.order.tag_ids</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L266-L294">[17] Odoo 19.0 source: Many2one.setup_nonrelated, default ondelete</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L37-L40">[18] Odoo 19.0 source: IR_MODELS</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_relational.py#L1255-L1293">[19] Odoo 19.0 source: Many2many ondelete</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/commands.py#L11-L126">[20] Odoo 19.0 source: class Command</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/fields/__init__.py#L19-L20">[21] Odoo 19.0 source: odoo/fields/__init__.py (Command, Domain)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L590-L592">[22] Odoo 19.0 docs: ORM API, Field access (relasi selalu recordset)</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0009-model-dan-field-dasar.html" rel="prev">← 0009 · models.Model, _name, _order, _rec_name, dan field dasar</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0011-recordset-dan-crud.html" rel="next">0011 · Recordset dan CRUD: create, search, browse, write, unlink, env →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0010.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

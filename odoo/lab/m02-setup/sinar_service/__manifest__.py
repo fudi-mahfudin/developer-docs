@@ -11,7 +11,7 @@
     'license': 'LGPL-3',
     # base selalu terpasang, tetapi tetap ditulis supaya addon ini ikut di-update saat base di-update.
     'depends': ['base'],
-    # Modul 3 menambah security/ dan views/ di sini; urutannya = urutan file dimuat.
+    # Modul 5 (views/) dan modul 6 (security/) menambah file di sini; urutannya = urutan file dimuat.
     'data': [],
     'installable': True,
     'application': True,

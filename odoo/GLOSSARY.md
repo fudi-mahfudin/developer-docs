@@ -119,3 +119,47 @@ REPL Python dengan `env` (superuser) siap pakai, dijalankan lewat `docker compos
 
 **debugpy**:
 Debug adapter Python. Opsional di lab: image turunan menjalankan Odoo di bawah `python3 -m debugpy --listen`, lalu VS Code attach dengan `pathMappings` folder host ↔ `/mnt/extra-addons` (lesson 0007).
+
+## ORM dasar
+
+Slug topik bank soal modul ini: `orm-model-atribut` (0009), `orm-field-dasar` (0009), `orm-relasi` (0010), `orm-ondelete` (0010), `orm-crud-env` (0011), `orm-recordset-ops` (0011), `orm-domain` (0012), `orm-count-read-group` (0012).
+
+**`_name` / `_table`**:
+`_name` adalah nama model bertitik (mis. `sinar.service.request`), wajib untuk model baru. Tabel PostgreSQL-nya `_table`, diturunkan dengan mengganti titik menjadi garis bawah (`sinar_service_request`) (lesson 0009).
+
+**`_order` / `_rec_name`**:
+`_order` adalah urutan default `search` (default `'id'`), mis. `'priority desc, id desc'`. `_rec_name` adalah field yang menjadi label record (`display_name`); default field `name` kalau ada (lesson 0009).
+
+**Field otomatis (log akses)**:
+`id`, `display_name`, `create_date`, `create_uid`, `write_date`, `write_uid`, ditambahkan ORM ke setiap model (log akses selama `_log_access` aktif) (lesson 0009).
+
+**Many2one / One2many / Many2many**:
+Tiga field relasional. Many2one (`_id`) = kolom integer + foreign key ke satu record. One2many (`_ids`) = sisi balik virtual dari Many2one di comodel (`inverse_name`), tanpa kolom. Many2many (`_ids`) = tabel relasi ketiga, otomatis `tabelA_tabelB_rel` kalau `relation` tidak ditulis (lesson 0010).
+
+**Comodel**:
+Model di ujung lain sebuah field relasional (parameter pertama, `comodel_name`), mis. `res.partner` untuk `partner_id` (lesson 0010).
+
+**`ondelete`**:
+Aturan foreign key Many2one saat record yang dirujuk dihapus: `'set null'` (kosongkan), `'restrict'` (tolak hapus), `'cascade'` (ikut hapus). Default: `restrict` kalau `required`, `set null` kalau opsional. Many2many hanya `cascade`/`restrict` (lesson 0010).
+_Avoid_: "cascade" sebagai pilihan aman (menghapus data tanpa peringatan)
+
+**`Command`**:
+Perintah untuk mengisi One2many/Many2many dari kode: `Command.create(vals)`, `Command.link(id)`, `Command.set(ids)`, `Command.unlink(id)`, dan lainnya. Diimpor `from odoo.fields import Command` (lesson 0010).
+
+**CRUD ORM**:
+`create(vals_list)` (list dict → record baru), `search(domain, offset, limit, order)`, `browse(ids)` (bungkus id tanpa query; cek dengan `exists()`), `write(vals)` (semua record sekaligus), `unlink()` (lesson 0011).
+
+**Expected singleton**:
+`ValueError` dari `ensure_one()` saat field non-relasional dibaca pada recordset berisi lebih dari satu record. Hindari dengan `for rec in self` atau `mapped` (lesson 0011).
+
+**`mapped` / `filtered` / `sorted`**:
+Operasi recordset yang mempertahankan tipe recordset bila mungkin: `mapped` (list nilai atau recordset gabungan unik), `filtered` (fungsi, nama field, atau `Domain`), `sorted` (key atau string order). Ditambah operator himpunan `|`, `&`, `-` (lesson 0011).
+
+**Objek `Domain`**:
+API domain sejak 18.1 (`from odoo.fields import Domain`): `Domain(field, op, value)`, digabung dengan `&`, `|`, `~`, atau `Domain.AND/OR`; `list(domain)` menserialisasi ke bentuk list prefiks (lesson 0012).
+
+**Dot path / `any`**:
+`field_expr` bertitik menelusuri Many2one (`'partner_id.city'`). Operator `any` cocok kalau minimal satu record di relasi (termasuk One2many/Many2many) memenuhi sub-domain (lesson 0012).
+
+**`search_count` / `_read_group`**:
+`search_count(domain)` mengembalikan `int`. `_read_group(domain, groupby, aggregates)` mengelompokkan di database dan mengembalikan list tuple (groupby lalu agregat, mis. `'__count'`, `'cost:sum'`); pengganti `read_group` yang deprecated sejak 18.2 (lesson 0012).

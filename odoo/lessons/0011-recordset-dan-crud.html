@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0011 · Recordset dan CRUD: create, search, browse, write, unlink, env</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0011 · Odoo · Modul ORM dasar · ±20 menit + lab baca</div>
+  <h1>Recordset dan CRUD: create, search, browse, write, unlink, env</h1>
+  <p class="subtitle">Di Odoo Anda jarang memegang "satu baris". Hampir semua operasi berjalan di atas recordset, dan semuanya berawal dari <code>env</code>. Lesson ini memakai model <code>sinar.service.request</code> dari dua lesson sebelumnya.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mengambil model lewat <code>self.env</code>, membuat, mencari, membaca, mengubah, dan menghapus record dengan <code>create</code>, <code>search</code>, <code>browse</code>, <code>write</code>, <code>unlink</code>, serta mengolah recordset dengan <code>mapped</code>, <code>filtered</code>, <code>sorted</code> tanpa memicu error <code>Expected singleton</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0010-relasi-dan-ondelete.html">lesson 0010</a>: relasi dan <code>Command</code>. Di <a href="0001-kelas-dan-self.html">lesson 0001</a> Anda melihat dunder recordset (<code>len</code>, <code>for</code>, <code>==</code>); sekarang kita memakai method-nya.</p>
+
+<h2>1. <code>env</code>: pintu ke semua model</h2>
+<p><code>env['nama.model']</code> mengembalikan recordset <em>kosong</em> dari model itu; dari sana Anda bisa mencari atau membuat record.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L105-L107">[1]</a></sup> Recordset yang dibuat dari recordset lain mewarisi environment-nya. <code>env</code> juga membawa <code>cr</code> (cursor database), <code>uid</code>, <code>user</code>, <code>company</code>, <code>context</code>, dan <code>lang</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L671-L705">[2]</a></sup> <code>env.user</code> adalah record <code>res.users</code> user aktif (dalam mode sudo), dan <code>env.company</code> adalah company aktif, default company utama user.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L207-L225">[3]</a></sup> <code>env.ref('modul.xml_id')</code> mengambil record lewat XML id, mis. <code>env.ref('base.user_admin')</code>, dan melempar <code>ValueError</code> kalau tidak ada.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L158-L170">[4]</a></sup></p>
+<p>Di dalam method model, pakai <code>self.env</code>. Di <code>odoo shell</code>, variabel <code>env</code> sudah tersedia dengan hak superuser (lesson 0007).</p>
+
+<h2>2. CRUD</h2>
+<pre><code>Req = self.env['sinar.service.request']
+reqs = Req.create([                                    # list dict → beberapa record
+    {'subject': "Panel trip", 'partner_id': cust.id},
+    {'subject': "Pompa bocor", 'partner_id': cust.id, 'priority': '1'},
+])
+drafts = Req.search([('state', '=', 'draft')], limit=10, order='id desc')
+req = Req.browse(42)                                   # tidak menyentuh database
+if req.exists():
+    req.write({'state': 'progress', 'user_id': self.env.user.id})
+    req.cost = 150000.0                                # sama dengan write({'cost': ...})
+drafts.filtered(lambda r: not r.user_id).unlink()     # draft tanpa teknisi</code></pre>
+<ul>
+  <li><code>create(vals_list)</code> menerima list dict dan mengembalikan record baru; demi kompatibilitas, satu dict juga diterima dan menghasilkan satu record.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4616-L4640">[5]</a></sup></li>
+  <li><code>search(domain, offset=0, limit=None, order=None)</code> mengembalikan recordset; tanpa <code>order</code>, urutannya <code>_order</code> model (lesson 0009). Domain kosong <code>[]</code> berarti semua record.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1374-L1392">[6]</a></sup></li>
+  <li><code>browse(ids)</code> hanya membungkus id menjadi recordset, tanpa memeriksa apakah record itu ada.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5902-L5917">[7]</a></sup> Untuk memeriksanya, pakai <code>exists()</code>, yang mengembalikan bagian recordset yang memang ada di database.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5564-L5580">[8]</a></sup></li>
+  <li><code>write(vals)</code> mengubah <em>semua</em> record di recordset dengan nilai yang sama.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4340-L4365">[9]</a></sup> Menetapkan atribut (<code>req.cost = …</code>) juga memicu update ke database.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L559-L588">[10]</a></sup></li>
+  <li><code>unlink()</code> menghapus semua record di recordset; recordset kosong langsung mengembalikan <code>True</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4200-L4215">[11]</a></sup></li>
+</ul>
+<div class="flow">
+  <span class="box">self.env['model']</span><span class="arrow">→</span>
+  <span class="box">create / search / browse</span><span class="arrow">→</span>
+  <span class="box">recordset</span><span class="arrow">→</span>
+  <span class="box">write / unlink / mapped / filtered / sorted</span>
+</div>
+
+<h2>3. Recordset, singleton, dan <code>Expected singleton</code></h2>
+<p><code>self</code> di method model adalah recordset berisi 0 sampai banyak record, dan iterasi menghasilkan singleton.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L531-L557">[12]</a></sup> Membaca field <em>non-relasional</em> pada recordset berisi lebih dari satu record memanggil <code>ensure_one()</code>, yang melempar <code>ValueError("Expected singleton: %s" % self)</code>. Pada recordset kosong, nilai yang dibaca adalah nilai kosong field itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1643-L1662">[13]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5949-L5962">[14]</a></sup></p>
+<pre><code>def action_start(self):
+    # SALAH kalau self berisi 2+ record: self.state memanggil ensure_one()
+    # if self.state == 'draft': ...
+    for req in self:                       # BENAR: proses per singleton
+        if req.state == 'draft':
+            req.state = 'progress'</code></pre>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> tombol "Mulai kerjakan" diuji dari form (satu record) dan lolos. Setelah rilis, supervisor memilih lima permintaan di list view dan menjalankan aksi yang sama, lalu muncul <code>Expected singleton: sinar.service.request(12, 15, 16, 19, 23)</code>. Format pesan itu berasal dari <code>ensure_one()</code> dan <code>__repr__</code> recordset.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5949-L5962">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6678-L6680">[15]</a></sup> Biasakan menulis method publik dengan <code>for rec in self</code>, atau panggil <code>self.ensure_one()</code> di awal kalau memang hanya boleh satu.
+</aside>
+
+<h2>4. <code>mapped</code>, <code>filtered</code>, <code>sorted</code>, dan operasi himpunan</h2>
+<p><code>map</code>/<code>sorted</code>/<code>filter</code> bawaan Python mengembalikan list atau iterator, sehingga method recordset hilang. Odoo menyediakan versi yang mengembalikan recordset bila memungkinkan, plus operator himpunan <code>|</code> (gabungan), <code>&amp;</code> (irisan), dan <code>-</code> (selisih).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1096-L1153">[16]</a></sup></p>
+<ul>
+  <li><code>mapped('cost')</code> → list nilai; <code>mapped('partner_id')</code> → recordset gabungan tanpa duplikat; path bertitik <code>mapped('partner_id.city')</code> juga boleh.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6147-L6200">[17]</a></sup> Membaca relasi pada banyak record (<code>reqs.partner_id</code>) bekerja seperti <code>mapped</code>.</li>
+  <li><code>filtered(lambda r: …)</code>, <code>filtered('under_warranty')</code> (nilai truthy), atau dengan <code>Domain</code> (lesson 0012) → recordset.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6204-L6234">[18]</a></sup></li>
+  <li><code>sorted(key=lambda r: r.cost, reverse=True)</code> atau <code>sorted('cost desc, id')</code>; tanpa argumen memakai <code>_order</code> model.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6281-L6310">[19]</a></sup></li>
+</ul>
+<pre><code>reqs = env['sinar.service.request'].search([])
+total = sum(reqs.filtered(lambda r: r.state == 'done').mapped('cost'))
+customers = reqs.mapped('partner_id')                  # res.partner(...), unik
+top3 = reqs.sorted('cost desc')[:3]                    # slicing → recordset
+urgent_or_warranty = reqs.filtered(lambda r: r.priority == '1') | reqs.filtered('under_warranty')</code></pre>
+
+<section class="exercise">
+  <h2>Latihan 1 — env dan CRUD</h2>
+  <div class="quiz" data-bank-lesson="0011" data-bank-topic="orm-crud-env" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Operasi recordset</h2>
+  <div class="quiz" data-bank-lesson="0011" data-bank-topic="orm-recordset-ops" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: tutup permintaan bergaransi</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0017.</p>
+  <blockquote>"Tulis kode: dari <code>odoo shell</code>, cari semua permintaan berstatus <code>progress</code> yang bergaransi, set biayanya 0 dan statusnya <code>done</code>, lalu cetak nama pelanggan unik yang terdampak. Jelaskan apa yang terjadi kalau Anda keluar tanpa commit." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>Req = env['sinar.service.request']
+reqs = Req.search([('state', '=', 'progress'), ('under_warranty', '=', True)])
+reqs.write({'cost': 0.0, 'state': 'done'})
+print(reqs.mapped('partner_id.name'))
+env.cr.commit()</code></pre>
+    <p>"<code>env['sinar.service.request']</code> memberi recordset kosong; <code>search</code> dengan dua kondisi (AND) mengembalikan recordset. <code>write</code> mengubah semua record sekaligus, tanpa loop. <code>mapped('partner_id.name')</code> mengikuti relasi dan memberi list nama dari partner unik. Shell berjalan dalam transaksi, jadi tanpa <code>env.cr.commit()</code> perubahan di-rollback saat keluar."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>model diambil lewat <code>env['sinar.service.request']</code>?</li>
+      <li><code>search</code> dengan dua kondisi (AND implisit)?</li>
+      <li>satu <code>write</code> untuk semua record, tanpa loop?</li>
+      <li><code>mapped('partner_id.name')</code> atau <code>mapped('partner_id')</code> untuk pelanggan unik?</li>
+      <li><code>env.cr.commit()</code>, kalau tidak di-rollback saat keluar?</li>
+      <li>tidak membaca field langsung pada recordset banyak (Expected singleton)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — browse, search, dan singleton</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan beda <code>search</code> dan <code>browse</code>, kenapa <code>browse</code> perlu <code>exists()</code>, dan kapan error <code>Expected singleton</code> muncul serta cara menghindarinya." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>search</code> menjalankan query dengan domain dan mengembalikan record yang cocok, urut <code>_order</code> kecuali diberi <code>order</code>. <code>browse</code> hanya membungkus id yang sudah Anda punya menjadi recordset tanpa query, jadi id yang sudah dihapus tetap 'ada' sampai field-nya dibaca; <code>exists()</code> menyaring yang benar-benar ada. <code>Expected singleton</code> muncul saat membaca field non-relasional pada recordset berisi lebih dari satu record, karena getter field memanggil <code>ensure_one()</code>. Hindari dengan <code>for rec in self</code>, <code>mapped</code>, atau <code>ensure_one()</code> eksplisit kalau memang hanya boleh satu."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>search</code> = query dengan domain, hasil urut <code>_order</code>?</li>
+      <li><code>browse</code> = bungkus id tanpa query?</li>
+      <li><code>exists()</code> untuk menyaring record yang benar-benar ada?</li>
+      <li><code>Expected singleton</code> saat membaca field pada 2+ record?</li>
+      <li>penyebabnya <code>ensure_one()</code> di getter field?</li>
+      <li>solusi: loop <code>for rec in self</code>, <code>mapped</code>, atau <code>ensure_one()</code> eksplisit?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — CRUD di <code>odoo shell</code></h2>
+<p>Model yang dipakai: <a href="../lab/m03-orm-dasar/sinar_service/models/service_request.py">models/service_request.py</a>. Lanjutkan dari data lesson 0010 (kontak <code>cust</code>, produk <code>pump</code>) di <code>docker compose exec odoo odoo shell -d sinar</code>. Perintah shell lain: <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+<pre><code>Req = env['sinar.service.request']
+reqs = Req.create([
+    {'subject': "Panel trip", 'partner_id': cust.id, 'cost': 250000.0},
+    {'subject': "Pompa bocor", 'partner_id': cust.id, 'priority': '1', 'cost': 400000.0},
+    {'subject': "Motor panas", 'partner_id': cust.id, 'under_warranty': True},
+])
+len(reqs), reqs.mapped('subject')
+Req.search([('id', 'in', reqs.ids)]).mapped('subject')     # urut _order
+reqs.filtered('under_warranty').write({'state': 'done'})
+reqs.mapped('state'), sum(reqs.mapped('cost'))
+reqs.subject                                               # 3 record: error
+env.cr.rollback()</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nilai diturunkan dari data di atas, id hanya contoh)</p>
+<pre class="output"><code>(3, ['Panel trip', 'Pompa bocor', 'Motor panas'])
+['Pompa bocor', 'Motor panas', 'Panel trip']
+(['draft', 'draft', 'done'], 650000.0)
+ValueError: Expected singleton: sinar.service.request(31, 32, 33)</code></pre>
+<p>Baris kedua: <code>_order = 'priority desc, id desc'</code>, jadi yang mendesak (<code>'1'</code>) dulu, lalu id terbesar. <code>env.cr.rollback()</code> membatalkan semuanya; ganti dengan <code>env.cr.commit()</code> kalau ingin menyimpan data untuk lesson 0012.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst">Dokumentasi Odoo 19.0, ORM API</a>, bagian "Recordsets", "Environment", dan "Common ORM methods". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0012-domain-dan-read-group.html">lesson 0012</a>: domain yang lebih kaya, objek <code>Domain</code>, <code>search_count</code>, dan agregasi dengan <code>_read_group</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "ORM dasar") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L105-L107">[1] Odoo 19.0 source: Environment.__getitem__</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L671-L705">[2] Odoo 19.0 docs: ORM API, Environment</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L207-L225">[3] Odoo 19.0 source: Environment.user dan company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L158-L170">[4] Odoo 19.0 source: Environment.ref</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4616-L4640">[5] Odoo 19.0 source: BaseModel.create</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1374-L1392">[6] Odoo 19.0 source: BaseModel.search</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5902-L5917">[7] Odoo 19.0 source: BaseModel.browse</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5564-L5580">[8] Odoo 19.0 source: BaseModel.exists</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4340-L4365">[9] Odoo 19.0 source: BaseModel.write</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L559-L588">[10] Odoo 19.0 docs: ORM API, Field access</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4200-L4215">[11] Odoo 19.0 source: BaseModel.unlink</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L531-L557">[12] Odoo 19.0 docs: ORM API, Recordsets</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1643-L1662">[13] Odoo 19.0 source: Field.__get__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5949-L5962">[14] Odoo 19.0 source: BaseModel.ensure_one</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6678-L6680">[15] Odoo 19.0 source: BaseModel.__repr__</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1096-L1153">[16] Odoo 19.0 docs: ORM API, Record(set) operations, Filter, Map, Sort</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6147-L6200">[17] Odoo 19.0 source: BaseModel.mapped</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6204-L6234">[18] Odoo 19.0 source: BaseModel.filtered</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6281-L6310">[19] Odoo 19.0 source: BaseModel.sorted</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0010-relasi-dan-ondelete.html" rel="prev">← 0010 · Many2one, One2many, Many2many, dan ondelete</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0012-domain-dan-read-group.html" rel="next">0012 · Domain dan Domain API, dot path, search_count, _read_group →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0011.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

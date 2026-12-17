@@ -1,0 +1,72 @@
+// Soal lesson 0009 (track Odoo, modul ORM dasar): models.Model, _name, _description, _order, _rec_name, field dasar.
+// Sumber: docs 19.0 ORM API dan Server framework 101 Chapter 3; odoo/orm/models.py, model_classes.py, fields*.py,
+// odoo/modules/loading.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "orm-model-atribut": "ORM: model dan atribut _name, _order, _rec_name",
+  "orm-field-dasar": "ORM: field dasar dan atributnya",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0009-01", lesson: "0009", topic: "orm-model-atribut", type: "mc",
+    prompt: "Model dengan <code>_name = 'sinar.service.request'</code> disimpan di tabel PostgreSQL bernama apa?",
+    options: {
+      a: "<code>sinar.service.request</code>, sama persis dengan _name",
+      b: "<code>sinar_service_request</code>, titik diganti garis bawah",
+      c: "<code>service_request</code>, prefiks addon dibuang otomatis",
+      d: "<code>ServiceRequest</code>, diambil dari nama kelas",
+    },
+    answer: "b",
+    explain: "odoo/orm/model_classes.py: model_cls._table = model_cls._name.replace('.', '_'). Nama kelas Python tidak dipakai untuk tabel." },
+  { id: "0009-02", lesson: "0009", topic: "orm-field-dasar", type: "mc",
+    prompt: "Field <code>state = fields.Selection([('draft', \"Baru\"), ('done', \"Selesai\")])</code>. Apa yang tersimpan di database untuk record berstatus Baru?",
+    options: {
+      a: "Label <code>Baru</code>, persis seperti yang tampil",
+      b: "Angka urutan pilihan, dimulai dari nol",
+      c: "Pasangan nilai dan label sebagai JSON",
+      d: "Nilai <code>'draft'</code>, yaitu elemen pertama pasangan",
+    },
+    answer: "d",
+    explain: "Selection adalah list pasangan (value, label) (odoo/orm/fields_selection.py). Yang disimpan dan dibandingkan di kode adalah value; label hanya untuk tampilan." },
+  { id: "0009-03", lesson: "0009", topic: "orm-model-atribut", type: "mc",
+    prompt: "Model tanpa field <code>name</code> dan tanpa <code>_rec_name</code>. Apa <code>display_name</code> record ber-id 7?",
+    options: {
+      a: "Teks <code>sinar.service.request,7</code>, gabungan nama model dan id",
+      b: "String kosong, karena tidak ada field label",
+      c: "Nilai field Char pertama di kelas itu",
+      d: "Error saat upgrade, karena _rec_name wajib diisi",
+    },
+    answer: "a",
+    explain: "_compute_display_name di odoo/orm/models.py: tanpa _rec_name, display_name = f\"{record._name},{record.id}\". _rec_name default ke field name kalau ada (model_classes.py)." },
+  { id: "0009-04", lesson: "0009", topic: "orm-field-dasar", type: "mc",
+    prompt: "Anda menambah field <code>cost = fields.Float()</code> ke model yang sudah terpasang. Apa yang perlu dilakukan agar kolomnya ada?",
+    options: {
+      a: "Cukup restart server, kolom dibuat saat start",
+      b: "Klik Update Apps List di menu Apps",
+      c: "Jalankan <code>-u sinar_service</code> agar skema database diperbarui",
+      d: "Tulis perintah ALTER TABLE sendiri di psql",
+    },
+    answer: "c",
+    explain: "Server framework 101 Chapter 3: perubahan Python butuh restart, perubahan yang harus masuk database (field baru) butuh -u. ORM menambah kolomnya sendiri saat upgrade." },
+  { id: "0009-oral-1", lesson: "0009", topic: "orm-model-atribut", type: "oral",
+    prompt: "\"Tulis kode: model <code>sinar.service.tag</code> (label servis) dengan field nama wajib dan warna (angka), urut berdasarkan nama. Lalu jelaskan kenapa model ini tidak butuh <code>_rec_name</code>.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "from odoo import fields, models\n\n\nclass ServiceTag(models.Model):\n    _name = 'sinar.service.tag'\n    _description = \"Label Servis\"\n    _order = 'name'\n\n    name = fields.Char(string=\"Nama\", required=True)\n    color = fields.Integer(string=\"Warna\")\n\n# models/__init__.py: from . import service_tag\n\nKelas turunan models.Model dengan _name bertitik; tabelnya sinar_service_tag. _description supaya model punya nama terbaca. Karena ada field name, Odoo otomatis memakainya sebagai _rec_name. File diimpor dari models/__init__.py, lalu -u sinar_service.",
+    checklist: [
+      "kelas turunan models.Model dengan _name bertitik",
+      "_description ditulis",
+      "_order = 'name'",
+      "fields.Char dengan required=True dan fields.Integer",
+      "field name otomatis menjadi _rec_name",
+      "impor di models/__init__.py lalu -u (skema berubah)",
+    ] },
+  { id: "0009-oral-2", lesson: "0009", topic: "orm-field-dasar", type: "oral",
+    prompt: "\"Jelaskan apa yang dibuat ORM di database dari model <code>sinar.service.request</code>: nama tabel, kolom, field otomatis, dan bagaimana <code>_order</code> dan <code>_rec_name</code> dipakai.\" (90 detik)",
+    sample: "Tabelnya sinar_service_request, dari _name dengan titik diganti garis bawah. Setiap field dasar menjadi kolom; required=True membuat kolom NOT NULL. ORM menambah id dan empat field log akses: create_date, create_uid, write_date, write_uid. _order menjadi urutan default search, di sini prioritas menurun lalu id menurun. _rec_name menunjuk field yang menjadi display_name, di sini subject, karena tidak ada field name. Semua itu baru terjadi setelah -u.",
+    checklist: [
+      "nama tabel sinar_service_request (titik jadi garis bawah)",
+      "field dasar = kolom, required = NOT NULL",
+      "field otomatis id dan log akses (create_date, write_uid, ...)",
+      "_order = urutan default hasil search",
+      "_rec_name → display_name, default field name",
+      "perlu -u agar tabel dibuat atau diubah",
+    ] },
+]);

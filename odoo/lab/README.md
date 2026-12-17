@@ -15,7 +15,8 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 | `compose.debug.yaml`, `debug/` | opsional: Odoo di bawah debugpy + konfigurasi attach VS Code (lesson 0007) |
 | `m01-python/` | skrip Python kecil untuk modul 1 (dijalankan dengan `python3` biasa, tanpa Odoo) |
 | `m02-setup/` | snapshot akhir modul 2: `sinar_service` terpasang, masih tanpa model |
-| `m03-orm-dasar/`, … | snapshot di **akhir** tiap modul teknis, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
+| `m03-orm-dasar/` | snapshot akhir modul 3: `sinar_service` dengan model `sinar.service.request`, `sinar.service.line`, `sinar.service.tag` (relasi ke `res.partner`, `product.product`, `res.users`); belum ada view dan ACL, jadi dibaca lewat `odoo shell` (lesson 0009–0012) |
+| `m04-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
 | `kasus/<addon>/` | satu addon kecil per kasus nyata (modul 12) |
 | `capstone-brief.md`, `capstone-solusi/` | brief capstone dan contoh solusinya (terpisah, buka setelah mencoba sendiri) |
 
