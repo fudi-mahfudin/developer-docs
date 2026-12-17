@@ -1,0 +1,73 @@
+// Soal lesson 0019 (track Odoo, modul View & UI): search view (field, filter_domain, filter, separator, group_by,
+// search_default_), kanban (template card, default_group_by, group_expand, records_draggable). Sumber: docs 19.0 View
+// architectures (Search, Kanban), Server framework 101 ch. 6 dan 11; odoo/orm/fields.py, fields_selection.py,
+// addons/web 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "view-search": "View & UI: search view, filter, separator, group by",
+  "view-kanban": "View & UI: kanban, template card, group_expand",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0019-01", lesson: "0019", topic: "view-search", type: "mc",
+    prompt: "Search view berisi filter \"Terbuka\" lalu langsung filter \"Selesai\" (tanpa <code>&lt;separator/&gt;</code> di antaranya). User mengaktifkan keduanya. Record mana yang tampil?",
+    options: {
+      a: "Tidak ada, karena satu record tidak bisa terbuka sekaligus selesai",
+      b: "Hanya yang terbuka, karena filter pertama di daftar selalu menang",
+      c: "Hanya yang selesai, karena filter terakhir di daftar selalu menang",
+      d: "Yang terbuka atau selesai, karena filter berurutan digabung dengan OR",
+    },
+    answer: "d",
+    explain: "View architectures 19.0 (caution di bagian filter): filter berurutan tanpa elemen pemisah digabung dengan OR; <separator/> memisahkan kelompok yang digabung AND." },
+  { id: "0019-02", lesson: "0019", topic: "view-kanban", type: "mc",
+    prompt: "Kanban dikelompokkan per <code>state</code>, tetapi kolom \"Selesai\" tidak muncul selama belum ada record selesai. Apa perbaikannya?",
+    options: {
+      a: "Tambahkan <code>records_draggable=\"true\"</code> pada elemen <code>kanban</code> di view",
+      b: "Beri field <code>state</code> atribut <code>group_expand=True</code> di model",
+      c: "Ganti template <code>card</code> dengan template bernama <code>kanban-box</code>",
+      d: "Tambahkan filter <code>search_default_done</code> pada context action menu",
+    },
+    answer: "b",
+    explain: "fields.py 19.0: group_expand memperluas hasil pengelompokan untuk kanban/list; untuk Selection, group_expand=True menampilkan semua pilihan (fields_selection.py memasang _default_group_expand)." },
+  { id: "0019-03", lesson: "0019", topic: "view-search", type: "mc",
+    prompt: "Bagaimana menulis filter yang menjadi pilihan di menu Group By untuk teknisi?",
+    options: {
+      a: "<code>&lt;filter name=\"group_user\" string=\"Teknisi\" context=\"{'group_by': 'user_id'}\"/&gt;</code> di search view",
+      b: "<code>&lt;filter name=\"group_user\" string=\"Teknisi\" domain=\"[('group_by', '=', 'user_id')]\"/&gt;</code> di view",
+      c: "<code>&lt;field name=\"user_id\" string=\"Teknisi\" operator=\"group_by\"/&gt;</code> di dalam search view",
+      d: "<code>&lt;group name=\"user_id\" string=\"Teknisi\" expand=\"1\"/&gt;</code> di dalam search view",
+    },
+    answer: "a",
+    explain: "View architectures 19.0, atribut context pada filter: kunci group_by dengan nama field membuat pilihan di menu Group By. Domain menyaring record, bukan mengelompokkan." },
+  { id: "0019-04", lesson: "0019", topic: "view-kanban", type: "mc",
+    prompt: "Kenapa menyeret kartu dari kolom \"Dikerjakan\" ke \"Selesai\" bisa melewati aturan di <code>action_done</code>?",
+    options: {
+      a: "Karena kanban menjalankan kode sebagai superuser tanpa memeriksa hak akses",
+      b: "Karena template card tidak memuat field state sehingga tidak divalidasi",
+      c: "Karena drag hanya menyimpan nilai field pengelompokan, tanpa memanggil tombol",
+      d: "Karena group_expand menulis ulang semua record ke kolom tujuan sekaligus",
+    },
+    answer: "c",
+    explain: "dynamic_group_list.js 19.0 (moveRecord): pindah kolom = record.update({field_pengelompokan: nilai}, {save: true}), yaitu write biasa. Method tombol seperti action_done tidak dipanggil; matikan drag atau taruh aturan di write." },
+  { id: "0019-oral-1", lesson: "0019", topic: "view-search", type: "oral",
+    prompt: "\"Tulis kode: tambahkan ke search view filter 'Garansi' (<code>under_warranty</code> benar) dan 'Tanpa teknisi' (<code>user_id</code> kosong) yang boleh aktif bersama sebagai OR, terpisah dari filter status, plus group by teknisi.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "<separator/>\n<filter name=\"warranty\" string=\"Garansi\" domain=\"[('under_warranty', '=', True)]\"/>\n<filter name=\"no_user\" string=\"Tanpa teknisi\" domain=\"[('user_id', '=', False)]\"/>\n<separator/>\n<filter name=\"group_user\" string=\"Teknisi\" context=\"{'group_by': 'user_id'}\"/>\n\nDua filter berurutan tanpa separator digabung OR; separator sebelum dan sesudahnya membuat kelompok ini di-AND dengan filter status. Domain ditulis sebagai ekspresi Python list tuple. Many2one kosong dicari dengan False. Group by memakai context dengan kunci group_by, bukan domain. Setiap filter butuh name, supaya bisa dipakai search_default_ atau view turunan.",
+    checklist: [
+      "dua <filter> berurutan tanpa separator (OR)",
+      "<separator/> memisahkan dari filter status (AND)",
+      "domain [('under_warranty', '=', True)]",
+      "domain [('user_id', '=', False)]",
+      "group by lewat context=\"{'group_by': 'user_id'}\"",
+      "atribut name pada setiap filter",
+    ] },
+  { id: "0019-oral-2", lesson: "0019", topic: "view-kanban", type: "oral",
+    prompt: "\"Jelaskan bagaimana papan kanban servis dibuat: template wajibnya, cara mengelompokkan per status, kenapa kolom kosong tetap muncul, dan risiko menyeret kartu antar kolom.\" (90 detik)",
+    sample: "Kanban butuh <templates> dengan template QWeb bernama card; field di dalamnya dirender sebagai nilai atau widget. default_group_by=\"state\" mengelompokkan per status kalau action dan pencarian tidak menentukan lain. Kolom kosong muncul karena state diberi group_expand=True, yang untuk Selection menampilkan semua pilihan. Menyeret kartu mengubah state lewat write biasa, tidak lewat tombol, jadi aturan di action_done terlewati; matikan dengan records_draggable=\"false\" atau taruh aturan di write.",
+    checklist: [
+      "template card di dalam <templates>",
+      "default_group_by=\"state\"",
+      "group_expand=True untuk kolom kosong",
+      "menyeret kartu = menulis field pengelompokan",
+      "aturan method tombol terlewati",
+      "records_draggable=\"false\" atau aturan di write",
+    ] },
+]);

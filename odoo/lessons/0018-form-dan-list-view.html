@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0018 · Form dan list view, widget</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0018 · Odoo · Modul View &amp; UI · ±20 menit + lab baca</div>
+  <h1>Form dan list view, widget</h1>
+  <p class="subtitle">Sampai modul 4, permintaan servis hanya bisa disentuh lewat <code>odoo shell</code>. Modul ini memberinya layar. Lesson pertama: view adalah record di database, form untuk satu record, list untuk banyak record, dan widget yang mengubah cara satu field ditampilkan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis record <code>ir.ui.view</code> untuk form (<code>header</code>, <code>sheet</code>, <code>group</code>, <code>notebook</code>) dan list (<code>optional</code>, <code>decoration-*</code>, <code>sum</code>), memilih widget dan <code>options</code> yang tepat, dan mendaftarkan file XML serta ACL di manifest dengan urutan yang benar.
+</div>
+
+<p>Sebelumnya, di <a href="0017-review-setup-orm.html">lesson 0017</a>: Review 2. Model <code>sinar.service.request</code> dari <a href="0016-override-crud-dan-context.html">lesson 0016</a> sudah lengkap logikanya; manifest snapshot <code>m04</code> masih berisi <code>'data': []</code>.</p>
+
+<h2>1. View adalah record <code>ir.ui.view</code></h2>
+<p>View ditulis dalam XML, tetapi disimpan sebagai record model <code>ir.ui.view</code> saat addon dipasang atau di-upgrade. Strukturnya selalu sama: <code>id</code> (external ID), <code>name</code> (hanya penanda), <code>model</code>, dan <code>arch</code> berisi elemen akar <code>&lt;form&gt;</code>, <code>&lt;list&gt;</code>, <code>&lt;search&gt;</code>, atau <code>&lt;kanban&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L13-L29">[1]</a></sup></p>
+<pre><code>&lt;record id="sinar_service_request_view_list" model="ir.ui.view"&gt;
+    &lt;field name="name"&gt;sinar.service.request.list&lt;/field&gt;
+    &lt;field name="model"&gt;sinar.service.request&lt;/field&gt;
+    &lt;field name="arch" type="xml"&gt;
+        &lt;list string="Permintaan Servis"&gt;
+            &lt;field name="name"/&gt;
+            &lt;field name="subject"/&gt;
+        &lt;/list&gt;
+    &lt;/field&gt;
+&lt;/record&gt;</code></pre>
+<p>Field <code>priority</code> di <code>ir.ui.view</code> default-nya 16. Kalau web client meminta "form untuk model X" tanpa id tertentu, Odoo memilih view <em>primary</em> dengan priority terkecil.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L145-L156">[2]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L694-L708">[3]</a></sup> Kalau tidak ada view sama sekali, Odoo membuat view darurat: <code>_get_default_form_view</code> menaruh semua field ke dalam grup, list dan search default hanya berisi satu field nama record.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2788-L2849">[4]</a></sup> Itu sebabnya model tanpa view tetap bisa dibuka, hanya jelek.</p>
+
+<h2>2. File data, manifest, dan ACL</h2>
+<p>File XML (dan CSV) baru dimuat kalau terdaftar di kunci <code>'data'</code> manifest, berurutan sesuai daftar, saat <code>-i</code> atau <code>-u</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/05_firstui.rst#L12-L42">[5]</a></sup> Satu syarat lagi sebelum layar muncul: <strong>ACL</strong>. Model tanpa baris di <code>ir.model.access.csv</code> tidak bisa diakses siapa pun kecuali mode superuser; <code>check()</code> hanya mengembalikan <code>True</code> tanpa syarat untuk <code>env.su</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2177-L2190">[6]</a></sup> Tutorial resmi menyebut hal yang sama: tanpa access rights, tidak ada user yang bisa mengakses data.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/04_securityintro.rst#L80-L108">[7]</a></sup> Snapshot <code>m05-view</code> karena itu memuat ACL minimal (user internal boleh baca, tulis, buat, hapus); group dan aturan yang benar dibahas di modul Security (0022).</p>
+<pre><code>'data': [
+    'security/ir.model.access.csv',      # ACL dulu
+    'views/service_tag_views.xml',
+    'views/service_request_views.xml',   # view + action
+    'views/res_partner_views.xml',       # view turunan (0021)
+    'views/sinar_service_menus.xml',     # menu terakhir: memakai action di atas
+],</code></pre>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> developer baru memasang addon, login sebagai admin, dan menu "Servis" tidak muncul; di log hanya ada warning <code>The models [...] have no access rules in module ...</code>. Penyebabnya bukan view: menu yang action-nya membuka model tanpa hak baca disembunyikan, karena <code>_visible_menu_ids</code> memeriksa <code>access.check(model, 'read', False)</code> untuk setiap menu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_menu.py#L72-L130">[8]</a></sup> Admin pun bukan superuser (lesson 0016). Tambahkan ACL dan daftarkan CSV-nya di manifest, lalu <code>-u</code>.
+</aside>
+
+<h2>3. Form: <code>header</code>, <code>sheet</code>, <code>group</code>, <code>notebook</code></h2>
+<p>Form menampilkan satu record. <code>&lt;header&gt;</code> berisi tombol alur kerja dan field status; <code>&lt;sheet&gt;</code> membuat tata letak responsif; <code>&lt;group&gt;</code> membagi isi menjadi dua kolom dan memberi label otomatis ke setiap field anak langsungnya; <code>&lt;notebook&gt;</code> berisi tab <code>&lt;page&gt;</code> dan tidak boleh diletakkan di dalam <code>group</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L529-L535">[9]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L633-L641">[10]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L781-L810">[11]</a></sup></p>
+<pre><code>&lt;form string="Permintaan Servis"&gt;
+    &lt;header&gt;
+        &lt;!-- tombol status: lesson 0020 --&gt;
+        &lt;field name="state" widget="statusbar" statusbar_visible="draft,progress,done"/&gt;
+    &lt;/header&gt;
+    &lt;sheet&gt;
+        &lt;div class="oe_title"&gt;&lt;h1&gt;&lt;field name="name"/&gt;&lt;/h1&gt;&lt;/div&gt;
+        &lt;group&gt;
+            &lt;group string="Pelanggan dan unit"&gt;
+                &lt;field name="partner_id"/&gt;
+                &lt;field name="product_id" options="{'no_create': True}"/&gt;
+            &lt;/group&gt;
+            &lt;group string="Pengerjaan"&gt;
+                &lt;field name="priority" widget="priority"/&gt;
+                &lt;field name="tag_ids" widget="many2many_tags" options="{'color_field': 'color'}"/&gt;
+            &lt;/group&gt;
+        &lt;/group&gt;
+        &lt;notebook&gt;&lt;page string="Suku cadang" name="lines"&gt;…&lt;/page&gt;&lt;/notebook&gt;
+    &lt;/sheet&gt;
+&lt;/form&gt;</code></pre>
+<p>Dua <code>group</code> di dalam satu <code>group</code> menghasilkan dua kolom berdampingan. Field One2many <code>line_ids</code> di tab Suku cadang boleh berisi sub-view <code>&lt;list editable="bottom"&gt;</code> sendiri, yang field-nya milik model baris (<code>sinar.service.line</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L133-L140">[12]</a></sup> Beri <code>page</code> atribut <code>name</code>: addon lain butuh nama itu untuk menyisipkan tab (lesson 0021).</p>
+
+<h2>4. List: kolom, <code>optional</code>, <code>decoration-*</code></h2>
+<p>Elemen akar list adalah <code>&lt;list&gt;</code>, satu <code>&lt;field&gt;</code> per kolom. Atribut yang paling sering dipakai: <code>optional="show|hide"</code> (kolom bisa disembunyikan user), <code>decoration-&lt;gaya&gt;</code> berisi ekspresi Python (gaya: <code>bf</code>, <code>it</code>, <code>info</code>, <code>warning</code>, <code>danger</code>, <code>muted</code>, <code>primary</code>, <code>success</code>), <code>sum</code> untuk total di bawah kolom, dan <code>editable="top|bottom"</code> untuk edit langsung di baris.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1253-L1270">[13]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1342-L1366">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1398-L1410">[15]</a></sup></p>
+<pre><code>&lt;list string="Permintaan Servis" decoration-danger="is_overdue" decoration-muted="state == 'cancel'"&gt;
+    &lt;field name="name"/&gt;
+    &lt;field name="subject"/&gt;
+    &lt;field name="partner_id"/&gt;
+    &lt;field name="user_id" optional="show"/&gt;
+    &lt;field name="date_deadline" optional="hide"/&gt;
+    &lt;field name="cost" sum="Total biaya" optional="show"/&gt;
+    &lt;field name="state" widget="badge" decoration-success="state == 'done'"/&gt;
+    &lt;field name="is_overdue" column_invisible="True"/&gt;
+&lt;/list&gt;</code></pre>
+<p><code>sum</code> hanya menjumlah record yang sedang tampil, dan agregatnya harus cocok dengan <code>aggregator</code> field; Float default-nya <code>sum</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_numeric.py#L112">[16]</a></sup> Satu field cukup muncul sekali per list.</p>
+
+<h2>5. Widget dan <code>options</code></h2>
+<p>Tanpa atribut <code>widget</code>, Odoo memilih tampilan dari tipe field: Date mendapat pemilih tanggal, One2many tampil sebagai tabel. Atribut <code>widget</code> menggantinya, dan <code>options</code> (dict Python) mengatur widget itu.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/11_sprinkles.rst#L92-L133">[17]</a></sup> Yang dipakai di lab:</p>
+<ul>
+  <li><code>statusbar</code>: bar status di header form, untuk Selection atau Many2one.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1365-L1369">[18]</a></sup></li>
+  <li><code>priority</code>: bintang untuk Selection, bisa diklik bahkan saat readonly.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L958-L965">[19]</a></sup></li>
+  <li><code>badge</code>: nilai dalam pil, warnanya lewat <code>decoration-*</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1131-L1145">[20]</a></sup></li>
+  <li><code>many2many_tags</code>: Many2many sebagai label; <code>options="{'color_field': 'color'}"</code> memakai field angka di comodel untuk warna.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1289-L1314">[21]</a></sup></li>
+  <li>Many2one biasa menerima <code>options="{'no_create': True}"</code>: menyembunyikan "Create" dan "Create and Edit" di dropdown, supaya produk tidak dibuat asal dari form servis.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1186-L1223">[22]</a></sup></li>
+</ul>
+
+<aside class="note">
+  <strong>Di versi ≤ 17:</strong> elemen akar list bernama <code>&lt;tree&gt;</code>, dan <code>view_mode</code> action berisi <code>tree,form</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/17.0/content/developer/reference/user_interface/view_architectures.rst#L1146">[23]</a></sup> Docs 19.0 menulis "The root element of list views is <code>list</code> (the previous name was <code>tree</code>)".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1147-L1150">[24]</a></sup> Pilihan <code>type</code> di <code>ir.ui.view</code> 19.0 hanya punya <code>list</code>, tanpa <code>tree</code> (sumber [2]). Saat menyalin contoh dari forum atau addon lama, ganti <code>&lt;tree&gt;</code> dengan <code>&lt;list&gt;</code>.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Struktur form dan list</h2>
+  <div class="quiz" data-bank-lesson="0018" data-bank-topic="view-form-list" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Widget dan options</h2>
+  <div class="quiz" data-bank-lesson="0018" data-bank-topic="view-widget" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: list suku cadang</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Tulis kode: record <code>ir.ui.view</code> list untuk <code>sinar.service.line</code> dengan kolom produk, jumlah, harga satuan, dan subtotal yang dijumlah di bawah; kolom harga satuan bisa disembunyikan user; baris dengan jumlah lebih dari 10 ditebalkan." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>&lt;record id="sinar_service_line_view_list" model="ir.ui.view"&gt;
+    &lt;field name="name"&gt;sinar.service.line.list&lt;/field&gt;
+    &lt;field name="model"&gt;sinar.service.line&lt;/field&gt;
+    &lt;field name="arch" type="xml"&gt;
+        &lt;list decoration-bf="quantity &amp;gt; 10"&gt;
+            &lt;field name="product_id"/&gt;
+            &lt;field name="quantity"/&gt;
+            &lt;field name="price_unit" optional="show"/&gt;
+            &lt;field name="price_subtotal" sum="Total"/&gt;
+        &lt;/list&gt;
+    &lt;/field&gt;
+&lt;/record&gt;</code></pre>
+    <p>"View adalah record <code>ir.ui.view</code> dengan <code>model</code> dan <code>arch</code> bertipe XML. Akar list adalah <code>&lt;list&gt;</code>, satu field per kolom. <code>optional="show"</code> membuat kolom bisa disembunyikan, <code>sum</code> memberi total di bawah kolom, <code>decoration-bf</code> menebalkan baris dengan ekspresi Python; <code>&gt;</code> ditulis <code>&amp;gt;</code> di XML. File ini harus masuk <code>'data'</code> manifest lalu <code>-u</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>record <code>ir.ui.view</code> dengan <code>model</code> dan <code>arch type="xml"</code>?</li>
+      <li>akar <code>&lt;list&gt;</code> (bukan <code>&lt;tree&gt;</code>)?</li>
+      <li><code>optional="show"</code> pada harga satuan?</li>
+      <li><code>sum</code> pada subtotal?</li>
+      <li><code>decoration-bf</code> dengan ekspresi atas <code>quantity</code>?</li>
+      <li>file didaftarkan di <code>'data'</code> lalu <code>-u</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Memilih widget</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Untuk form permintaan servis, pilih widget bagi <code>state</code>, <code>priority</code>, <code>tag_ids</code>, dan <code>product_id</code>, dan jelaskan alasannya. Apa yang terjadi kalau atribut <code>widget</code> tidak ditulis?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Tanpa atribut <code>widget</code>, Odoo memilih tampilan dari tipe field: Date mendapat pemilih tanggal, One2many tabel. <code>state</code> memakai <code>statusbar</code> di header form, karena Selection yang menggambarkan alur kerja. <code>priority</code> memakai widget <code>priority</code>, bintang yang bisa diklik. <code>tag_ids</code> memakai <code>many2many_tags</code> dengan <code>options</code> <code>color_field</code> ke field <code>color</code> di label. <code>product_id</code> tetap many2one biasa, tapi <code>no_create</code> menyembunyikan Create dan Create and Edit supaya produk tidak dibuat dari form servis. <code>options</code> adalah dict Python yang mengatur widget."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>tanpa widget, tampilan dipilih dari tipe field?</li>
+      <li><code>state</code>: <code>statusbar</code> di header?</li>
+      <li><code>priority</code>: widget <code>priority</code> (bintang)?</li>
+      <li><code>tag_ids</code>: <code>many2many_tags</code>?</li>
+      <li><code>color_field</code> di <code>options</code> untuk warna label?</li>
+      <li><code>product_id</code>: <code>options</code> <code>no_create</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Memasang view pertama</h2>
+<p>File lengkap: <a href="../lab/m05-view/sinar_service/views/service_request_views.xml">views/service_request_views.xml</a> (form dan list di bagian atas), <a href="../lab/m05-view/sinar_service/security/ir.model.access.csv">security/ir.model.access.csv</a>, dan <a href="../lab/m05-view/sinar_service/__manifest__.py">__manifest__.py</a>. Snapshot <code>m05-view</code> adalah keadaan akhir modul ini, jadi search, kanban, menu, dan view turunan partner juga sudah ada; lesson 0019–0021 membahasnya. Bandingkan dengan <code>diff -ru m04-logic-orm m05-view</code>.</p>
+<ol>
+  <li>Di <code>odoo/lab/compose.yaml</code>, arahkan bind mount ke <code>./m05-view:/mnt/extra-addons</code>.</li>
+  <li>Upgrade: <code>docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init</code>. File baru di <code>'data'</code> hanya dimuat lewat <code>-u</code> (atau <code>-i</code>).</li>
+  <li>Periksa dari <code>docker compose exec odoo odoo shell -d sinar</code>:</li>
+</ol>
+<pre><code>View = env['ir.ui.view']
+View.search([('model', '=', 'sinar.service.request')]).mapped('type')
+Req = env['sinar.service.request']
+Req.get_view(view_type='list')['id'] == env.ref('sinar_service.sinar_service_request_view_list').id
+Tag = env['sinar.service.tag']
+Tag.get_view(view_type='form')['id'], Tag.get_view(view_type='list')['id'] == env.ref('sinar_service.sinar_service_tag_view_list').id</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari <code>_order = "priority,name,id"</code> <code>ir.ui.view</code> dan dari <code>_get_view</code>, yang memakai view default buatan Odoo kalau tidak ada record view)</p>
+<pre class="output"><code>['form', 'kanban', 'list', 'search']
+True
+(False, True)</code></pre>
+<p>Keempat view punya priority 16, jadi diurutkan menurut <code>name</code>. Label servis tidak punya form view, sehingga <code>get_view</code> memakai form buatan <code>_get_default_form_view</code> dan id-nya <code>False</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2999-L3057">[25]</a></sup> Compose lab menjalankan Odoo dengan <code>--dev=all</code>, yang menyalakan mode <code>xml</code>: perubahan <code>arch</code> pada view yang <em>sudah</em> terpasang terbaca cukup dengan refresh browser.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/06_basicviews.rst#L127-L135">[26]</a></sup> Record baru (view, action, menu) dan perubahan manifest tetap butuh <code>-u sinar_service</code>. Perintah harian ada di <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst">Dokumentasi Odoo 19.0, View architectures</a>, bagian "Form" dan "List". ±20 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0019-search-view-dan-kanban.html">lesson 0019</a>: search view (filter dan group by) dan kanban yang dikelompokkan per status.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "View &amp; UI") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L13-L29">[1] Odoo 19.0 docs: View records, Generic structure</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L145-L156">[2] Odoo 19.0 source: ir_ui_view.py, field priority dan type</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L694-L708">[3] Odoo 19.0 source: ir_ui_view.py, default_view</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2788-L2849">[4] Odoo 19.0 source: ir_ui_view.py, _get_default_form_view dan list/search default</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/05_firstui.rst#L12-L42">[5] Odoo 19.0 docs: Server framework 101, Chapter 5, Data Files (XML)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2177-L2190">[6] Odoo 19.0 source: ir_model.py, IrModelAccess.check</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/04_securityintro.rst#L80-L108">[7] Odoo 19.0 docs: Server framework 101, Chapter 4, Access Rights</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_menu.py#L72-L130">[8] Odoo 19.0 source: ir_ui_menu.py, _visible_menu_ids</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L529-L535">[9] Odoo 19.0 docs: View architectures, group</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L633-L641">[10] Odoo 19.0 docs: View architectures, notebook &amp; page</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L781-L810">[11] Odoo 19.0 docs: View architectures, header</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L133-L140">[12] Odoo 19.0 docs: View architectures, form field</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1253-L1270">[13] Odoo 19.0 docs: View architectures, list decoration</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1342-L1366">[14] Odoo 19.0 docs: View architectures, list field optional</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1398-L1410">[15] Odoo 19.0 docs: View architectures, sum/avg</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_numeric.py#L112">[16] Odoo 19.0 source: fields_numeric.py, Float aggregator</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/11_sprinkles.rst#L92-L133">[17] Odoo 19.0 docs: Server framework 101, Chapter 11, Widgets</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1365-L1369">[18] Odoo 19.0 docs: JavaScript reference, statusbar</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L958-L965">[19] Odoo 19.0 docs: JavaScript reference, priority</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1131-L1145">[20] Odoo 19.0 docs: JavaScript reference, badge</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1289-L1314">[21] Odoo 19.0 docs: JavaScript reference, many2many_tags</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1186-L1223">[22] Odoo 19.0 docs: JavaScript reference, many2one options</a> ·
+  <a href="https://github.com/odoo/documentation/blob/17.0/content/developer/reference/user_interface/view_architectures.rst#L1146">[23] Odoo 17.0 docs: View architectures, list root tree</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1147-L1150">[24] Odoo 19.0 docs: View architectures, List</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2999-L3057">[25] Odoo 19.0 source: ir_ui_view.py, _get_view</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/06_basicviews.rst#L127-L135">[26] Odoo 19.0 docs: Server framework 101, Chapter 6, --dev xml</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0017-review-setup-orm.html" rel="prev">← 0017 · Review 2: Setup &amp; anatomi addon + ORM dasar</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0019-search-view-dan-kanban.html" rel="next">0019 · Search view, filter, group by, dan kanban →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0018.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

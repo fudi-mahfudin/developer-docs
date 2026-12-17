@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0019 · Search view, filter, group by, dan kanban</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0019 · Odoo · Modul View &amp; UI · ±20 menit + lab baca</div>
+  <h1>Search view, filter, group by, dan kanban</h1>
+  <p class="subtitle">Admin CV Sinar Teknik tidak membuka permintaan satu per satu: ia mencari nomor seri, menyaring yang terlambat, dan melihat papan per status. Search view menyediakan pencarian dan filter siap pakai; kanban menampilkan record sebagai kartu yang dikelompokkan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis search view dengan <code>&lt;field&gt;</code>, <code>filter_domain</code>, <code>&lt;filter&gt;</code> berbasis domain dan <code>group_by</code>, tahu kapan filter digabung OR dan kapan AND, serta menulis kanban dengan template <code>card</code> yang dikelompokkan per status dan menampilkan semua kolom.
+</div>
+
+<p>Sebelumnya, di <a href="0018-form-dan-list-view.html">lesson 0018</a>: form dan list view, widget, dan ACL minimal. Domain dari <a href="0012-domain-dan-read-group.html">lesson 0012</a> dan field <code>is_overdue</code> yang bisa dicari dari <a href="0013-compute-field.html">lesson 0013</a> dipakai lagi di sini.</p>
+
+<h2>1. Search view tidak menampilkan data</h2>
+<p>Search view tidak punya isi sendiri: ia menyaring view lain (list, kanban, graph) dari model yang sama. Akarnya <code>&lt;search&gt;</code>, anaknya <code>&lt;field&gt;</code>, <code>&lt;filter&gt;</code>, <code>&lt;separator/&gt;</code>, dan <code>&lt;group&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1744-L1784">[1]</a></sup> Tanpa search view, Odoo membuat satu yang hanya mencari field nama record (lesson 0018).</p>
+<p><code>&lt;field name="x"/&gt;</code> membuat saran pencarian "Cari X untuk: …". Operatornya tergantung tipe field: <code>ilike</code> untuk Char, <code>=</code> untuk Float, <code>child_of</code> untuk Many2one.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1810-L1823">[2]</a></sup> <code>filter_domain</code> mengganti domain itu sepenuhnya, dengan <code>self</code> berisi teks yang diketik user; cocok untuk mencari di dua field sekaligus.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1825-L1840">[3]</a></sup></p>
+
+<h2>2. Filter, separator, dan group by</h2>
+<p><code>&lt;filter&gt;</code> adalah tombol siap pakai di menu Filters. Atribut <code>name</code> dan <code>string</code> wajib; <code>domain</code> ditambahkan ke domain pencarian. Dengan <code>context="{'group_by': 'field'}"</code>, filter menjadi pilihan di menu Group By; field tanggal boleh diberi granularitas (<code>date_request:month</code>).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1887-L1935">[4]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2073-L2097">[5]</a></sup></p>
+<pre><code>&lt;search string="Cari permintaan servis"&gt;
+    &lt;field name="subject" string="Keluhan atau nomor"
+           filter_domain="['|', ('subject', 'ilike', self), ('name', 'ilike', self)]"/&gt;
+    &lt;field name="partner_id"/&gt;
+    &lt;field name="serial_number"/&gt;
+    &lt;filter name="my_requests" string="Tugas saya" domain="[('user_id', '=', uid)]"/&gt;
+    &lt;separator/&gt;
+    &lt;filter name="open" string="Terbuka" domain="[('state', 'in', ('draft', 'progress'))]"/&gt;
+    &lt;filter name="done" string="Selesai" domain="[('state', '=', 'done')]"/&gt;
+    &lt;separator/&gt;
+    &lt;filter name="overdue" string="Terlambat" domain="[('is_overdue', '=', True)]"/&gt;
+    &lt;separator/&gt;
+    &lt;filter name="group_state" string="Status" context="{'group_by': 'state'}"/&gt;
+    &lt;filter name="group_date_request" string="Tanggal masuk" context="{'group_by': 'date_request:month'}"/&gt;
+&lt;/search&gt;</code></pre>
+<p>Aturan yang sering terlewat: filter yang berurutan <em>tanpa</em> pemisah digabung dengan <strong>OR</strong>, sedangkan <code>&lt;separator/&gt;</code> memisahkan kelompok yang digabung dengan <strong>AND</strong>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2099-L2122">[6]</a></sup> Jadi "Terbuka" + "Selesai" = keduanya tampil; "Terbuka" + "Terlambat" = hanya yang terbuka dan terlambat. Ekspresi di <code>domain</code> boleh memakai <code>uid</code> dan <code>context</code>; karakter <code>&lt;</code> ditulis <code>&amp;lt;</code> di XML.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L24-L58">[7]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/06_basicviews.rst#L185-L230">[8]</a></sup></p>
+<p>Filter "Terlambat" bekerja walaupun <code>is_overdue</code> tidak disimpan, karena field itu punya method <code>search</code> (lesson 0013) yang menerjemahkan kondisinya ke domain atas <code>state</code> dan <code>date_deadline</code>. Compute tak tersimpan tanpa method <code>search</code> tidak bisa dipakai di domain filter. Filter bisa diaktifkan otomatis lewat context action <code>search_default_&lt;name&gt;</code>, mis. <code>{'search_default_open': 1}</code>; action dibahas di lesson 0020.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2335-L2365">[9]</a></sup></p>
+
+<h2>3. Kanban: kartu dalam kolom</h2>
+<p>Kanban menampilkan record sebagai kartu, biasanya dikelompokkan ke kolom. Struktur minimal: <code>&lt;kanban&gt;</code> → <code>&lt;templates&gt;</code> → satu template QWeb bernama <code>card</code>. Di dalam template, <code>&lt;field&gt;</code> dirender sebagai nilai terformat, atau lewat widget kalau atribut <code>widget</code> ditulis.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2560-L2600">[10]</a></sup></p>
+<pre><code>&lt;kanban default_group_by="state" records_draggable="false" quick_create="false"&gt;
+    &lt;templates&gt;
+        &lt;t t-name="card"&gt;
+            &lt;div class="d-flex"&gt;
+                &lt;field name="subject" class="fw-bold"/&gt;
+                &lt;field name="priority" widget="priority" class="ms-auto"/&gt;
+            &lt;/div&gt;
+            &lt;field name="partner_id"/&gt;
+            &lt;field name="tag_ids" widget="many2many_tags" options="{'color_field': 'color'}"/&gt;
+            &lt;footer&gt;
+                &lt;field name="name"/&gt;
+                &lt;field name="user_id" widget="many2one_avatar_user" class="ms-auto"/&gt;
+            &lt;/footer&gt;
+        &lt;/t&gt;
+    &lt;/templates&gt;
+&lt;/kanban&gt;</code></pre>
+<p><code>default_group_by</code> menentukan pengelompokan kalau action dan pencarian tidak menentukannya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/root_attribute_default_group_by.rst#L1-L10">[11]</a></sup> Kolom hanya muncul untuk nilai yang punya record, kecuali field-nya diberi <code>group_expand</code>. Untuk Selection, <code>group_expand=True</code> menampilkan kolom untuk semua pilihan, jadi kolom "Selesai" tetap ada walau kosong.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L188-L198">[12]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_selection.py#L88-L90">[13]</a></sup> Lab menambahkannya ke <code>state</code>; tidak ada kolom database baru, cukup restart dan <code>-u</code>.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> papan servis dikelompokkan per status, dan teknisi menyeret kartu dari "Dikerjakan" ke "Selesai". Permintaan tanpa teknisi pun ikut selesai, padahal tombol "Selesai" menolaknya (<code>action_done</code>, lesson 0015). Penyebabnya: <code>records_draggable</code> default-nya <code>True</code><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2476-L2482">[14]</a></sup>, dan memindah kartu antar kolom hanya menyimpan nilai baru field pengelompokan (<code>record.update({[groupByField.name]: value}, {save: true})</code>), tanpa memanggil method tombol.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/model/relational_model/dynamic_group_list.js#L105-L150">[15]</a></sup> Pilihannya: matikan drag (<code>records_draggable="false"</code>, seperti lab) atau pindahkan aturan ke <code>write</code> sehingga berlaku dari jalur mana pun.
+</aside>
+
+<aside class="note">
+  <strong>Di versi ≤ 17:</strong> template kartu bernama <code>kanban-box</code>; docs 17.0 menulis "at least one root template <code>kanban-box</code> must be defined".<sup class="cite"><a href="https://github.com/odoo/documentation/blob/17.0/content/developer/reference/user_interface/view_architectures.rst#L2580-L2583">[16]</a></sup> Di 19.0 template akarnya <code>card</code>, ditambah template opsional <code>menu</code> untuk dropdown di pojok kartu (sumber [10]). View default buatan Odoo pun memakai <code>t-name="card"</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2860-L2871">[17]</a></sup> Contoh kanban lama dengan <code>kanban-box</code> dan <code>oe_kanban_global_click</code> perlu ditulis ulang.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Search view</h2>
+  <div class="quiz" data-bank-lesson="0019" data-bank-topic="view-search" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Kanban</h2>
+  <div class="quiz" data-bank-lesson="0019" data-bank-topic="view-kanban" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: filter garansi</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Tulis kode: tambahkan ke search view filter 'Garansi' (<code>under_warranty</code> benar) dan 'Tanpa teknisi' (<code>user_id</code> kosong) yang boleh aktif bersama sebagai OR, terpisah dari filter status, plus group by teknisi." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>&lt;separator/&gt;
+&lt;filter name="warranty" string="Garansi" domain="[('under_warranty', '=', True)]"/&gt;
+&lt;filter name="no_user" string="Tanpa teknisi" domain="[('user_id', '=', False)]"/&gt;
+&lt;separator/&gt;
+&lt;filter name="group_user" string="Teknisi" context="{'group_by': 'user_id'}"/&gt;</code></pre>
+    <p>"Dua filter berurutan tanpa separator digabung OR; separator sebelum dan sesudahnya membuat kelompok ini di-AND dengan filter status. Domain ditulis sebagai ekspresi Python list tuple. Many2one kosong dicari dengan <code>False</code>. Group by memakai <code>context</code> dengan kunci <code>group_by</code>, bukan domain. Setiap filter butuh <code>name</code>, supaya bisa dipakai <code>search_default_</code> atau view turunan."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>dua <code>&lt;filter&gt;</code> berurutan tanpa separator (OR)?</li>
+      <li><code>&lt;separator/&gt;</code> memisahkan dari filter status (AND)?</li>
+      <li>domain <code>[('under_warranty', '=', True)]</code>?</li>
+      <li>domain <code>[('user_id', '=', False)]</code>?</li>
+      <li>group by lewat <code>context="{'group_by': 'user_id'}"</code>?</li>
+      <li>atribut <code>name</code> pada setiap filter?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Papan servis</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan bagaimana papan kanban servis dibuat: template wajibnya, cara mengelompokkan per status, kenapa kolom kosong tetap muncul, dan risiko menyeret kartu antar kolom." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Kanban butuh <code>&lt;templates&gt;</code> dengan template QWeb bernama <code>card</code>; field di dalamnya dirender sebagai nilai atau widget. <code>default_group_by="state"</code> mengelompokkan per status kalau action dan pencarian tidak menentukan lain. Kolom kosong muncul karena <code>state</code> diberi <code>group_expand=True</code>, yang untuk Selection menampilkan semua pilihan. Menyeret kartu mengubah <code>state</code> lewat write biasa, tidak lewat tombol, jadi aturan di <code>action_done</code> terlewati; matikan dengan <code>records_draggable="false"</code> atau taruh aturan di <code>write</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>template <code>card</code> di dalam <code>&lt;templates&gt;</code>?</li>
+      <li><code>default_group_by="state"</code>?</li>
+      <li><code>group_expand=True</code> untuk kolom kosong?</li>
+      <li>menyeret kartu = menulis field pengelompokan?</li>
+      <li>aturan method tombol terlewati?</li>
+      <li><code>records_draggable="false"</code> atau aturan di <code>write</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Filter yang sama, lewat domain</h2>
+<p>File lengkap: <a href="../lab/m05-view/sinar_service/views/service_request_views.xml">views/service_request_views.xml</a> (bagian Search dan Kanban) dan <a href="../lab/m05-view/sinar_service/models/service_request.py">models/service_request.py</a> (<code>group_expand=True</code> pada <code>state</code>). Setelah <code>-u sinar_service</code> (lesson 0018), buka <code>docker compose exec odoo odoo shell -d sinar</code>. Setiap filter UI hanyalah domain; kita jalankan domain yang sama untuk dua permintaan baru.</p>
+<pre><code>from odoo import fields
+Req = env['sinar.service.request']
+today = fields.Date.context_today(Req)
+cust = env['res.partner'].create({'name': "Bengkel Maju"})
+Req.create([{'subject': "Genset mati", 'partner_id': cust.id,
+             'date_request': fields.Date.subtract(today, days=10)},
+            {'subject': "Kabel panas", 'partner_id': cust.id}])
+dom = [('partner_id', '=', cust.id)]
+open_ = [('state', 'in', ('draft', 'progress'))]
+Req.search(dom + [('is_overdue', '=', True)]).mapped('subject')        # filter Terlambat
+Req.search_count(dom + ['|'] + open_ + [('state', '=', 'done')])        # Terbuka OR Selesai
+Req.search_count(dom + open_ + [('is_overdue', '=', True)])             # Terbuka AND Terlambat
+Req._read_group(dom, ['state'], ['__count'])                            # group by Status</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari kode lab: SLA default 3 hari, jadi tenggat "Genset mati" sudah lewat 7 hari)</p>
+<pre class="output"><code>['Genset mati']
+2
+1
+[('draft', 2)]</code></pre>
+<p><code>_read_group</code> hanya mengembalikan grup yang punya record. Kolom kosong di kanban ditambahkan lapisan web: <code>_web_read_group_expand</code> hanya jalan kalau context <code>read_group_expand</code> aktif dan field punya <code>group_expand</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/models/models.py#L915-L945">[18]</a></sup> Di UI (menu dari lesson 0020), buka papan Servis: ada empat kolom status, dua kartu di "Baru", dan kartu tidak bisa diseret.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst">Dokumentasi Odoo 19.0, View architectures</a>, bagian "Search" dan "Kanban". ±20 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0020-action-menu-dan-button.html">lesson 0020</a>: action window, menu, tombol <code>type="object"</code>, dan ekspresi <code>invisible</code>/<code>readonly</code>/<code>required</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "View &amp; UI") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1744-L1784">[1] Odoo 19.0 docs: View architectures, Search</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1810-L1823">[2] Odoo 19.0 docs: View architectures, search field operator</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1825-L1840">[3] Odoo 19.0 docs: View architectures, filter_domain</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L1887-L1935">[4] Odoo 19.0 docs: View architectures, filter</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2073-L2097">[5] Odoo 19.0 docs: View architectures, filter context group_by</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2099-L2122">[6] Odoo 19.0 docs: View architectures, filter OR/AND</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L24-L58">[7] Odoo 19.0 docs: View architectures, Python expression</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/06_basicviews.rst#L185-L230">[8] Odoo 19.0 docs: Server framework 101, Chapter 6, Search dan Domains</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2335-L2365">[9] Odoo 19.0 docs: View architectures, Search defaults</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2560-L2600">[10] Odoo 19.0 docs: View architectures, kanban templates</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/root_attribute_default_group_by.rst#L1-L10">[11] Odoo 19.0 docs: View architectures, default_group_by</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L188-L198">[12] Odoo 19.0 source: fields.py, group_expand</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_selection.py#L88-L90">[13] Odoo 19.0 source: fields_selection.py, group_expand=True</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L2476-L2482">[14] Odoo 19.0 docs: View architectures, records_draggable</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/model/relational_model/dynamic_group_list.js#L105-L150">[15] Odoo 19.0 source: web dynamic_group_list.js, moveRecord</a> ·
+  <a href="https://github.com/odoo/documentation/blob/17.0/content/developer/reference/user_interface/view_architectures.rst#L2580-L2583">[16] Odoo 17.0 docs: View architectures, kanban-box</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2860-L2871">[17] Odoo 19.0 source: ir_ui_view.py, _get_default_kanban_view</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/models/models.py#L915-L945">[18] Odoo 19.0 source: web models.py, _web_read_group_expand</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0018-form-dan-list-view.html" rel="prev">← 0018 · Form dan list view, widget</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0020-action-menu-dan-button.html" rel="next">0020 · Action window, menu, button type="object", ekspresi invisible/readonly/required →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0019.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

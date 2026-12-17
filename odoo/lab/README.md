@@ -17,7 +17,8 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 | `m02-setup/` | snapshot akhir modul 2: `sinar_service` terpasang, masih tanpa model |
 | `m03-orm-dasar/` | snapshot akhir modul 3: `sinar_service` dengan model `sinar.service.request`, `sinar.service.line`, `sinar.service.tag` (relasi ke `res.partner`, `product.product`, `res.users`); belum ada view dan ACL, jadi dibaca lewat `odoo shell` (lesson 0009–0012) |
 | `m04-logic-orm/` | snapshot akhir modul 4: `sinar_service` dengan compute biaya dan tenggat, status garansi, constraint SQL (`models.Constraint`, `models.UniqueIndex` nomor seri) dan Python, override `create`/`write` (nomor urut sementara `SRV/…`) dan `@api.ondelete`; masih tanpa view dan ACL (lesson 0013–0016) |
-| `m05-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
+| `m05-view/` | snapshot akhir modul 5: `sinar_service` dengan form, list, search, kanban, action window, menu, tombol status (`action_start`/`action_done`/`action_cancel`/`action_draft`), ACL minimal di `security/ir.model.access.csv` (dibahas lengkap di modul 6), dan view turunan form kontak (tab Servis + smart button, `_inherit = 'res.partner'`) (lesson 0018–0021) |
+| `m06-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
 | `kasus/<addon>/` | satu addon kecil per kasus nyata (modul 12) |
 | `capstone-brief.md`, `capstone-solusi/` | brief capstone dan contoh solusinya (terpisah, buka setelah mencoba sendiri) |
 

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0021 · View inheritance: XPath, position, priority</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0021 · Odoo · Modul View &amp; UI · ±20 menit + lab baca</div>
+  <h1>View inheritance: XPath, position, priority</h1>
+  <p class="subtitle">Admin ingin melihat riwayat servis langsung dari form kontak. Form itu milik addon <code>base</code>; menyalinnya berarti kehilangan setiap perbaikan dari Odoo dan dari addon lain. View inheritance menambahkan perubahan di atas view asli tanpa menyentuhnya.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis view turunan dengan <code>inherit_id</code>, memilih locator (<code>xpath</code>, <code>field</code>, elemen bernama) yang tepat sasaran, memakai keenam <code>position</code>, dan menjelaskan peran <code>priority</code> serta <code>mode</code> (<code>extension</code> vs <code>primary</code>).
+</div>
+
+<p>Sebelumnya, di <a href="0020-action-menu-dan-button.html">lesson 0020</a>: action, menu, dan tombol <code>type="object"</code>. Atribut <code>name</code> pada <code>page</code> dan <code>filter</code> yang dianjurkan di lesson 0018–0019 dipakai sebagai kait di sini.</p>
+
+<h2>1. View turunan: <code>inherit_id</code></h2>
+<p>View turunan menunjuk induknya lewat <code>inherit_id</code>, dan <code>arch</code>-nya tidak berisi view utuh, melainkan <em>spec</em>: locator yang memilih elemen di induk, plus isi yang ditambahkan atau diubah.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst#L167-L210">[1]</a></sup> Induk dari addon lain ditulis lengkap dengan nama addon: <code>ref="base.view_partner_form"</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L109-L121">[2]</a></sup> Form kontak di 19.0 punya <code>&lt;div name="button_box"&gt;</code> untuk smart button dan tab <code>&lt;page name="internal_notes"&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_partner_views.xml#L103-L131">[3]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_partner_views.xml#L304-L307">[4]</a></sup></p>
+<pre><code>&lt;record id="view_partner_form_inherit_sinar_service" model="ir.ui.view"&gt;
+    &lt;field name="name"&gt;res.partner.form.inherit.sinar_service&lt;/field&gt;
+    &lt;field name="model"&gt;res.partner&lt;/field&gt;
+    &lt;field name="inherit_id" ref="base.view_partner_form"/&gt;
+    &lt;field name="arch" type="xml"&gt;
+        &lt;div name="button_box" position="inside"&gt;
+            &lt;button class="oe_stat_button" type="object" name="action_view_service_requests" icon="fa-wrench"&gt;
+                &lt;field name="service_request_count" string="Servis" widget="statinfo"/&gt;
+            &lt;/button&gt;
+        &lt;/div&gt;
+        &lt;xpath expr="//page[@name='internal_notes']" position="before"&gt;
+            &lt;page string="Servis" name="sinar_service"&gt;
+                &lt;field name="service_request_ids" readonly="1"&gt;&lt;list&gt;…&lt;/list&gt;&lt;/field&gt;
+            &lt;/page&gt;
+        &lt;/xpath&gt;
+    &lt;/field&gt;
+&lt;/record&gt;</code></pre>
+<p>Field <code>service_request_ids</code> dan <code>service_request_count</code> belum ada di <code>res.partner</code>, jadi lab juga menambahkannya lewat model dengan <code>_inherit = 'res.partner'</code> tanpa <code>_name</code>, persis pola Sales untuk <code>sale_order_count</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/res_partner.py#L7-L15">[5]</a></sup> Mekanisme <code>_inherit</code> dibahas lengkap di lesson 0030. Smart button meniru <code>sale</code>: <code>oe_stat_button</code> di dalam <code>button_box</code>, angka lewat widget <code>statinfo</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/res_partner_views.xml#L20-L45">[6]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1041-L1064">[7]</a></sup> Bedanya, tombol lab bertipe <code>object</code> dan method-nya mengembalikan dict action (lesson 0020).</p>
+
+<h2>2. Locator: siapa yang dipilih</h2>
+<p>Ada tiga jenis locator, dan ketiganya memilih elemen <strong>pertama</strong> yang cocok:<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L211-L235">[8]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L71-L107">[9]</a></sup></p>
+<ul>
+  <li><code>&lt;xpath expr="..."&gt;</code>: ekspresi XPath; hasilnya <code>nodes[0]</code>. Tutorial menyebut error kalau cocok lebih dari satu, tetapi source 19.0 diam-diam mengambil yang pertama.</li>
+  <li><code>&lt;field name="x"&gt;</code>: field pertama dengan nama itu di seluruh arch, termasuk di dalam sub-view field relasional. Atribut lain diabaikan.</li>
+  <li>Elemen lain (<code>&lt;div name="button_box"&gt;</code>, <code>&lt;page name="..."&gt;</code>): elemen pertama dengan tag dan atribut yang identik.</li>
+</ul>
+<p>Kalau tidak ada yang cocok, upgrade gagal dengan "Element '%s' cannot be located in parent view".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L335-L343">[10]</a></sup> Atribut yang diterjemahkan, seperti <code>string</code>, <code>help</code>, dan <code>placeholder</code>, tidak boleh dipakai sebagai selector, karena teksnya berubah sesuai bahasa: "View inheritance may not use attribute %r as a selector."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L405-L426">[11]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/translate.py#L75-L79">[12]</a></sup> Untuk kelas CSS, pakai fungsi <code>hasclass('nama')</code>; <code>@class=</code> memicu warning.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L80-L84">[13]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> tim menambah kolom "Wilayah servis" dengan <code>&lt;field name="company_id" position="after"&gt;</code>, dan field itu tidak pernah terlihat. Di form kontak 19.0, <code>company_id</code> pertama dalam urutan dokumen ada di dalam form sub-view kontak anak (<code>child_ids</code>), berupa field tersembunyi; baru sesudahnya muncul dua <code>company_id</code> di tab Sales &amp; Purchase.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_partner_views.xml#L276-L299">[14]</a></sup> Locator <code>field</code> mengambil yang pertama, jadi kolom baru masuk ke form kontak anak. Perbaikannya: XPath dengan jalur yang jelas, mis. <code>//group[@name='misc']/field[@name='company_id']</code>, atau tempelkan ke elemen bernama yang unik.
+</aside>
+
+<h2>3. Enam <code>position</code></h2>
+<p>Atribut <code>position</code> menentukan apa yang dilakukan pada elemen terpilih; default-nya <code>inside</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L250-L347">[15]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L157-L333">[16]</a></sup></p>
+<ul>
+  <li><code>position="inside"</code>: isi ditambahkan di akhir elemen (smart button ke <code>button_box</code>).</li>
+  <li><code>position="after"</code> / <code>position="before"</code>: isi menjadi saudara sesudah/sebelum elemen (tab Servis sebelum Notes).</li>
+  <li><code>position="replace"</code>: elemen diganti isi spec; teks <code>$0</code> di isi diganti salinan elemen asli, jadi bisa dipakai untuk membungkus. Spec kosong = elemen dihapus.</li>
+  <li><code>position="attributes"</code>: isi hanya <code>&lt;attribute name="..."&gt;</code>; dengan teks = set nilai, kosong = hapus atribut, atau <code>add</code>/<code>remove</code>. Untuk atribut berisi ekspresi Python (<code>invisible</code>, <code>readonly</code>, <code>required</code>, <code>column_invisible</code>), <code>separator</code> wajib <code>and</code> atau <code>or</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L20">[17]</a></sup></li>
+  <li><code>position="move"</code>: dipasang pada locator <em>di dalam</em> spec untuk memindah elemen yang sudah ada ke posisi spec luar.</li>
+</ul>
+<pre><code>&lt;field name="ref" position="attributes"&gt;
+    &lt;attribute name="invisible" add="not is_company" separator="or"/&gt;
+&lt;/field&gt;
+&lt;field name="industry_id" position="replace"/&gt;          &lt;!-- hapus dari form --&gt;
+&lt;xpath expr="//field[@name='vat']" position="replace"&gt;
+    &lt;div class="d-flex"&gt;$0&lt;/div&gt;                         &lt;!-- bungkus field asli --&gt;
+&lt;/xpath&gt;</code></pre>
+
+<h2>4. <code>priority</code> dan <code>mode</code></h2>
+<p>Saat view primary diminta, Odoo menyusun <code>arch</code> akhirnya: induk diselesaikan dulu, lalu turunan <code>extension</code> diterapkan depth-first. Turunan dari view yang sama diurutkan menurut <code>priority</code>, lalu id (urutan dibuat).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L191-L205">[18]</a></sup> Komentar di source menjelaskan gunanya: <code>priority</code> dipakai untuk memaksa view digabung lebih awal atau lebih akhir, mis. semua view buatan Studio ber-priority 99.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L726-L776">[19]</a></sup> Jadi kalau view turunan Anda butuh elemen yang ditambahkan turunan lain, beri priority lebih besar atau tambahkan addon itu ke <code>depends</code>. Ingat: <code>priority</code> juga menentukan view default untuk view primary (lesson 0018).</p>
+<p><code>mode</code> otomatis <code>extension</code> kalau <code>inherit_id</code> diisi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L564-L570">[20]</a></sup> Dengan <code>mode</code> <code>primary</code>, view turunan menjadi view dasar baru: induk diselesaikan penuh, spec diterapkan, dan hasilnya dipakai sebagai arch view itu sendiri, tanpa mengubah induk. Gunanya, misalnya, form khusus untuk satu action (lewat <code>view_id</code>) atau view untuk model turunan <code>_inherits</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L123-L151">[21]</a></sup> Database menolak <code>mode</code> <code>extension</code> tanpa <code>inherit_id</code> lewat constraint <code>CHECK (mode != 'extension' OR inherit_id IS NOT NULL)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L554-L557">[22]</a></sup></p>
+
+<section class="exercise">
+  <h2>Latihan 1 — XPath, locator, dan position</h2>
+  <div class="quiz" data-bank-lesson="0021" data-bank-topic="view-inherit-xpath" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Priority dan mode</h2>
+  <div class="quiz" data-bank-lesson="0021" data-bank-topic="view-priority-mode" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: kolom servis di list kontak</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Tulis kode: view turunan list kontak <code>base.view_partner_tree</code> yang menambah kolom <code>service_request_count</code> (bisa disembunyikan) sesudah kolom email, dan menyembunyikan kolom <code>user_id</code>." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>&lt;record id="view_partner_tree_inherit_sinar_service" model="ir.ui.view"&gt;
+    &lt;field name="name"&gt;res.partner.list.inherit.sinar_service&lt;/field&gt;
+    &lt;field name="model"&gt;res.partner&lt;/field&gt;
+    &lt;field name="inherit_id" ref="base.view_partner_tree"/&gt;
+    &lt;field name="arch" type="xml"&gt;
+        &lt;field name="email" position="after"&gt;
+            &lt;field name="service_request_count" optional="show"/&gt;
+        &lt;/field&gt;
+        &lt;field name="user_id" position="attributes"&gt;
+            &lt;attribute name="column_invisible"&gt;True&lt;/attribute&gt;
+        &lt;/field&gt;
+    &lt;/field&gt;
+&lt;/record&gt;</code></pre>
+    <p>"View turunan punya <code>model</code> sama dan <code>inherit_id</code> ke view induk lengkap dengan nama addon; <code>mode</code> otomatis extension. Locator <code>field</code> memilih field pertama bernama <code>email</code>, dan <code>position="after"</code> menaruh kolom baru sebagai saudaranya. <code>position="attributes"</code> menyetel <code>column_invisible</code> pada <code>user_id</code>, tanpa menghapus field yang mungkin dipakai addon lain. Field <code>service_request_count</code> harus sudah ada di model lewat <code>_inherit</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>inherit_id ref="base.view_partner_tree"</code> (dengan nama addon)?</li>
+      <li><code>model</code> = <code>res.partner</code>?</li>
+      <li>locator <code>field name="email"</code> dengan <code>position="after"</code>?</li>
+      <li><code>optional="show"</code> pada kolom baru?</li>
+      <li><code>position="attributes"</code> + <code>column_invisible</code> (bukan <code>replace</code>)?</li>
+      <li>field baru harus ada di model (<code>_inherit</code>)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Urutan view turunan</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Dua addon sama-sama meng-extend <code>base.view_partner_form</code>, dan XPath addon B mencari tab yang ditambahkan addon A, tapi kadang gagal. Jelaskan bagaimana Odoo menyusun view akhir dan dua cara memperbaikinya. Kapan Anda memakai <code>mode</code> <code>primary</code>?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Odoo mengambil arch induk, lalu menerapkan view turunan <code>extension</code> depth-first, berurutan menurut <code>priority</code> lalu id. Kalau B diterapkan sebelum A, tab A belum ada dan locator B gagal: 'cannot be located in parent view'. Perbaikan: tambahkan A ke <code>depends</code> B sehingga A dipasang lebih dulu dan id view-nya lebih kecil, dan/atau beri view B priority lebih besar supaya digabung sesudah A. <code>mode</code> <code>primary</code> dipakai kalau saya butuh view dasar baru turunan view lain, mis. form khusus satu action, tanpa mengubah form standar."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>induk dulu, lalu turunan <code>extension</code> diterapkan?</li>
+      <li>urutan menurut <code>priority</code> lalu id?</li>
+      <li>locator gagal = "cannot be located in parent view"?</li>
+      <li>tambahkan addon A ke <code>depends</code>?</li>
+      <li>priority lebih besar untuk view B?</li>
+      <li><code>mode</code> <code>primary</code> = view dasar baru, induk tidak berubah?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Tab Servis di form kontak</h2>
+<p>File lengkap: <a href="../lab/m05-view/sinar_service/views/res_partner_views.xml">views/res_partner_views.xml</a> dan <a href="../lab/m05-view/sinar_service/models/res_partner.py">models/res_partner.py</a>. Ini akhir modul View &amp; UI: snapshot <code>m05-view</code> lengkap (bandingkan dengan <code>diff -ru m04-logic-orm m05-view</code>). Setelah <code>-u sinar_service</code>, buka <code>docker compose exec odoo odoo shell -d sinar</code>:</p>
+<pre><code>ext = env.ref('sinar_service.view_partner_form_inherit_sinar_service')
+ext.mode, ext.priority, ext.inherit_id == env.ref('base.view_partner_form')
+Partner = env['res.partner']
+arch = Partner.get_view(env.ref('base.view_partner_form').id, 'form')['arch']
+arch.index('name="sinar_service"') &lt; arch.index('name="internal_notes"')
+cust = Partner.create({'name': "CV Terang Jaya"})
+env['sinar.service.request'].create([{'subject': s, 'partner_id': cust.id} for s in ("Trafo", "MCB")])
+cust.service_request_count
+action = cust.action_view_service_requests()
+action['res_model'], action['domain']</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari XML dan kode lab; id partner berbeda di setiap database)</p>
+<pre class="output"><code>('extension', 16, True)
+True
+2
+('sinar.service.request', [('partner_id', '=', 57)])</code></pre>
+<p><code>get_view</code> mengembalikan arch gabungan: form <code>base</code> plus semua turunan yang terpasang, termasuk tab Servis yang kini ada sebelum Notes.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L3159-L3192">[23]</a></sup> Di UI, buka kontak CV Terang Jaya: smart button "Servis 2" di kanan atas, dan tab Servis berisi dua permintaan. Klik smart button untuk membuka list yang sudah disaring ke pelanggan itu. Ringkasan modul ini (record view, action, menu, inheritance) bisa Anda tambahkan ke catatan sendiri; perintah harian tetap di <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst">Dokumentasi Odoo 19.0, View records</a>, bagian "Inheritance". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0022 (modul Security, segera): group dan <code>ir.model.access.csv</code> yang sesungguhnya, menggantikan ACL minimal di snapshot ini. Modul View &amp; UI diuji di Review 3 (0025), bersama modul Logic ORM.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "View &amp; UI") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/12_inheritance.rst#L167-L210">[1] Odoo 19.0 docs: Server framework 101, Chapter 12, View Inheritance</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L109-L121">[2] Odoo 19.0 docs: View records, inherit_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_partner_views.xml#L103-L131">[3] Odoo 19.0 source: base res_partner_views.xml, view_partner_form dan button_box</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_partner_views.xml#L304-L307">[4] Odoo 19.0 source: base res_partner_views.xml, page internal_notes</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/res_partner.py#L7-L15">[5] Odoo 19.0 source: sale res_partner.py, _inherit dan sale_order_count</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/res_partner_views.xml#L20-L45">[6] Odoo 19.0 source: sale res_partner_views.xml, smart button</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/frontend/javascript_reference.rst#L1041-L1064">[7] Odoo 19.0 docs: JavaScript reference, statinfo</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L211-L235">[8] Odoo 19.0 docs: View records, Inheritance specs</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L71-L107">[9] Odoo 19.0 source: template_inheritance.py, locate_node</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L335-L343">[10] Odoo 19.0 source: template_inheritance.py, elemen tidak ditemukan</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L405-L426">[11] Odoo 19.0 source: ir_ui_view.py, _valid_inheritance</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/translate.py#L75-L79">[12] Odoo 19.0 source: translate.py, TRANSLATED_ATTRS</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L80-L84">[13] Odoo 19.0 source: ir_ui_view.py, hasclass</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_partner_views.xml#L276-L299">[14] Odoo 19.0 source: base res_partner_views.xml, company_id di sub-view dan tab Sales &amp; Purchase</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L250-L347">[15] Odoo 19.0 docs: View records, Inheritance position</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L157-L333">[16] Odoo 19.0 source: template_inheritance.py, apply_inheritance_specs</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L20">[17] Odoo 19.0 source: template_inheritance.py, PYTHON_ATTRIBUTES</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L191-L205">[18] Odoo 19.0 docs: View records, View resolution</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L726-L776">[19] Odoo 19.0 source: ir_ui_view.py, _get_inheriting_views</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L564-L570">[20] Odoo 19.0 source: ir_ui_view.py, mode default</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_records.rst#L123-L151">[21] Odoo 19.0 docs: View records, mode</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L554-L557">[22] Odoo 19.0 source: ir_ui_view.py, _inheritance_mode</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L3159-L3192">[23] Odoo 19.0 source: ir_ui_view.py, get_view</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0020-action-menu-dan-button.html" rel="prev">← 0020 · Action window, menu, button type="object", ekspresi invisible/readonly/required</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0022 · res.groups dan ir.model.access.csv (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0021.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0020 · Action window, menu, button type="object", ekspresi invisible/readonly/required</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0020 · Odoo · Modul View &amp; UI · ±20 menit + lab baca</div>
+  <h1>Action window, menu, button type="object", ekspresi invisible/readonly/required</h1>
+  <p class="subtitle">View yang sudah ditulis belum bisa dibuka dari mana pun. Lesson ini menyambungkan rantainya: menu membuka action, action membuka view. Lalu form diberi tombol status yang memanggil method Python, dan field yang tampil, terkunci, atau wajib sesuai status.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis <code>ir.actions.act_window</code> dan tiga tingkat <code>&lt;menuitem&gt;</code> dalam urutan file yang benar, membuat tombol <code>type="object"</code> yang lolos validasi view, dan memakai ekspresi <code>invisible</code>/<code>readonly</code>/<code>required</code> sambil tahu bahwa semuanya hanya berlaku di UI.
+</div>
+
+<p>Sebelumnya, di <a href="0019-search-view-dan-kanban.html">lesson 0019</a>: search view dan kanban. Method <code>action_done</code> dari <a href="0015-constraint-dan-error.html">lesson 0015</a> akhirnya punya tombol.</p>
+
+<h2>1. Menu → action → view</h2>
+<div class="flow">
+  <span class="box">menuitem</span><span class="arrow">→</span>
+  <span class="box">ir.actions.act_window</span><span class="arrow">→</span>
+  <span class="box">view (kanban, list, form) + search</span>
+</div>
+<p>Pola UI Odoo: user menelusuri menu; menu terdalam menjalankan action; action membuka record model dengan view tertentu.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/05_firstui.rst#L36-L42">[1]</a></sup> Window action (<code>ir.actions.act_window</code>) paling sedikit butuh <code>name</code> dan <code>res_model</code>. <code>view_mode</code> adalah daftar tipe view dipisah koma <em>tanpa spasi</em>, default <code>list,form</code>; tipe pertama yang dibuka. <code>context</code> dan <code>domain</code> diteruskan ke semua view action itu.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L61-L135">[2]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions.py#L308-L331">[3]</a></sup></p>
+<pre><code>&lt;record id="sinar_service_request_action" model="ir.actions.act_window"&gt;
+    &lt;field name="name"&gt;Permintaan servis&lt;/field&gt;
+    &lt;field name="res_model"&gt;sinar.service.request&lt;/field&gt;
+    &lt;field name="view_mode"&gt;kanban,list,form&lt;/field&gt;
+    &lt;field name="context"&gt;{'search_default_open': 1}&lt;/field&gt;
+&lt;/record&gt;</code></pre>
+<p>Tanpa <code>view_id</code>, setiap tipe di <code>view_mode</code> memakai view default model (priority terkecil, lesson 0018). <code>search_default_open</code> mengaktifkan filter bernama <code>open</code> dari lesson 0019.</p>
+
+<h2>2. <code>&lt;menuitem&gt;</code> dan urutan file</h2>
+<p><code>&lt;menuitem&gt;</code> adalah jalan pintas untuk record <code>ir.ui.menu</code>. Atribut: <code>id</code>, <code>name</code>, <code>parent</code> (atau bersarang), <code>action</code>, <code>sequence</code>, <code>groups</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L199-L235">[4]</a></sup> Dalam praktik ada tiga tingkat: menu root di pengalih aplikasi, menu tingkat pertama di bar atas, lalu menu action.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/05_firstui.rst#L103-L176">[5]</a></sup></p>
+<pre><code>&lt;menuitem id="sinar_service_menu_root" name="Servis" sequence="40"&gt;
+    &lt;menuitem id="sinar_service_menu_operations" name="Operasional" sequence="10"&gt;
+        &lt;menuitem id="sinar_service_request_menu" action="sinar_service_request_action" sequence="10"/&gt;
+    &lt;/menuitem&gt;
+&lt;/menuitem&gt;</code></pre>
+<p>Menu bersarang sama dengan menulis <code>parent="sinar_service_menu_operations"</code> pada menu anak; atribut <code>parent</code> berguna untuk menaruh menu di bawah menu addon lain, mis. <code>parent="sale.sale_menu_root"</code>. Saat file dimuat, <code>_tag_menuitem</code> memanggil <code>env.ref()</code> untuk action; kalau <code>name</code> kosong, nama menu diambil dari nama action.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L278-L337">[6]</a></sup> Akibatnya action harus sudah dimuat lebih dulu. Itu sebabnya file menu ditaruh paling akhir di <code>'data'</code> (lesson 0018); kalau urutannya terbalik, upgrade gagal karena external ID belum ada.</p>
+
+<h2>3. Tombol <code>type="object"</code></h2>
+<p>Tombol dengan <code>type="object"</code> memanggil method model bernama <code>name</code> pada record saat ini dengan context saat ini; <code>type="action"</code> menjalankan action yang external ID-nya ditulis di <code>name</code>, mentah atau dalam format <code>%(xml_id)d</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/button_attribute_type.rst#L1-L26">[7]</a></sup> Saat view divalidasi (install/upgrade), Odoo memeriksa tombol objek: method yang tidak ada ditolak dengan "%(action_name)s is not a valid action on %(model_name)s", dan method berawalan <code>_</code> atau <code>@api.private</code> ditolak dengan "%(method)s on %(model)s is private and cannot be called from a button".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2014-L2051">[8]</a></sup> Method yang butuh argumen hanya memberi warning. Pemeriksaan yang sama berlaku saat RPC: <code>get_public_method</code> menolak nama berawalan <code>_</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L72">[9]</a></sup></p>
+<pre><code>&lt;header&gt;
+    &lt;button name="action_start" type="object" string="Mulai kerjakan" class="btn-primary"
+            invisible="state != 'draft'"/&gt;
+    &lt;button name="action_done" type="object" string="Selesai" class="btn-primary"
+            invisible="state != 'progress'"/&gt;
+    &lt;button name="action_cancel" type="object" string="Batalkan"
+            invisible="state not in ('draft', 'progress')" confirm="Batalkan permintaan servis ini?"/&gt;
+    &lt;field name="state" widget="statusbar" statusbar_visible="draft,progress,done"/&gt;
+&lt;/header&gt;</code></pre>
+<pre><code>def action_start(self):
+    for rec in self:
+        if rec.state != 'draft':
+            raise UserError(_("Hanya permintaan berstatus Baru yang bisa mulai dikerjakan."))
+    self.write({'state': 'progress'})
+    return True</code></pre>
+<p>Tutorial resmi memberi tiga aturan: nama tanpa <code>_</code> (method publik, bisa dipanggil lewat RPC), anggap <code>self</code> berisi banyak record, dan selalu kembalikan sesuatu; kalau ragu, <code>return True</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/09_actions.rst#L80-L93">[10]</a></sup> Nilai kembalian boleh berupa dict action, yang lalu dijalankan web client (smart button di lesson 0021 memakainya).<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L1-L30">[11]</a></sup></p>
+
+<h2>4. Ekspresi <code>invisible</code>, <code>readonly</code>, <code>required</code></h2>
+<p>Ketiga atribut berisi ekspresi Python yang dievaluasi di browser untuk record saat ini. Variabel yang tersedia: nilai field di view, <code>id</code>, <code>parent</code> (di sub-view), <code>context</code>, <code>uid</code>, <code>today</code>, <code>now</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L24-L58">[12]</a></sup> <code>invisible</code> juga berlaku untuk <code>button</code>, <code>group</code>, dan <code>page</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/generic_attribute_invisible.rst#L1-L27">[13]</a></sup></p>
+<pre><code>&lt;field name="partner_id" readonly="state in ('done', 'cancel')"/&gt;
+&lt;field name="serial_number" required="under_warranty"/&gt;
+&lt;field name="is_overdue" invisible="not is_overdue"/&gt;</code></pre>
+<p>Field yang dipakai dalam ekspresi harus diketahui view. Docs dan tutorial masih meminta field itu ditulis di view (boleh <code>invisible</code>)<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/11_sprinkles.rst#L370-L376">[14]</a></sup>; di source 19.0, <code>_add_missing_fields</code> menambahkan field yang hilang sebagai field tak terlihat saat view diproses.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1547-L1593">[15]</a></sup> Menulisnya eksplisit tetap lebih jelas bagi pembaca XML.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> nomor seri dibuat <code>required="under_warranty"</code> di form, lalu tim mengimpor 300 klaim garansi dari spreadsheet dan setengahnya tanpa nomor seri. Tidak ada error, karena <code>readonly</code> dan <code>required</code> di view tidak memberi keamanan apa pun: tidak ada pemeriksaan di server, dan RPC atau import tetap bisa menulis.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/11_sprinkles.rst#L305-L310">[16]</a></sup> Aturan yang harus selalu berlaku ditaruh di model: <code>required=True</code> di field, <code>@api.constrains</code>, atau pemeriksaan di method (lesson 0015).
+</aside>
+
+<aside class="note">
+  <strong>Di versi ≤ 17:</strong> kode lama menulis <code>attrs="{'invisible': [('state', '!=', 'draft')]}"</code> (domain) dan <code>states="draft"</code> pada tombol. Sejak 17.0 keduanya ditolak saat view divalidasi: <code>ValidationError</code> "Since 17.0, the "attrs" and "states" attributes are no longer used."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L495-L497">[17]</a></sup> Terjemahkan ke ekspresi Python: <code>invisible="state != 'draft'"</code>.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Action dan menu</h2>
+  <div class="quiz" data-bank-lesson="0020" data-bank-topic="view-action-menu" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Tombol dan ekspresi</h2>
+  <div class="quiz" data-bank-lesson="0020" data-bank-topic="view-button-expr" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: tombol tolak garansi</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Tulis kode: tombol 'Tolak garansi' di header form yang hanya terlihat saat permintaan masih Baru dan <code>under_warranty</code> benar, plus method-nya yang mematikan <code>under_warranty</code>." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>&lt;button name="action_reject_warranty" type="object" string="Tolak garansi"
+        invisible="state != 'draft' or not under_warranty"/&gt;
+
+def action_reject_warranty(self):
+    self.write({'under_warranty': False})
+    return True</code></pre>
+    <p>"Tombol <code>type="object"</code> memanggil method bernama sama pada record saat ini. Method harus publik (tanpa <code>_</code>), kalau tidak validasi view menolaknya; tanpa parameter selain <code>self</code>; bekerja untuk banyak record; dan mengembalikan nilai. <code>invisible</code> adalah ekspresi Python atas field di view: sembunyikan kalau bukan draft atau bukan garansi. Ini hanya UI; kalau aturan wajib, cek juga di method."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>type="object"</code> dengan <code>name</code> = nama method?</li>
+      <li>method publik tanpa awalan <code>_</code>?</li>
+      <li>ekspresi <code>invisible</code> dengan <code>or</code> atas <code>state</code> dan <code>under_warranty</code>?</li>
+      <li>method bekerja untuk semua record di <code>self</code>?</li>
+      <li><code>return True</code>?</li>
+      <li><code>invisible</code> hanya UI, aturan wajib dicek di server?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Dari menu sampai view</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan apa yang terjadi dari user mengklik menu 'Permintaan servis' sampai papan kanban tampil, dan kenapa file menu dimuat terakhir." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Menu (<code>ir.ui.menu</code>) menyimpan referensi ke action. Klik menu menjalankan <code>ir.actions.act_window</code> dengan <code>res_model</code> <code>sinar.service.request</code> dan <code>view_mode</code> <code>kanban,list,form</code>; tipe pertama, kanban, dibuka dengan view default model, bersama search view. Context action <code>search_default_open</code> mengaktifkan filter Terbuka. Menu baru tampil kalau user punya hak baca model. Saat addon dimuat, <code>menuitem</code> mencari action dengan <code>env.ref</code>, jadi action harus sudah ada; karena itu file menu paling akhir di <code>'data'</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>menu menunjuk action?</li>
+      <li><code>res_model</code> dan <code>view_mode</code> (tipe pertama dibuka)?</li>
+      <li>view default model dipakai kalau tidak ada <code>view_id</code>?</li>
+      <li><code>search_default_</code> di context action?</li>
+      <li>menu butuh hak baca model (ACL)?</li>
+      <li>action harus dimuat sebelum menu (<code>env.ref</code>)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menu dan tombol status</h2>
+<p>File lengkap: <a href="../lab/m05-view/sinar_service/views/sinar_service_menus.xml">views/sinar_service_menus.xml</a>, action di akhir <a href="../lab/m05-view/sinar_service/views/service_request_views.xml">views/service_request_views.xml</a>, dan method <code>action_*</code> di <a href="../lab/m05-view/sinar_service/models/service_request.py">models/service_request.py</a> (bagian "tombol status"). Setelah <code>-u sinar_service</code> dan refresh browser, menu "Servis" muncul di pengalih aplikasi. Di shell, tombol bisa diuji dengan memanggil method yang sama:</p>
+<pre><code>menu = env.ref('sinar_service.sinar_service_request_menu')
+menu.complete_name, menu.action.res_model, menu.action.view_mode
+Req = env['sinar.service.request']
+cust = env['res.partner'].create({'name': "Toko Sumber Arus"})
+r = Req.create({'subject': "Pompa bocor", 'partner_id': cust.id})
+r.action_start(), r.state
+try:
+    r.action_done()
+except Exception as e:
+    print(type(e).__name__, e)
+r.user_id = env.ref('base.user_admin')
+r.action_done(), r.state</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari XML dan kode lab; <code>complete_name</code> menggabungkan nama menu dengan "/" menurut <code>ir_ui_menu.py</code>)</p>
+<pre class="output"><code>('Servis/Operasional/Permintaan servis', 'sinar.service.request', 'kanban,list,form')
+(True, 'progress')
+UserError Permintaan Pompa bocor belum punya teknisi.
+(True, 'done')</code></pre>
+<p>Nama menu action diambil dari nama action karena <code>menuitem</code>-nya tidak punya <code>name</code> (sumber [6]), dan <code>complete_name</code> menyusun jalur dari menu root.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_menu.py#L43-L56">[18]</a></sup> Di UI, tombol "Mulai kerjakan" hanya tampil saat status Baru; setelah diklik, "Selesai" dan "Batalkan" yang tampil, dan bar status pindah ke "Dikerjakan". Coba juga ganti <code>name="action_start"</code> menjadi <code>name="_action_start"</code> di salinan lokal lalu <code>-u</code>: upgrade gagal dengan pesan validasi tombol privat (sumber [8]).</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/09_actions.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 9: Ready For Some Action?</a> dan <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst">Actions</a>, bagian "Window Actions". ±20 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0021-view-inheritance.html">lesson 0021</a>: view inheritance, untuk menambah tab Servis ke form kontak tanpa menyalin view standar.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "View &amp; UI") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/05_firstui.rst#L36-L42">[1] Odoo 19.0 docs: Server framework 101, Chapter 5, Menu &gt; Action &gt; View</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L61-L135">[2] Odoo 19.0 docs: Actions, Window Actions</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions.py#L308-L331">[3] Odoo 19.0 source: ir_actions.py, field act_window</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/data.rst#L199-L235">[4] Odoo 19.0 docs: Data files, Shortcuts (menuitem)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/05_firstui.rst#L103-L176">[5] Odoo 19.0 docs: Server framework 101, Chapter 5, Menus</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/convert.py#L278-L337">[6] Odoo 19.0 source: convert.py, _tag_menuitem</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/button_attribute_type.rst#L1-L26">[7] Odoo 19.0 docs: View architectures, button type</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L2014-L2051">[8] Odoo 19.0 source: ir_ui_view.py, _validate_tag_button</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L45-L72">[9] Odoo 19.0 source: service/model.py, get_public_method</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/09_actions.rst#L80-L93">[10] Odoo 19.0 docs: Server framework 101, Chapter 9, Object Type</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/actions.rst#L1-L30">[11] Odoo 19.0 docs: Actions, bentuk action yang diterima client</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures.rst#L24-L58">[12] Odoo 19.0 docs: View architectures, Python expression</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/user_interface/view_architectures/generic_attribute_invisible.rst#L1-L27">[13] Odoo 19.0 docs: View architectures, invisible</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/11_sprinkles.rst#L370-L376">[14] Odoo 19.0 docs: Server framework 101, Chapter 11, field dalam atribut</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L1547-L1593">[15] Odoo 19.0 source: ir_ui_view.py, _add_missing_fields</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/11_sprinkles.rst#L305-L310">[16] Odoo 19.0 docs: Server framework 101, Chapter 11, readonly bukan keamanan</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_view.py#L495-L497">[17] Odoo 19.0 source: ir_ui_view.py, attrs/states ditolak</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_ui_menu.py#L43-L56">[18] Odoo 19.0 source: ir_ui_menu.py, complete_name</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0019-search-view-dan-kanban.html" rel="prev">← 0019 · Search view, filter, group by, dan kanban</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0021-view-inheritance.html" rel="next">0021 · View inheritance: XPath, position, priority →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0020.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

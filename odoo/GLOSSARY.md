@@ -213,3 +213,48 @@ _Avoid_: override `unlink()` hanya untuk menolak hapus
 
 **`sudo` / `with_user` / `with_company`**:
 `sudo()` = mode superuser (`env.su`), melewati hak akses tanpa mengganti user dan bisa menembus record rule. `with_user(user)` = jalan sebagai user lain tanpa superuser. `with_company(company)` = company di depan `allowed_company_ids`, sehingga `env.company` berganti (lesson 0016).
+
+## View & UI
+
+Slug topik bank soal modul ini: `view-form-list` (0018), `view-widget` (0018), `view-search` (0019), `view-kanban` (0019), `view-action-menu` (0020), `view-button-expr` (0020), `view-inherit-xpath` (0021), `view-priority-mode` (0021).
+
+**`ir.ui.view` / arch**:
+Record yang menyimpan satu view: `model`, `arch` (XML dengan akar `form`, `list`, `search`, `kanban`, …), dan `priority` (default 16). Untuk model dan tipe tertentu, view primary dengan priority terkecil menjadi default; tanpa view sama sekali, Odoo membuat view darurat (lesson 0018).
+
+**Form view (`header`, `sheet`, `group`, `notebook`)**:
+View satu record. `header` untuk tombol alur dan `statusbar`, `sheet` untuk isi, `group` membagi dua kolom dan memberi label otomatis, `notebook`/`page` untuk tab (lesson 0018).
+
+**List view (`<list>`)**:
+View banyak record, satu `field` per kolom; atribut `optional`, `decoration-*`, `sum`, `editable`. Di versi ≤ 17 bernama `<tree>` (lesson 0018).
+_Avoid_: "tree view" untuk 19.0
+
+**Widget / `options`**:
+Atribut `widget` mengganti tampilan bawaan tipe field (mis. `statusbar`, `priority`, `badge`, `many2many_tags`, `statinfo`); `options` adalah dict Python yang mengatur widget (mis. `{'color_field': 'color'}`, `{'no_create': True}`) (lesson 0018).
+
+**Search view / filter**:
+View yang menyaring view lain: `field` (pencarian, `filter_domain`), `filter` (domain siap pakai atau `context="{'group_by': ...}"`), `separator`. Filter berurutan tanpa pemisah digabung OR; antar kelompok AND. `search_default_<name>` di context action mengaktifkan filter (lesson 0019).
+
+**Kanban view**:
+Record sebagai kartu, template QWeb `card` di dalam `templates`, biasanya dikelompokkan (`default_group_by`). `group_expand` menampilkan kolom kosong; `records_draggable` mengatur drag antar kolom, yang menulis field pengelompokan langsung (lesson 0019).
+
+**Window action (`ir.actions.act_window`)**:
+Action yang membuka model (`res_model`) dengan daftar tipe view (`view_mode`, tanpa spasi, tipe pertama dibuka), plus `context`, `domain`, `view_id`, `target`. Bisa didefinisikan di XML atau dikembalikan method sebagai dict (lesson 0020).
+
+**`menuitem`**:
+Jalan pintas XML untuk `ir.ui.menu`: root (pengalih aplikasi), tingkat pertama, menu action. `action` di-resolve dengan `env.ref` saat dimuat, jadi file menu dimuat sesudah action. Menu disembunyikan kalau user tidak punya hak baca model action-nya (lesson 0020).
+
+**Tombol `type="object"` / `type="action"`**:
+`object` memanggil method publik model (tanpa awalan `_`, tanpa parameter, sebaiknya `return True` atau dict action); `action` menjalankan action lewat external ID (`%(xml_id)d`). Validasi view menolak method yang tidak ada atau privat (lesson 0020).
+
+**Ekspresi `invisible` / `readonly` / `required`**:
+Ekspresi Python atas field di view (plus `context`, `uid`, `today`, `parent`) yang dievaluasi di web client. Hanya UI: tidak ada pemeriksaan server (lesson 0020).
+_Avoid_: `attrs`/`states` (ditolak sejak 17.0)
+
+**View inheritance / `inherit_id`**:
+View turunan yang berisi spec (locator + isi) dan diterapkan di atas view induk tanpa menyalinnya. Locator: `xpath`, `field`, atau elemen dengan atribut identik, selalu cocok dengan elemen pertama. Atribut terjemahan (`string`, `help`, …) tidak boleh jadi selector (lesson 0021).
+
+**`position`**:
+Operasi spec: `inside` (default), `after`, `before`, `replace` (`$0` = elemen asli), `attributes` (`<attribute name=…>`, `add`/`remove`/`separator`), dan `move` (lesson 0021).
+
+**`mode` (`extension` / `primary`) dan priority view turunan**:
+`extension` (default kalau ada `inherit_id`) mengubah view induk saat diminta; `primary` membuat view dasar baru dari induk. Turunan dari induk yang sama diterapkan berurutan menurut `priority`, lalu id (lesson 0021).
