@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0015 · models.Constraint, @api.constrains, ValidationError vs UserError</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0015 · Odoo · Modul Logic ORM · ±20 menit + lab baca</div>
+  <h1>models.Constraint, @api.constrains, ValidationError vs UserError</h1>
+  <p class="subtitle">Onchange hanya menyarankan; constraint menolak. Lesson ini memasang aturan "nomor seri unik untuk permintaan terbuka" di database, aturan tanggal di Python, dan memilih jenis error yang tepat untuk tiap kasus.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis constraint SQL dengan <code>models.Constraint</code> dan <code>models.UniqueIndex</code> (bentuk 19.0), constraint Python dengan <code>@api.constrains</code>, tahu kapan masing-masing dievaluasi dan apa yang dilihat user saat gagal, serta memilih <code>ValidationError</code> atau <code>UserError</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0014-default-dan-onchange.html">lesson 0014</a>: onchange memberi peringatan tanggal beli di masa depan, tetapi hanya di form. Import dan kode tetap bisa menyimpan data salah. Constraint menutup celah itu.</p>
+
+<h2>1. Constraint SQL: <code>models.Constraint</code> dan <code>models.UniqueIndex</code></h2>
+<p>Sejak 18.1, constraint dan index dideklarasikan sebagai atribut model.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L47-L54">[1]</a></sup> Ada tiga kelas: <code>models.Constraint</code>, <code>models.Index</code>, dan <code>models.UniqueIndex</code>. Nama atributnya wajib diawali <code>_</code> supaya tidak bentrok dengan field, dan pesan error bisa diberikan sebagai string.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L507-L529">[2]</a></sup> Nama objek di database adalah <code>{_table}_{nama tanpa _}</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L26-L59">[3]</a></sup></p>
+<pre><code>_labor_cost_positive = models.Constraint(
+    'CHECK(labor_cost &gt;= 0)',
+    "Biaya jasa tidak boleh negatif.",
+)
+# Satu unit (produk + nomor seri) hanya boleh punya satu permintaan TERBUKA.
+_serial_open_uniq = models.UniqueIndex(
+    "(product_id, serial_number) WHERE state IN ('draft', 'progress')",
+    "Unit dengan nomor seri ini masih punya permintaan servis yang terbuka.",
+)</code></pre>
+<p><code>Constraint</code> menjadi <code>ALTER TABLE … ADD CONSTRAINT</code> (contoh di docstring: <code>CHECK (x &gt; 0)</code>, <code>UNIQUE (user_id)</code>). <code>UniqueIndex</code> menjadi <code>CREATE UNIQUE INDEX</code>, dan docstring-nya sendiri mencontohkan definisi dengan <code>WHERE</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L79-L106">[4]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L185-L205">[5]</a></sup> Kenapa tidak <code>UNIQUE(serial_number)</code> saja? Unit yang sama wajar diservis berkali-kali; yang dilarang adalah dua permintaan terbuka sekaligus. Index parsial dengan <code>WHERE</code> menyatakan aturan itu persis. Contoh nyata di 19.0: <code>sale.order</code> memakai <code>models.Constraint("CHECK(...)", 'A confirmed sales order requires a confirmation date.')</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L42-L45">[6]</a></sup></p>
+<p>Constraint SQL dicek PostgreSQL saat query dijalankan: cepat dan tidak bisa dilewati kode mana pun. Tutorial resmi menyarankan SQL bila memungkinkan karena lebih efisien.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/10_constraints.rst#L83-L122">[7]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 17 (dan 18.0):</strong> constraint ditulis sebagai list tuple <code>_sql_constraints = [('name_uniq', 'unique(name)', "…")]</code>. Di 19.0 atribut itu <strong>diabaikan</strong>, hanya menghasilkan warning log "Model attribute '_sql_constraints' is no longer supported, please define models.Constraint on the model." Addon lama yang di-port tanpa mengubahnya kehilangan constraint-nya diam-diam.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L159-L164">[8]</a></sup>
+</aside>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> constraint nomor seri ditambahkan ke database yang sudah berisi dua permintaan terbuka untuk unit yang sama. <code>-u sinar_service</code> selesai tanpa error, tetapi index tidak pernah dibuat: kalau pembuatan constraint gagal saat upgrade, Odoo mengantrekannya lalu hanya menulis warning ke log, "this is not a deployment showstopper".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/registry.py#L740-L770">[9]</a></sup> Tutorial resmi menyebut gejala yang sama.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/10_constraints.rst#L58-L66">[10]</a></sup> Setelah menambah constraint, baca log upgrade, bersihkan data yang melanggar, lalu upgrade lagi.
+</aside>
+
+<h2>2. Constraint Python: <code>@api.constrains</code></h2>
+<p>Aturan yang tidak bisa ditulis sebagai SQL (membandingkan dengan hari ini, memanggil method lain) ditulis sebagai method <code>@api.constrains('field', …)</code> yang melempar <code>ValidationError</code>. Docstring-nya memberi dua batas penting: nama bertitik (<code>partner_id.customer</code>) tidak didukung dan diabaikan, dan method hanya dipanggil kalau field yang disebut ada di <code>create</code>/<code>write</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L127">[11]</a></sup> ORM menjalankan constraint sebagai superuser, seperti compute tersimpan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1253-L1268">[12]</a></sup></p>
+<pre><code>from odoo.exceptions import UserError, ValidationError
+
+@api.constrains('purchase_date', 'date_request')
+def _check_purchase_date(self):
+    for rec in self:
+        if rec.purchase_date and rec.date_request and rec.purchase_date &gt; rec.date_request:
+            raise ValidationError(_("Tanggal beli tidak boleh sesudah tanggal masuk servis."))</code></pre>
+<p>Contoh resmi yang dekat dengan kasus kita: <code>stock.lot._check_unique_lot</code> memeriksa keunikan nomor lot/seri per produk dan company di Python dengan <code>_read_group</code>, karena aturannya punya pengecualian untuk lot tanpa company.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_lot.py#L103-L126">[13]</a></sup></p>
+
+<h2>3. <code>ValidationError</code> atau <code>UserError</code></h2>
+<p>Keduanya ada di <code>odoo.exceptions</code> dan pesannya tampil ke user. <code>UserError</code> adalah error umum "user melakukan sesuatu yang tidak masuk akal untuk keadaan record sekarang". <code>ValidationError</code> adalah turunannya, didokumentasikan sebagai "Violation of python constraints".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L9-L21">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L119-L125">[15]</a></sup> Pegangan praktis:</p>
+<ul>
+  <li><strong><code>ValidationError</code></strong>: data melanggar invarian, di mana pun asalnya (di <code>@api.constrains</code>).</li>
+  <li><strong><code>UserError</code></strong>: aksi tidak boleh dilakukan sekarang (tombol, override <code>write</code>/<code>unlink</code>). Contoh lab: <code>action_done</code> menolak permintaan tanpa teknisi. Contoh resmi: <code>sale.order</code> menolak menghapus order yang sudah dikirim.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1047-L1053">[16]</a></sup></li>
+</ul>
+<p>Apa yang terjadi saat constraint SQL gagal? Di jalur RPC (UI, XML-RPC), Odoo menangkap <code>IntegrityError</code> dari PostgreSQL, mencari pesan constraint lewat <code>_sql_error_to_message</code>, lalu melempar <code>ValidationError</code> dengan teks <code>"The operation cannot be completed: %s"</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L192-L214">[17]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3276-L3292">[18]</a></sup> Di <code>odoo shell</code> tidak ada pembungkus itu: Anda melihat exception psycopg2 mentah, dan transaksi menjadi gagal sampai <code>env.cr.rollback()</code>.</p>
+<svg class="diagram" viewBox="0 0 640 170" role="img" aria-label="Constraint SQL gagal: di UI menjadi ValidationError, di shell menjadi IntegrityError mentah">
+  <rect x="10" y="60" width="150" height="44" rx="6" fill="none" stroke="currentColor"/>
+  <text x="85" y="87" text-anchor="middle" font-size="13">INSERT/UPDATE</text>
+  <line x1="160" y1="82" x2="230" y2="82" stroke="currentColor"/>
+  <rect x="230" y="60" width="170" height="44" rx="6" fill="none" stroke="currentColor"/>
+  <text x="315" y="80" text-anchor="middle" font-size="13">PostgreSQL menolak</text>
+  <text x="315" y="96" text-anchor="middle" font-size="12">IntegrityError</text>
+  <line x1="400" y1="72" x2="460" y2="35" stroke="currentColor"/>
+  <line x1="400" y1="92" x2="460" y2="130" stroke="currentColor"/>
+  <rect x="460" y="12" width="170" height="44" rx="6" fill="none" stroke="currentColor"/>
+  <text x="545" y="32" text-anchor="middle" font-size="12">UI / RPC: rollback,</text>
+  <text x="545" y="48" text-anchor="middle" font-size="12">ValidationError + pesan</text>
+  <rect x="460" y="108" width="170" height="44" rx="6" fill="none" stroke="currentColor"/>
+  <text x="545" y="128" text-anchor="middle" font-size="12">odoo shell: exception</text>
+  <text x="545" y="144" text-anchor="middle" font-size="12">mentah, perlu rollback</text>
+</svg>
+
+<section class="exercise">
+  <h2>Latihan 1 — Constraint SQL</h2>
+  <div class="quiz" data-bank-lesson="0015" data-bank-topic="logic-constraint-sql" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — @api.constrains dan jenis error</h2>
+  <div class="quiz" data-bank-lesson="0015" data-bank-topic="logic-constrains-errors" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: aturan SLA</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Tulis kode: <code>sla_days</code> harus antara 1 dan 30, dan permintaan mendesak (<code>priority = '1'</code>) tidak boleh punya SLA lebih dari 2 hari. Pilih bentuk constraint untuk masing-masing dan jelaskan alasannya." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>_sla_days_range = models.Constraint(
+    'CHECK(sla_days BETWEEN 1 AND 30)',
+    "SLA harus 1 sampai 30 hari.",
+)
+
+@api.constrains('priority', 'sla_days')
+def _check_urgent_sla(self):
+    for rec in self:
+        if rec.priority == '1' and rec.sla_days &gt; 2:
+            raise ValidationError(_("Permintaan mendesak maksimal SLA 2 hari."))</code></pre>
+    <p>"Rentang angka cukup satu kolom, jadi <code>CHECK</code> di database: cepat dan tidak bisa dilewati. Aturan kedua juga bisa ditulis sebagai <code>CHECK</code>, tapi saya tulis di Python supaya pesannya jelas dan mudah dikembangkan; <code>@api.constrains</code> menyebut kedua field supaya dicek saat salah satunya berubah, loop atas <code>self</code>, dan melempar <code>ValidationError</code>. Nama atribut constraint diawali garis bawah."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>models.Constraint</code> dengan <code>CHECK</code> untuk rentang?</li>
+      <li>nama atribut diawali <code>_</code>?</li>
+      <li><code>@api.constrains('priority', 'sla_days')</code>, kedua field?</li>
+      <li>loop <code>for rec in self</code>?</li>
+      <li><code>raise ValidationError</code>?</li>
+      <li>alasan memilih SQL vs Python?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Membaca kegagalan constraint</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"User melapor: di UI muncul 'The operation cannot be completed: Unit dengan nomor seri ini masih punya permintaan servis yang terbuka.' Di <code>odoo shell</code> rekan Anda melihat error lain. Jelaskan apa yang terjadi di kedua tempat." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Unique index parsial <code>_serial_open_uniq</code> ditolak PostgreSQL karena sudah ada permintaan terbuka untuk produk dan nomor seri yang sama. Di UI, jalur RPC menangkap <code>IntegrityError</code>, me-rollback, mencari pesan constraint, lalu melempar <code>ValidationError</code> dengan awalan 'The operation cannot be completed'. Di shell tidak ada pembungkus itu: exception psycopg2 mentah muncul dan transaksi harus di-<code>rollback</code>. Solusinya menutup atau membatalkan permintaan lama dulu."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>yang menolak adalah PostgreSQL (unique index)?</li>
+      <li>aturannya hanya untuk permintaan terbuka (<code>WHERE</code>)?</li>
+      <li>jalur RPC menangkap <code>IntegrityError</code>?</li>
+      <li>diubah menjadi <code>ValidationError</code> dengan pesan constraint?</li>
+      <li>di shell exception mentah dan perlu <code>env.cr.rollback()</code>?</li>
+      <li>solusi: tutup/batalkan permintaan lama?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menguji tiga penjaga</h2>
+<p>Model: <a href="../lab/m04-logic-orm/sinar_service/models/service_request.py">models/service_request.py</a>, bagian "constraint SQL" dan "constraint Python + error". Kalau belum, <code>docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init</code>: upgrade ini juga membuat constraint <code>sinar_service_request_labor_cost_positive</code> dan index <code>sinar_service_request_serial_open_uniq</code>. Baca log-nya; kalau ada warning soal constraint, lihat kotak "Di lapangan" di atas. Lalu <code>docker compose exec odoo odoo shell -d sinar</code>.</p>
+<pre><code>Req = env['sinar.service.request']
+cust = env['res.partner'].create({'name': "UD Sumber Listrik"})
+pump = env['product.product'].create({'name': "Pompa air 125W"})
+vals = {'partner_id': cust.id, 'product_id': pump.id, 'serial_number': 'PA-0042'}
+a = Req.create(dict(vals, subject="Tidak menyedot"))
+env.cr.commit()                                   # simpan, supaya rollback di bawah tidak menghapusnya
+try:
+    Req.create(dict(vals, subject="Bunyi kasar"))
+except Exception as e:
+    print(type(e).__name__); env.cr.rollback()
+a.state = 'cancel'; a.flush_recordset(['state'])   # kirim UPDATE sebelum INSERT berikut
+b = Req.create(dict(vals, subject="Bunyi kasar")); b.name
+try:
+    Req.create(dict(vals, subject="Retak", purchase_date='2027-01-05', date_request='2026-12-17'))
+except Exception as e:
+    print(type(e).__name__, e)
+try:
+    b.action_done()
+except Exception as e:
+    print(type(e).__name__, e)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nama exception diturunkan dari kode: index ditolak PostgreSQL sebagai pelanggaran unik di psycopg2, pesan ValidationError/UserError dari lab. Nomor <code>SRV/…</code> bergantung pada id di database Anda)</p>
+<pre class="output"><code>UniqueViolation
+'SRV/00007'
+ValidationError Tanggal beli tidak boleh sesudah tanggal masuk servis.
+UserError Permintaan Bunyi kasar belum punya teknisi.</code></pre>
+<p>Create kedua ditolak database karena <code>a</code> masih <code>draft</code>; setelah <code>a</code> dibatalkan, unit yang sama boleh masuk lagi. ORM menunda <code>UPDATE</code> sampai di-<em>flush</em>, dan dokumentasi meminta data yang dibutuhkan sebuah query di-flush dulu; karena index dicek oleh <code>INSERT</code> berikutnya, lab memanggil <code>flush_recordset(['state'])</code> secara eksplisit.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L772-L781">[19]</a></sup> Create ketiga ditolak <code>@api.constrains</code>, yang berjalan di akhir <code>create</code> setelah <code>INSERT</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4955-L4957">[20]</a></sup> Transaksi PostgreSQL tidak rusak, jadi shell bisa lanjut, tetapi baris "Retak" masih ada di transaksi: jalankan <code>env.cr.rollback()</code> sebelum <code>commit</code> apa pun. Di UI, seluruh request di-rollback otomatis. <code>action_done</code> melempar <code>UserError</code>. Nomor <code>SRV/…</code> berasal dari override <code>create</code> yang dibahas di lesson 0016. Ringkasan API: <a href="../reference/orm-cheatsheet.html">ORM cheatsheet</a> · perintah: <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/10_constraints.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 10: Constraints</a>. ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0016-override-crud-dan-context.html">lesson 0016</a>: override <code>create</code>, <code>write</code>, dan <code>unlink</code>, lalu context, <code>with_context</code>, <code>sudo</code>, dan <code>with_company</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Logic ORM") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm/changelog.rst#L47-L54">[1] Odoo 19.0 docs: ORM changelog, 18.1 (constraint dan index sebagai atribut)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L507-L529">[2] Odoo 19.0 docs: ORM API, Constraints and indexes</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L26-L59">[3] Odoo 19.0 source: table_objects.py, TableObject (nama, full_name)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L79-L106">[4] Odoo 19.0 source: table_objects.py, class Constraint</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L185-L205">[5] Odoo 19.0 source: table_objects.py, class UniqueIndex</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L42-L45">[6] Odoo 19.0 source: sale_order.py, _date_order_conditional_required</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/10_constraints.rst#L83-L122">[7] Odoo 19.0 docs: Server framework 101 ch. 10, Python constraints</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/model_classes.py#L159-L164">[8] Odoo 19.0 source: model_classes.py, _sql_constraints tidak didukung</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/registry.py#L740-L770">[9] Odoo 19.0 source: registry.py, post_constraint dan finalize_constraints</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/10_constraints.rst#L58-L66">[10] Odoo 19.0 docs: Server framework 101 ch. 10, data yang menghalangi constraint</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L127">[11] Odoo 19.0 source: decorators.py, api.constrains</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1253-L1268">[12] Odoo 19.0 source: BaseModel._validate_fields</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_lot.py#L103-L126">[13] Odoo 19.0 source: stock_lot.py, _check_unique_lot</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L9-L21">[14] Odoo 19.0 source: exceptions.py, UserError</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/exceptions.py#L119-L125">[15] Odoo 19.0 source: exceptions.py, ValidationError</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1047-L1053">[16] Odoo 19.0 source: sale_order.py, _unlink_except_draft_or_cancel</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/model.py#L192-L214">[17] Odoo 19.0 source: service/model.py, retrying (IntegrityError → ValidationError)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L3276-L3292">[18] Odoo 19.0 source: BaseModel._sql_error_to_message</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L772-L781">[19] Odoo 19.0 docs: ORM API, SQL Execution (flush)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4955-L4957">[20] Odoo 19.0 source: BaseModel._create, _validate_fields sesudah INSERT</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0014-default-dan-onchange.html" rel="prev">← 0014 · Default dan @api.onchange vs compute</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0016-override-crud-dan-context.html" rel="next">0016 · Override create/write/unlink, context, with_context, sudo, with_company →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0015.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

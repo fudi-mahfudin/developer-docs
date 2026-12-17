@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0014 · Default dan @api.onchange vs compute</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0014 · Odoo · Modul Logic ORM · ±20 menit + lab baca</div>
+  <h1>Default dan @api.onchange vs compute</h1>
+  <p class="subtitle">Ada tiga cara mengisi field tanpa user mengetik: nilai default saat record dibuat, onchange saat form diedit, dan compute kapan saja dependensinya berubah. Lesson ini memilah kapan memakai yang mana, dengan status garansi sebagai contoh.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis default statis dan default fungsi tanpa jebakan "tanggal beku", tahu urutan sumber default (context, <code>ir.default</code>, field), dan memutuskan antara <code>@api.onchange</code> dan compute yang bisa diubah user (<code>store=True, readonly=False</code>).
+</div>
+
+<p>Sebelumnya, di <a href="0013-compute-field.html">lesson 0013</a>: compute yang readonly kecuali punya inverse. Di lesson ini ada bentuk ketiga: compute yang boleh ditimpa user, pengganti sebagian besar onchange.</p>
+
+<h2>1. Default: nilai atau fungsi</h2>
+<p>Default ditulis sebagai parameter field: berupa nilai (<code>default="a value"</code>) atau fungsi yang dipanggil untuk menghasilkan nilai, mis. <code>default=lambda self: self._default_name()</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L41-L51">[1]</a></sup> Nilai statis dibungkus ORM menjadi fungsi, jadi di dalam ORM default selalu dipanggil dengan record model sebagai argumen.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L513-L516">[2]</a></sup></p>
+<pre><code>priority = fields.Selection([...], default='0')                     # nilai statis
+warranty_months = fields.Integer(default=12)
+date_request = fields.Date(default=fields.Date.context_today)        # fungsi, TANPA ()
+user_id = fields.Many2one('res.users', default=lambda self: self.env.user)  # lambda self</code></pre>
+<p><code>fields.Date.context_today(record)</code> mengembalikan tanggal hari ini di zona waktu user (<code>record.env.tz</code>), dan docstring-nya menyebut fungsi ini boleh dipakai sebagai default. <code>fields.Date.today()</code> memakai tanggal server.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L111-L135">[3]</a></sup> Karena Odoo menyetel zona waktu proses ke UTC (lesson 0004), permintaan yang masuk pukul 06.00 WIB akan bertanggal kemarin dengan <code>today</code>.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> <code>date_request = fields.Date(default=fields.Date.context_today(self))</code> tidak bisa ditulis (tidak ada <code>self</code> di badan kelas), jadi seseorang menulis <code>default=fields.Date.today()</code>. Kodenya jalan, tapi tanda kurung itu memanggil fungsi <em>sekali</em>, saat kelas dibaca waktu server start. Semua permintaan bertanggal hari server terakhir di-restart, sampai suatu pagi ada yang sadar. Teruskan fungsinya, jangan hasilnya: <code>default=fields.Date.context_today</code>.
+</aside>
+
+<h2>2. Dari mana default datang: <code>default_get</code></h2>
+<p>Saat membuat record, <code>create</code> melengkapi nilai yang tidak diisi lewat <code>default_get</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4617-L4625">[4]</a></sup> Untuk setiap field, <code>default_get</code> mencari berurutan: (1) kunci context <code>default_&lt;nama_field&gt;</code>, (2) default yang disimpan di <code>ir.default</code> (mis. diatur admin lewat mode developer), (3) <code>default</code> field.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1271-L1312">[5]</a></sup></p>
+<div class="flow">
+  <span class="box">context default_priority</span><span class="arrow">→</span>
+  <span class="box">ir.default</span><span class="arrow">→</span>
+  <span class="box">field default=</span><span class="arrow">→</span>
+  <span class="box">kosong</span>
+</div>
+<p>Akibatnya, kode pemanggil bisa mengganti default tanpa mengubah model: <code>Req.with_context(default_priority='1').create({...})</code>. Tombol dan action di modul View &amp; UI memakai trik yang sama lewat atribut <code>context</code>. (<code>with_context</code> dibahas penuh di lesson 0016.)</p>
+
+<h2>3. <code>@api.onchange</code>: bantuan di form</h2>
+<p>Method <code>@api.onchange('field')</code> dipanggil di form view saat field itu diubah. <code>self</code> adalah <em>pseudo-record</em> berisi nilai form yang belum disimpan, dan nilai yang Anda set dikirim balik ke klien. Method boleh mengembalikan <code>{'warning': {'title': …, 'message': …}}</code> untuk peringatan. Docstring yang sama memberi tiga batas: nama bertitik (<code>partner_id.tz</code>) tidak didukung, memanggil <code>create</code>/<code>read</code>/<code>write</code>/<code>unlink</code> pada pseudo-record itu adalah perilaku tak terdefinisi, dan One2many/Many2many tidak bisa mengubah dirinya sendiri lewat onchange.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L189-L235">[6]</a></sup> Karena hanya jalan di form, method onchange tidak perlu loop: <code>self</code> selalu satu record.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L241-L265">[7]</a></sup></p>
+<pre><code>@api.onchange('purchase_date')
+def _onchange_purchase_date(self):
+    if self.purchase_date and self.purchase_date &gt; fields.Date.context_today(self):
+        return {'warning': {
+            'title': _("Cek tanggal beli"),
+            'message': _("Tanggal beli ada di masa depan. Periksa nota pembelian pelanggan."),
+        }}</code></pre>
+<p>Contoh resmi: <code>sale.order._onchange_commitment_date</code> mengembalikan peringatan kalau tanggal komitmen lebih awal dari tanggal perkiraan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L889-L900">[8]</a></sup> Di server, <code>BaseModel.onchange</code> hanya melempar <code>NotImplementedError("onchange() is implemented in module 'web'")</code>; implementasinya ada di addon <code>web</code>, yaitu jalur yang dipakai klien form.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L7015-L7016">[9]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/web/models/models.py#L1989">[10]</a></sup></p>
+
+<h2>4. Onchange atau compute?</h2>
+<p>Tutorial resmi tegas: utamakan compute karena compute juga jalan di luar form view. "Never ever use an onchange to add business logic to your model": onchange tidak dipicu saat record dibuat dari kode, hanya di form.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L278-L300">[11]</a></sup> Import CSV, RPC, cron, dan <code>create()</code> di kode Anda sendiri melewati onchange. (Di test, helper <code>Form</code> dari <code>odoo.tests</code> mensimulasikan form view, termasuk onchange.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L27-L36">[12]</a></sup>)</p>
+<p>Kebutuhan klasik onchange adalah "isi otomatis, tapi user boleh menimpa". Odoo modern menulisnya sebagai compute tersimpan yang tidak readonly. Sales penuh dengan pola ini: <code>compute='_compute_require_signature', store=True, readonly=False, precompute=True</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L112-L126">[13]</a></sup> <code>precompute=True</code> menghitung nilai sebelum insert ke database, tetapi tidak berlaku kalau <code>create()</code> sudah diberi nilai eksplisit atau field punya default.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L208-L233">[14]</a></sup></p>
+<pre><code>under_warranty = fields.Boolean(compute='_compute_under_warranty', store=True, readonly=False)
+
+@api.depends('warranty_end', 'date_request')
+def _compute_under_warranty(self):
+    for rec in self:
+        rec.under_warranty = bool(rec.warranty_end and rec.date_request
+                                  and rec.date_request &lt;= rec.warranty_end)</code></pre>
+<table>
+  <thead><tr><th></th><th>default</th><th><code>@api.onchange</code></th><th>compute <code>store=True, readonly=False</code></th></tr></thead>
+  <tbody>
+    <tr><td>Kapan jalan</td><td>sekali, saat create</td><td>hanya di form saat field diubah</td><td>setiap dependensi berubah, dari mana pun</td></tr>
+    <tr><td>Boleh ditimpa user</td><td>ya</td><td>ya</td><td>ya, sampai dependensi berubah lagi</td></tr>
+    <tr><td>Cocok untuk</td><td>nilai awal</td><td>peringatan lunak di form</td><td>nilai turunan yang bisa dikoreksi</td></tr>
+  </tbody>
+</table>
+
+<section class="exercise">
+  <h2>Latihan 1 — Default</h2>
+  <div class="quiz" data-bank-lesson="0014" data-bank-topic="logic-default" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Onchange vs compute</h2>
+  <div class="quiz" data-bank-lesson="0014" data-bank-topic="logic-onchange-vs-compute" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Memindahkan onchange ke compute</h2>
+  <p>Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Kode warisan mengisi <code>under_warranty</code> lewat <code>@api.onchange('purchase_date')</code>. Permintaan yang dibuat lewat import tidak pernah bergaransi. Jelaskan penyebabnya dan cara memperbaikinya tanpa mencabut hak admin mencentang manual." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Onchange hanya dipanggil form view saat field diubah; import, RPC, dan <code>create()</code> dari kode tidak memicunya, jadi <code>under_warranty</code> tetap kosong. Perbaikannya compute: <code>compute='_compute_under_warranty'</code> dengan <code>@api.depends('warranty_end', 'date_request')</code>, <code>store=True</code> supaya bisa dicari, dan <code>readonly=False</code> supaya admin tetap bisa mencentang manual. Method loop atas <code>self</code>. Onchange lama dihapus; kalau perlu, onchange dipertahankan hanya untuk peringatan."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>onchange hanya jalan di form view?</li>
+      <li>import/RPC/<code>create()</code> dari kode tidak memicu onchange?</li>
+      <li>ganti dengan field compute plus <code>@api.depends</code>?</li>
+      <li><code>store=True</code>?</li>
+      <li><code>readonly=False</code> supaya tetap bisa ditimpa?</li>
+      <li>onchange tersisa hanya untuk peringatan (atau dihapus)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Urutan sumber default</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Field <code>priority</code> punya <code>default='0'</code>. Sebutkan dua cara membuat permintaan baru berprioritas mendesak secara default tanpa mengubah kode model, dan jelaskan urutan yang dipakai <code>default_get</code>." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Pertama, dari kode pemanggil: <code>with_context(default_priority='1')</code> sebelum <code>create</code>. Kedua, default tersimpan di <code>ir.default</code>, mis. diatur admin lewat mode developer. <code>default_get</code> memeriksa context <code>default_&lt;field&gt;</code> dulu, lalu <code>ir.default</code>, baru <code>default</code> di field. Nilai yang ditulis eksplisit di <code>create</code> selalu menang karena default hanya dipakai untuk field yang tidak diisi."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>with_context(default_priority='1')</code>?</li>
+      <li><code>ir.default</code>?</li>
+      <li>context diperiksa pertama?</li>
+      <li><code>ir.default</code> sebelum <code>default</code> field?</li>
+      <li>nilai eksplisit di <code>create</code> menang atas default?</li>
+      <li>default hanya untuk field yang tidak diisi?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Status garansi</h2>
+<p>Model: <a href="../lab/m04-logic-orm/sinar_service/models/service_request.py">models/service_request.py</a>, bagian "garansi" (<code>purchase_date</code>, <code>warranty_months</code>, <code>warranty_end</code>, <code>under_warranty</code>) dan <code>_onchange_purchase_date</code>. Snapshot sama dengan lesson 0013 (<code>m04-logic-orm</code>); kalau Anda belum meng-upgrade, jalankan <code>docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init</code>, lalu <code>docker compose exec odoo odoo shell -d sinar</code>.</p>
+<pre><code>cust = env['res.partner'].create({'name': "CV Terang", 'city': "Sidoarjo"})
+Req = env['sinar.service.request']
+a = Req.create({'subject': "Panel trip", 'partner_id': cust.id,
+                'purchase_date': '2026-03-01', 'labor_cost': 100000})
+a.date_request, a.warranty_end, a.under_warranty, a.cost
+b = Req.with_context(default_priority='1', default_warranty_months=6).create({
+    'subject': "Motor panas", 'partner_id': cust.id,
+    'purchase_date': '2026-03-01', 'labor_cost': 100000})
+b.priority, b.warranty_end, b.under_warranty, b.cost
+b.under_warranty = True                    # garansi goodwill: timpa manual
+b.cost
+b.purchase_date = '2026-03-02'             # dependensi berubah → dihitung ulang
+b.under_warranty, b.cost</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari kode lab dengan asumsi hari ini 17 Desember 2026 di zona waktu user)</p>
+<pre class="output"><code>(datetime.date(2026, 12, 17), datetime.date(2027, 3, 1), True, 0.0)
+('1', datetime.date(2026, 9, 1), False, 100000.0)
+0.0
+(False, 100000.0)</code></pre>
+<p><code>date_request</code> terisi dari <code>context_today</code>. <code>b</code> mendapat prioritas dan masa garansi dari context, bukan dari default field. Centang manual membuat <code>cost</code> nol karena <code>cost</code> bergantung pada <code>under_warranty</code>. Begitu <code>purchase_date</code> diubah, <code>warranty_end</code> dan <code>under_warranty</code> dihitung ulang dan centang manual hilang: itu harga compute yang bisa ditimpa. Onchange tidak terlihat di sini sama sekali, karena shell tidak lewat form. Perintah lain: <a href="../reference/setup-lab.html">reference setup-lab</a> · <a href="../reference/orm-cheatsheet.html">ORM cheatsheet</a>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 8</a>, bagian "Onchanges" dan "How to use them?". ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0015-constraint-dan-error.html">lesson 0015</a>: aturan yang tidak boleh dilanggar sama sekali, dengan <code>models.Constraint</code>, <code>@api.constrains</code>, dan pilihan antara <code>ValidationError</code> dan <code>UserError</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Logic ORM") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L41-L51">[1] Odoo 19.0 docs: ORM API, Models (default values)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L513-L516">[2] Odoo 19.0 source: fields.py, default statis dibungkus lambda</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L111-L135">[3] Odoo 19.0 source: fields_temporal.py, Date.today dan Date.context_today</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4617-L4625">[4] Odoo 19.0 source: BaseModel.create, docstring</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1271-L1312">[5] Odoo 19.0 source: BaseModel.default_get</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L189-L235">[6] Odoo 19.0 source: decorators.py, api.onchange</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L241-L265">[7] Odoo 19.0 docs: Server framework 101 ch. 8, Onchanges</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L889-L900">[8] Odoo 19.0 source: sale_order.py, _onchange_commitment_date</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L7015-L7016">[9] Odoo 19.0 source: BaseModel.onchange</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/web/models/models.py#L1989">[10] Odoo 19.0 source: addons/web, onchange</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L278-L300">[11] Odoo 19.0 docs: Server framework 101 ch. 8, How to use them?</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/form.py#L27-L36">[12] Odoo 19.0 source: odoo/tests/form.py, class Form</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L112-L126">[13] Odoo 19.0 source: sale_order.py, compute store=True readonly=False precompute=True</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L208-L233">[14] Odoo 19.0 source: fields.py, parameter precompute</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0013-compute-field.html" rel="prev">← 0013 · Compute field: @api.depends, store, inverse, search</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0015-constraint-dan-error.html" rel="next">0015 · models.Constraint, @api.constrains, ValidationError vs UserError →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0014.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

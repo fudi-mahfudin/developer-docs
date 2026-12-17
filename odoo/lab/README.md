@@ -16,7 +16,8 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 | `m01-python/` | skrip Python kecil untuk modul 1 (dijalankan dengan `python3` biasa, tanpa Odoo) |
 | `m02-setup/` | snapshot akhir modul 2: `sinar_service` terpasang, masih tanpa model |
 | `m03-orm-dasar/` | snapshot akhir modul 3: `sinar_service` dengan model `sinar.service.request`, `sinar.service.line`, `sinar.service.tag` (relasi ke `res.partner`, `product.product`, `res.users`); belum ada view dan ACL, jadi dibaca lewat `odoo shell` (lesson 0009–0012) |
-| `m04-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
+| `m04-logic-orm/` | snapshot akhir modul 4: `sinar_service` dengan compute biaya dan tenggat, status garansi, constraint SQL (`models.Constraint`, `models.UniqueIndex` nomor seri) dan Python, override `create`/`write` (nomor urut sementara `SRV/…`) dan `@api.ondelete`; masih tanpa view dan ACL (lesson 0013–0016) |
+| `m05-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
 | `kasus/<addon>/` | satu addon kecil per kasus nyata (modul 12) |
 | `capstone-brief.md`, `capstone-solusi/` | brief capstone dan contoh solusinya (terpisah, buka setelah mencoba sendiri) |
 

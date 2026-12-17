@@ -1,0 +1,72 @@
+// Soal lesson 0016 (track Odoo, modul Logic ORM): override create/write/unlink, @api.ondelete, context, with_context,
+// sudo, with_user, with_company. Sumber: docs 19.0 ORM API (Environment, Altering the environment);
+// odoo/orm/models.py, decorators.py, environments.py 19.0; addons/sale/models/sale_order.py. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "logic-override-crud": "Logic ORM: override create/write/unlink dan @api.ondelete",
+  "logic-context-env": "Logic ORM: context, with_context, sudo, with_user, with_company",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0016-01", lesson: "0016", topic: "logic-override-crud", type: "mc",
+    prompt: "Override <code>create</code> di 19.0 sebaiknya ditulis seperti apa?",
+    options: {
+      a: "<code>@api.model</code> lalu <code>def create(self, vals)</code> untuk satu dict",
+      b: "<code>def create(self, vals)</code> tanpa decorator dan tanpa <code>super()</code>",
+      c: "<code>@api.depends</code> lalu <code>def create(self, vals_list)</code> dengan memanggil <code>super()</code>",
+      d: "<code>@api.model_create_multi</code> lalu <code>def create(self, vals_list)</code> dengan memanggil <code>super()</code>",
+    },
+    answer: "d",
+    explain: "BaseModel.create (models.py 19.0) dibungkus @api.model_create_multi dan menerima list dict; decorator yang sama menerima satu dict untuk kompatibilitas. Override memanggil super().create(vals_list) dan mengembalikan record." },
+  { id: "0016-02", lesson: "0016", topic: "logic-context-env", type: "mc",
+    prompt: "Apa hasil <code>Req.with_context(default_priority='1')</code> terhadap <code>Req</code> sendiri?",
+    options: {
+      a: "Recordset baru dengan context gabungan; <code>Req</code> tidak berubah",
+      b: "Context <code>Req</code> diubah di tempat untuk sisa transaksi",
+      c: "Semua permintaan di database diubah menjadi prioritas mendesak",
+      d: "Error, karena context <code>frozendict</code> yang tidak bisa diganti",
+    },
+    answer: "a",
+    explain: "with_context (models.py 19.0) membangun dict context baru dan mengembalikan self.with_env(...), recordset baru. env.context adalah frozendict, makanya tidak diubah di tempat." },
+  { id: "0016-03", lesson: "0016", topic: "logic-override-crud", type: "mc",
+    prompt: "Kenapa permintaan selesai dijaga dengan <code>@api.ondelete(at_uninstall=False)</code>, bukan override <code>unlink()</code>?",
+    options: {
+      a: "Karena override <code>unlink</code> dilarang dan langsung memunculkan error",
+      b: "Karena method ondelete tidak dipanggil saat addon di-uninstall",
+      c: "Karena ondelete juga menghapus baris suku cadang otomatis",
+      d: "Karena unlink tidak memeriksa hak akses sama sekali",
+    },
+    answer: "b",
+    explain: "Docstring api.ondelete (decorators.py 19.0): override unlink yang melempar error juga jalan saat uninstall dan bisa meninggalkan data; at_uninstall=False membuat pemeriksaan dilewati saat uninstall." },
+  { id: "0016-04", lesson: "0016", topic: "logic-context-env", type: "mc",
+    prompt: "Apa yang dilakukan <code>records.sudo()</code>?",
+    options: {
+      a: "Mengganti user menjadi admin dan mencatatnya di log",
+      b: "Mengaktifkan multi-company untuk semua company milik user aktif",
+      c: "Melewati hak akses tanpa mengganti user, menembus rule",
+      d: "Menyimpan perubahan langsung ke database PostgreSQL tanpa transaksi",
+    },
+    answer: "c",
+    explain: "Docstring sudo (models.py 19.0): mode superuser tidak mengubah user, hanya melewati pemeriksaan hak akses, dan bisa melintasi batas record rule (mis. antar-company)." },
+  { id: "0016-oral-1", lesson: "0016", topic: "logic-override-crud", type: "oral",
+    prompt: "\"Tulis kode: tambahkan field <code>date_done</code> dan override <code>write</code> supaya saat <code>state</code> berubah menjadi <code>'done'</code>, <code>date_done</code> diisi hari ini (zona waktu user) kalau pemanggil tidak mengisinya sendiri.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "date_done = fields.Date(string=\"Tanggal selesai\", copy=False)\n\ndef write(self, vals):\n    if vals.get('state') == 'done' and 'date_done' not in vals:\n        vals = dict(vals, date_done=fields.Date.context_today(self))\n    return super().write(vals)\n\nOverride memeriksa vals sebelum super(); write berlaku untuk semua record di self, jadi satu nilai untuk semuanya cukup. Dict baru supaya dict pemanggil tidak berubah, context_today agar tanggal sesuai zona waktu user, nilai dari pemanggil dihormati, dan hasil super().write(vals) dikembalikan. copy=False supaya duplikat tidak membawa tanggal selesai.",
+    checklist: [
+      "cek vals.get('state') == 'done' sebelum super()",
+      "tidak menimpa date_done yang diisi pemanggil",
+      "dict baru (dict(vals, …)), bukan mengubah milik pemanggil",
+      "fields.Date.context_today(self)",
+      "return super().write(vals)",
+      "write berlaku untuk semua record di self",
+    ] },
+  { id: "0016-oral-2", lesson: "0016", topic: "logic-context-env", type: "oral",
+    prompt: "\"Jelaskan beda <code>with_context</code>, <code>sudo()</code>, <code>with_user()</code>, dan <code>with_company()</code>, dan satu risiko <code>sudo()</code>.\" (90 detik)",
+    sample: "Semuanya mengembalikan recordset baru dengan environment lain; recordset asal tidak berubah. with_context menggabungkan kunci context baru, mis. default_priority. sudo() menyalakan mode superuser: user tetap sama tetapi pemeriksaan hak akses dilewati. with_user() berganti user tanpa superuser. with_company() menaruh company di depan allowed_company_ids, jadi env.company berganti. Risiko sudo(): melintasi record rule, misalnya mencampur data antar-company.",
+    checklist: [
+      "semuanya mengembalikan recordset baru",
+      "with_context menggabungkan kunci context",
+      "sudo() melewati hak akses tanpa mengganti user",
+      "with_user() ganti user tanpa superuser",
+      "with_company() lewat allowed_company_ids / env.company",
+      "risiko sudo() melintasi record rule / company",
+    ] },
+]);

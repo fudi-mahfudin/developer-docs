@@ -163,3 +163,53 @@ API domain sejak 18.1 (`from odoo.fields import Domain`): `Domain(field, op, val
 
 **`search_count` / `_read_group`**:
 `search_count(domain)` mengembalikan `int`. `_read_group(domain, groupby, aggregates)` mengelompokkan di database dan mengembalikan list tuple (groupby lalu agregat, mis. `'__count'`, `'cost:sum'`); pengganti `read_group` yang deprecated sejak 18.2 (lesson 0012).
+
+## Logic ORM
+
+Slug topik bank soal modul ini: `logic-compute-depends` (0013), `logic-store-inverse-search` (0013), `logic-default` (0014), `logic-onchange-vs-compute` (0014), `logic-constraint-sql` (0015), `logic-constrains-errors` (0015), `logic-override-crud` (0016), `logic-context-env` (0016).
+
+**Field compute / `@api.depends`**:
+Field yang nilainya dihitung method (`compute='_compute_x'`), bukan diisi dari luar. Method wajib mengisi nilai untuk setiap record di `self` (loop `for rec in self`), dan setiap field yang dibacanya didaftarkan di `@api.depends`, boleh dot path (`'line_ids.price_subtotal'`) (lesson 0013).
+
+**`store=True` (compute tersimpan)**:
+Compute yang nilainya disimpan di kolom sehingga bisa dicari dan dikelompokkan; dihitung ulang saat dependensi berubah. Default compute: tidak disimpan, readonly, tidak disalin `copy()` (lesson 0013).
+
+**`inverse`**:
+Method yang membuat field compute bisa ditulis: menurunkan kembali nilai dependensinya dari nilai yang ditulis (mis. tenggat → `sla_days`). Dipanggil saat record disimpan (lesson 0013).
+
+**`search` (pada field compute)**:
+Method `(operator, value)` yang menerjemahkan kondisi atas compute tak tersimpan menjadi domain atas field tersimpan. Mengembalikan `NotImplemented` untuk operator yang tidak didukung (lesson 0013).
+
+**Default / `default_get`**:
+Nilai awal field saat `create` tidak mengisinya: nilai statis atau fungsi yang dipanggil dengan record (`default=fields.Date.context_today`, `default=lambda self: self.env.user`). `default_get` mencari berurutan: context `default_<field>`, `ir.default`, lalu `default` field (lesson 0014).
+_Avoid_: `default=fields.Date.today()` dengan tanda kurung (dievaluasi sekali saat server start)
+
+**`@api.onchange`**:
+Method yang dipanggil form view saat field tertentu diubah, atas pseudo-record yang belum disimpan; boleh mengubah field lain atau mengembalikan `{'warning': …}`. Tidak jalan untuk `create()` dari kode, import, atau RPC (lesson 0014).
+_Avoid_: onchange untuk logika bisnis (pakai compute atau constraint)
+
+**Compute yang bisa ditimpa (`store=True, readonly=False`)**:
+Compute tersimpan yang boleh diubah user; nilainya dihitung ulang saat dependensi berubah. Pengganti onchange "isi otomatis tapi bisa dikoreksi", sering dengan `precompute=True` di addon resmi (lesson 0014).
+
+**`models.Constraint` / `models.UniqueIndex`**:
+Constraint dan index SQL sebagai atribut model (sejak 18.1), nama atribut diawali `_`, nama di database `{_table}_{nama}`. `Constraint('CHECK(...)', pesan)` menjadi `ADD CONSTRAINT`; `UniqueIndex('(a, b) WHERE ...', pesan)` menjadi `CREATE UNIQUE INDEX`, termasuk index parsial (lesson 0015).
+_Avoid_: `_sql_constraints` (diabaikan di 19.0, hanya warning)
+
+**`@api.constrains`**:
+Decorator constraint Python: method dipanggil setelah `create`/`write` yang menyentuh field yang disebut, loop atas `self`, dan melempar `ValidationError` kalau aturan dilanggar. Nama bertitik tidak didukung (lesson 0015).
+
+**`ValidationError` vs `UserError`**:
+`ValidationError` (turunan `UserError`) untuk data yang melanggar invarian, biasanya dari `@api.constrains`; `UserError` untuk aksi yang tidak masuk akal pada keadaan record sekarang (tombol, `write`, `unlink`). Kegagalan constraint SQL di jalur RPC juga tampil sebagai `ValidationError` "The operation cannot be completed: …" (lesson 0015).
+
+**Override CRUD / `@api.model_create_multi`**:
+Method `create(self, vals_list)` (list dict, decorator `@api.model_create_multi`), `write(self, vals)`, atau penjaga hapus yang memanggil `super()` supaya kode standar dan addon lain tetap jalan. `create`: ubah dict sebelum `super()`, kerjakan record sesudahnya, lalu `return` record (lesson 0016).
+
+**`@api.ondelete`**:
+Decorator method penjaga hapus, dipanggil `unlink()` sebelum menghapus; dengan `at_uninstall=False` dilewati saat addon di-uninstall. Konvensi nama `_unlink_if_*` / `_unlink_except_*` (lesson 0016).
+_Avoid_: override `unlink()` hanya untuk menolak hapus
+
+**Context / `with_context`**:
+`env.context` adalah `frozendict` metadata (mis. `lang`, `tz`, `default_<field>`, `allowed_company_ids`). `with_context(**kunci)` mengembalikan recordset baru dengan context gabungan; recordset asal tidak berubah (lesson 0016).
+
+**`sudo` / `with_user` / `with_company`**:
+`sudo()` = mode superuser (`env.su`), melewati hak akses tanpa mengganti user dan bisa menembus record rule. `with_user(user)` = jalan sebagai user lain tanpa superuser. `with_company(company)` = company di depan `allowed_company_ids`, sehingga `env.company` berganti (lesson 0016).

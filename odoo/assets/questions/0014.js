@@ -1,0 +1,72 @@
+// Soal lesson 0014 (track Odoo, modul Logic ORM): default nilai/fungsi, default_get, @api.onchange vs compute.
+// Sumber: docs 19.0 ORM API (Models), Server framework 101 ch. 8; odoo/orm/fields.py, fields_temporal.py,
+// models.py (default_get), decorators.py (onchange) 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "logic-default": "Logic ORM: default dan default_get",
+  "logic-onchange-vs-compute": "Logic ORM: @api.onchange vs compute",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0014-01", lesson: "0014", topic: "logic-default", type: "mc",
+    prompt: "Kenapa <code>default=fields.Date.today()</code> (dengan tanda kurung) membuat semua permintaan bertanggal sama?",
+    options: {
+      a: "Karena Date.today selalu mengembalikan tanggal 1 Januari saja",
+      b: "Karena default Date hanya dipakai untuk record pertama",
+      c: "Karena ORM menyimpan default di cache setiap hari",
+      d: "Karena fungsi dipanggil sekali saat kelas dibaca server",
+    },
+    answer: "d",
+    explain: "Tanda kurung memanggil fungsi saat badan kelas dieksekusi (server start); default yang diteruskan adalah hasilnya, satu tanggal tetap. Teruskan fungsinya: default=fields.Date.context_today." },
+  { id: "0014-02", lesson: "0014", topic: "logic-onchange-vs-compute", type: "mc",
+    prompt: "Permintaan dibuat lewat import CSV. Mana yang <em>tidak</em> dijalankan untuk record itu?",
+    options: {
+      a: "Method <code>@api.onchange</code> milik field yang diimpor",
+      b: "Default field yang absen di CSV",
+      c: "Compute tersimpan yang dependensinya ikut diimpor",
+      d: "Constraint <code>@api.constrains</code> atas field yang diimpor",
+    },
+    answer: "a",
+    explain: "Onchange hanya dipicu form view (tutorial 19.0 ch. 8: \"onchanges are not automatically triggered when creating a record programmatically\"). Default, compute, dan constraint jalan di create() dari mana pun." },
+  { id: "0014-03", lesson: "0014", topic: "logic-default", type: "mc",
+    prompt: "Field <code>priority</code> punya <code>default='0'</code>, admin menyimpan <code>ir.default</code> <code>'1'</code>, dan kode memanggil <code>with_context(default_priority='0').create({...})</code> tanpa priority. Hasilnya?",
+    options: {
+      a: "<code>'1'</code>, karena <code>ir.default</code> menang atas semuanya",
+      b: "<code>'0'</code>, karena context <code>default_priority</code> diperiksa pertama",
+      c: "<code>'0'</code>, karena default field selalu menang",
+      d: "Error, karena dua sumber default bentrok",
+    },
+    answer: "b",
+    explain: "default_get (odoo/orm/models.py 19.0) memeriksa berurutan: context default_<field>, ir.default, lalu field.default. Di sini context memberi '0'." },
+  { id: "0014-04", lesson: "0014", topic: "logic-onchange-vs-compute", type: "mc",
+    prompt: "Anda ingin <code>under_warranty</code> terisi otomatis dari tanggal beli, berlaku juga untuk import, tetapi admin tetap bisa mencentangnya manual. Deklarasi mana yang tepat?",
+    options: {
+      a: "<code>@api.onchange('purchase_date')</code> yang mengisi field Boolean biasa",
+      b: "Default <code>lambda</code> pembaca <code>purchase_date</code> saat create",
+      c: "Compute dengan <code>store=True</code> dan juga <code>readonly=False</code>",
+      d: "Compute tak tersimpan dengan <code>inverse</code> tanggal",
+    },
+    answer: "c",
+    explain: "Compute tersimpan yang tidak readonly jalan dari mana pun dan boleh ditimpa user (pola Sales: store=True, readonly=False, precompute=True). Onchange tidak jalan saat import; default lambda tidak melihat nilai lain di vals." },
+  { id: "0014-oral-1", lesson: "0014", topic: "logic-onchange-vs-compute", type: "oral",
+    prompt: "\"Kode warisan mengisi <code>under_warranty</code> lewat <code>@api.onchange('purchase_date')</code>. Permintaan yang dibuat lewat import tidak pernah bergaransi. Jelaskan penyebabnya dan cara memperbaikinya tanpa mencabut hak admin mencentang manual.\" (90 detik)",
+    sample: "Onchange hanya dipanggil form view saat field diubah; import, RPC, dan create() dari kode tidak memicunya, jadi under_warranty tetap kosong. Perbaikannya compute: compute='_compute_under_warranty' dengan @api.depends('warranty_end', 'date_request'), store=True supaya bisa dicari, dan readonly=False supaya admin tetap bisa mencentang manual. Method loop atas self. Onchange lama dihapus; kalau perlu, onchange dipertahankan hanya untuk peringatan.",
+    checklist: [
+      "onchange hanya jalan di form view",
+      "import/RPC/create() dari kode tidak memicu onchange",
+      "ganti dengan field compute plus @api.depends",
+      "store=True",
+      "readonly=False supaya tetap bisa ditimpa",
+      "onchange tersisa hanya untuk peringatan (atau dihapus)",
+    ] },
+  { id: "0014-oral-2", lesson: "0014", topic: "logic-default", type: "oral",
+    prompt: "\"Field <code>priority</code> punya <code>default='0'</code>. Sebutkan dua cara membuat permintaan baru berprioritas mendesak secara default tanpa mengubah kode model, dan jelaskan urutan yang dipakai <code>default_get</code>.\" (90 detik)",
+    sample: "Pertama, dari kode pemanggil: with_context(default_priority='1') sebelum create. Kedua, default tersimpan di ir.default, mis. diatur admin lewat mode developer. default_get memeriksa context default_<field> dulu, lalu ir.default, baru default di field. Nilai yang ditulis eksplisit di create selalu menang karena default hanya dipakai untuk field yang tidak diisi.",
+    checklist: [
+      "with_context(default_priority='1')",
+      "ir.default",
+      "context diperiksa pertama",
+      "ir.default sebelum default field",
+      "nilai eksplisit di create menang atas default",
+      "default hanya untuk field yang tidak diisi",
+    ] },
+]);

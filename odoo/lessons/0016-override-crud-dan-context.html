@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0016 · Override create/write/unlink, context, with_context, sudo, with_company</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0016 · Odoo · Modul Logic ORM · ±20 menit + lab baca</div>
+  <h1>Override create/write/unlink, context, with_context, sudo, with_company</h1>
+  <p class="subtitle">Kadang compute dan constraint tidak cukup: permintaan servis butuh nomor urut saat dibuat, nomor seri perlu dirapikan sebelum disimpan, dan permintaan selesai tidak boleh dihapus. Lesson ini meng-override CRUD dengan <code>super()</code>, lalu membahas environment yang dibawa setiap recordset.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa meng-override <code>create</code> (dengan <code>@api.model_create_multi</code>) dan <code>write</code> tanpa memutus rantai <code>super()</code>, menjaga penghapusan dengan <code>@api.ondelete</code>, membaca dan mengubah context dengan <code>with_context</code>, serta tahu apa yang diubah <code>sudo()</code>, <code>with_user()</code>, dan <code>with_company()</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0015-constraint-dan-error.html">lesson 0015</a>: lab memperlihatkan nomor <code>SRV/…</code> tanpa menjelaskannya. Nomor itu dibuat oleh override <code>create</code> di lesson ini. Pola <code>super()</code> kooperatif sudah Anda kenal dari lesson 0002.</p>
+
+<h2>1. Override <code>create</code></h2>
+<p><code>create</code> di 19.0 menerima <strong>list dict</strong> (<code>vals_list</code>) dan dibungkus <code>@api.model_create_multi</code>, yang juga menerima satu dict dan mengubahnya menjadi list.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4616-L4640">[1]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357-L372">[2]</a></sup> Override Anda memakai decorator yang sama dan bekerja di dua tempat: <em>sebelum</em> <code>super()</code> mengubah dict nilai, <em>sesudah</em> <code>super()</code> bekerja dengan record yang sudah punya id.</p>
+<pre><code>@api.model_create_multi
+def create(self, vals_list):
+    for vals in vals_list:                          # sebelum super(): ubah dict
+        if vals.get('serial_number'):
+            vals['serial_number'] = vals['serial_number'].strip().upper()
+    records = super().create(vals_list)
+    for rec in records:                             # sesudah super(): record sudah ada
+        if rec.name == NEW_NAME:                    # NEW_NAME = "Baru", default field name
+            rec.name = "SRV/%05d" % rec.id
+    return records                                  # jangan lupa mengembalikan record</code></pre>
+<p>Sales melakukan hal serupa sebelum <code>super()</code>: kalau <code>name</code> masih "New", ia mengambil nomor dari <code>ir.sequence</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[3]</a></sup> Lab memakai nomor dari <code>id</code> sebagai <strong>nomor urut sementara</strong>: unik tanpa query tambahan, tetapi tidak bisa direset per tahun dan bisa melompat. <code>ir.sequence</code> menggantikannya di modul Workflow &amp; integrasi. Kenapa bukan field compute dari <code>id</code>? <code>@api.depends</code> menolak dependensi ke <code>id</code> (lesson 0013).</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> nomor sementara pertama yang ditulis tim adalah <code>"SRV/%05d" % (self.search_count([]) + 1)</code> sebelum <code>super()</code>. Saat dua admin menyimpan permintaan pada detik yang sama, keduanya menghitung jumlah yang sama dan mendapat nomor kembar; setelah ada yang dihapus, nomor lama terpakai ulang. Nomor dari <code>id</code> (atau <code>ir.sequence</code>) tidak punya masalah itu. Kesalahan kedua yang sering terlihat: override lupa <code>return records</code>, sehingga pemanggil menerima <code>None</code>.
+</aside>
+
+<h2>2. Override <code>write</code> dan menjaga <code>unlink</code></h2>
+<p><code>write(vals)</code> berlaku untuk <em>semua</em> record di <code>self</code> sekaligus.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4340-L4346">[4]</a></sup> Pola resmi: periksa <code>vals</code>, tolak dengan <code>UserError</code> kalau perlu, lalu <code>return super().write(vals)</code>; Sales menolak mengganti pricelist pada order yang sudah dikonfirmasi dengan cara ini.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1055-L1058">[5]</a></sup> Kalau ingin mengubah nilai, buat dict baru (<code>dict(vals, …)</code>) supaya dict milik pemanggil tidak ikut berubah.</p>
+<pre><code>def write(self, vals):
+    if vals.get('serial_number'):
+        vals = dict(vals, serial_number=vals['serial_number'].strip().upper())
+    if 'partner_id' in vals and any(rec.state == 'done' for rec in self):
+        raise UserError(_("Pelanggan pada permintaan yang sudah selesai tidak bisa diganti."))
+    return super().write(vals)
+
+@api.ondelete(at_uninstall=False)
+def _unlink_except_done(self):
+    if any(rec.state == 'done' for rec in self):
+        raise UserError(_("Permintaan yang sudah selesai tidak bisa dihapus. Batalkan saja."))</code></pre>
+<p>Untuk penghapusan, docstring <code>@api.ondelete</code> menjelaskan kenapa ia lebih baik daripada override <code>unlink</code>: override yang melempar error juga jalan saat addon di-uninstall, sehingga data addon bisa tertinggal. Method <code>@api.ondelete(at_uninstall=False)</code> dilewati saat uninstall, dan konvensi namanya <code>_unlink_if_&lt;kondisi&gt;</code> atau <code>_unlink_except_&lt;kondisi&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L130-L186">[6]</a></sup> <code>unlink</code> memanggil method-method itu sebelum menghapus.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4200-L4215">[7]</a></sup> Sales memakai pola ini: <code>_unlink_except_draft_or_cancel</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1047-L1053">[8]</a></sup></p>
+
+<h2>3. Context dan <code>with_context</code></h2>
+<p>Setiap recordset membawa environment: cursor, user, context, dan mode superuser (<code>env.su</code>). <code>env.context</code> adalah <code>frozendict</code>, jadi tidak bisa diubah di tempat.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L40-L58">[9]</a></sup> Baca dengan <code>self.env.context.get('kunci')</code>. Untuk context lain, <code>with_context(**overrides)</code> mengembalikan recordset baru dengan context yang digabung; <code>with_context({}, key=…)</code> mengganti seluruhnya, tetapi <code>allowed_company_ids</code> tetap dibawa.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6040-L6074">[10]</a></sup> Kunci yang sering dipakai: <code>default_&lt;field&gt;</code> (lesson 0014), <code>lang</code>, <code>tz</code>, <code>active_test</code>.</p>
+<pre><code>urgent = Req.with_context(default_priority='1')     # recordset baru, Req tidak berubah
+urgent.env.context.get('default_priority')         # '1'
+Req.env.context.get('default_priority')            # None
+
+def action_print(self):                             # membaca context di method
+    if self.env.context.get('sinar_preview'):
+        ...</code></pre>
+
+<h2>4. <code>sudo</code>, <code>with_user</code>, <code>with_company</code></h2>
+<ul>
+  <li><strong><code>sudo()</code></strong>: recordset yang sama dengan mode superuser, melewati pemeriksaan hak akses; user-nya tidak berubah. Docstring-nya memperingatkan bahwa <code>sudo</code> bisa melintasi record rule, misalnya mencampur data antar-company.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5972-L5997">[11]</a></sup></li>
+  <li><strong><code>with_user(user)</code></strong>: menjalankan sebagai user lain, <em>tanpa</em> superuser (kecuali user itu superuser).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5999-L6007">[12]</a></sup></li>
+  <li><strong><code>with_company(company)</code></strong>: menaruh company itu di depan <code>allowed_company_ids</code> di context, sehingga <code>env.company</code> menjadi company tersebut.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6009-L6037">[13]</a></sup> <code>env.company</code> sendiri dibaca dari <code>allowed_company_ids</code>, atau company utama user kalau kosong.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L215-L243">[14]</a></sup> Sales memanggil <code>order.with_company(order.company_id)</code> sebelum menghitung nilai yang bergantung pada company.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L380-L395">[15]</a></sup></li>
+</ul>
+<p>Ketiganya, seperti <code>with_context</code>, mengembalikan recordset baru; recordset asal tidak berubah.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L716-L731">[16]</a></sup> Jebakan <code>sudo</code> dan record rule multi-company dibahas lagi di modul Security.</p>
+
+<aside class="note">
+  <strong>Di versi ≤ 17:</strong> kode lama membaca <code>self._context</code>, <code>self._cr</code>, dan <code>self._uid</code>. Di 19.0 ketiganya masih ada, tetapi dibungkus <code>@api.deprecated("Deprecated since 19.0, use self.env.context directly")</code> (dan pesan serupa untuk <code>cr</code>/<code>uid</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5930-L5943">[17]</a></sup> Kode lama juga memakai kunci context <code>force_company</code>; di 19.0 <code>with_context</code> memberi <code>DeprecationWarning</code> "Since 19.0, context key 'force_company' is no longer supported. Use with_company(company) instead."<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6058-L6063">[18]</a></sup>
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Override CRUD</h2>
+  <div class="quiz" data-bank-lesson="0016" data-bank-topic="logic-override-crud" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Context dan environment</h2>
+  <div class="quiz" data-bank-lesson="0016" data-bank-topic="logic-context-env" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: catat tanggal selesai</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Tulis kode: tambahkan field <code>date_done</code> dan override <code>write</code> supaya saat <code>state</code> berubah menjadi <code>'done'</code>, <code>date_done</code> diisi hari ini (zona waktu user) kalau pemanggil tidak mengisinya sendiri." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>date_done = fields.Date(string="Tanggal selesai", copy=False)
+
+def write(self, vals):
+    if vals.get('state') == 'done' and 'date_done' not in vals:
+        vals = dict(vals, date_done=fields.Date.context_today(self))
+    return super().write(vals)</code></pre>
+    <p>"Override memeriksa <code>vals</code> sebelum <code>super()</code>; <code>write</code> berlaku untuk semua record di <code>self</code>, jadi satu nilai untuk semuanya cukup. Saya membuat dict baru supaya dict pemanggil tidak berubah, memakai <code>context_today</code> agar tanggal sesuai zona waktu user, menghormati nilai yang diisi pemanggil, dan mengembalikan hasil <code>super().write(vals)</code>. <code>copy=False</code> supaya duplikat tidak membawa tanggal selesai."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>cek <code>vals.get('state') == 'done'</code> sebelum <code>super()</code>?</li>
+      <li>tidak menimpa <code>date_done</code> yang diisi pemanggil?</li>
+      <li>dict baru (<code>dict(vals, …)</code>), bukan mengubah milik pemanggil?</li>
+      <li><code>fields.Date.context_today(self)</code>?</li>
+      <li><code>return super().write(vals)</code>?</li>
+      <li><code>write</code> berlaku untuk semua record di <code>self</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Environment dalam satu kalimat masing-masing</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan beda <code>with_context</code>, <code>sudo()</code>, <code>with_user()</code>, dan <code>with_company()</code>, dan satu risiko <code>sudo()</code>." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Semuanya mengembalikan recordset baru dengan environment lain; recordset asal tidak berubah. <code>with_context</code> menggabungkan kunci context baru, mis. <code>default_priority</code>. <code>sudo()</code> menyalakan mode superuser: user tetap sama tetapi pemeriksaan hak akses dilewati. <code>with_user()</code> berganti user tanpa superuser. <code>with_company()</code> menaruh company di depan <code>allowed_company_ids</code>, jadi <code>env.company</code> berganti. Risiko <code>sudo()</code>: melintasi record rule, misalnya mencampur data antar-company."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>semuanya mengembalikan recordset baru?</li>
+      <li><code>with_context</code> menggabungkan kunci context?</li>
+      <li><code>sudo()</code> melewati hak akses tanpa mengganti user?</li>
+      <li><code>with_user()</code> ganti user tanpa superuser?</li>
+      <li><code>with_company()</code> lewat <code>allowed_company_ids</code> / <code>env.company</code>?</li>
+      <li>risiko <code>sudo()</code> melintasi record rule / company?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Nomor urut, penjaga hapus, dan environment</h2>
+<p>Model: <a href="../lab/m04-logic-orm/sinar_service/models/service_request.py">models/service_request.py</a>, bagian "override CRUD" dan field <code>name</code>. Ini akhir modul Logic ORM: snapshot <code>m04-logic-orm</code> lengkap (bandingkan dengan <code>diff -ru m03-orm-dasar m04-logic-orm</code>). Jalankan di <code>docker compose exec odoo odoo shell -d sinar</code> setelah upgrade (<code>-u sinar_service</code>, lihat lesson 0013).</p>
+<pre><code>Req = env['sinar.service.request']
+cust = env['res.partner'].create({'name': "Toko Cahaya"})
+reqs = Req.create([{'subject': "Lampu kedip", 'partner_id': cust.id, 'serial_number': ' lk-77 '},
+                   {'subject': "Saklar longgar", 'partner_id': cust.id}])
+[(r.name == "SRV/%05d" % r.id, r.serial_number) for r in reqs]
+urgent = Req.with_context(default_priority='1').create({'subject': "Panel terbakar", 'partner_id': cust.id})
+urgent.priority, Req.env.context.get('default_priority')
+reqs[0].write({'state': 'done'})
+for action in (reqs[0].unlink, lambda: reqs[0].write({'partner_id': env.user.partner_id.id})):
+    try:
+        action()
+    except Exception as e:
+        print(type(e).__name__, e)
+env.su, Req.sudo().env.su, env.uid
+env.company == Req.with_company(env.company).env.company</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Diturunkan dari kode lab dan dari <code>odoo/cli/shell.py</code>: shell berjalan sebagai <code>SUPERUSER_ID</code> = 1)</p>
+<pre class="output"><code>[(True, 'LK-77'), (True, False)]
+('1', None)
+UserError Permintaan yang sudah selesai tidak bisa dihapus. Batalkan saja.
+UserError Pelanggan pada permintaan yang sudah selesai tidak bisa diganti.
+(True, True, 1)
+True</code></pre>
+<p>Nomor seri dirapikan <em>sebelum</em> <code>super()</code>, nomor <code>SRV/…</code> diisi <em>sesudahnya</em>. <code>with_context</code> tidak mengubah <code>Req</code>. Shell membuat environment dengan <code>SUPERUSER_ID</code> (user teknis nomor 1, bukan user <code>admin</code> nomor 2)<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/res_users_data.xml#L4-L21">[20]</a></sup>, jadi <code>env.su</code> sudah <code>True</code> dan <code>sudo()</code> tidak mengubah apa pun di sini; di kode yang dipanggil dari UI, <code>env.su</code> biasanya <code>False</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L130-L151">[19]</a></sup> Ringkasan API modul ini (decorator <code>api</code>, context, environment) ada di <a href="../reference/orm-cheatsheet.html">ORM cheatsheet</a>; perintah harian di <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst">Dokumentasi Odoo 19.0, ORM API</a>, bagian "Environment", "Altering the environment", dan "Common ORM methods". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0017-review-setup-orm.html">lesson 0017</a>: Review 2, yang menguji modul Setup &amp; anatomi addon dan ORM dasar. Modul Logic ORM ini diuji di Review 3 (0025), setelah jeda satu modul.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Logic ORM") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4616-L4640">[1] Odoo 19.0 source: BaseModel.create</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357-L372">[2] Odoo 19.0 source: decorators.py, api.model_create_multi</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[3] Odoo 19.0 source: sale_order.py, create</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4340-L4346">[4] Odoo 19.0 source: BaseModel.write</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1055-L1058">[5] Odoo 19.0 source: sale_order.py, write</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L130-L186">[6] Odoo 19.0 source: decorators.py, api.ondelete</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4200-L4215">[7] Odoo 19.0 source: BaseModel.unlink</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1047-L1053">[8] Odoo 19.0 source: sale_order.py, _unlink_except_draft_or_cancel</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L40-L58">[9] Odoo 19.0 source: class Environment</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6040-L6074">[10] Odoo 19.0 source: BaseModel.with_context</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5972-L5997">[11] Odoo 19.0 source: BaseModel.sudo</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5999-L6007">[12] Odoo 19.0 source: BaseModel.with_user</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6009-L6037">[13] Odoo 19.0 source: BaseModel.with_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L215-L243">[14] Odoo 19.0 source: Environment.company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L380-L395">[15] Odoo 19.0 source: sale_order.py, with_company di compute</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L716-L731">[16] Odoo 19.0 docs: ORM API, Altering the environment</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5930-L5943">[17] Odoo 19.0 source: _cr/_uid/_context deprecated</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6058-L6063">[18] Odoo 19.0 source: with_context, force_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L130-L151">[19] Odoo 19.0 source: cli/shell.py, env superuser</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/res_users_data.xml#L4-L21">[20] Odoo 19.0 source: base/data/res_users_data.xml, user 1 dan user 2</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0015-constraint-dan-error.html" rel="prev">← 0015 · models.Constraint, @api.constrains, ValidationError vs UserError</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0017-review-setup-orm.html" rel="next">0017 · Review 2: Setup &amp; anatomi addon + ORM dasar →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0016.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

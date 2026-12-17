@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0013 · Compute field: @api.depends, store, inverse, search</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0013 · Odoo · Modul Logic ORM · ±20 menit + lab baca</div>
+  <h1>Compute field: @api.depends, store, inverse, search</h1>
+  <p class="subtitle">Sampai modul 3, setiap field diisi dari luar. Mulai sekarang model ikut berpikir: biaya permintaan servis dihitung dari suku cadang dan jasa, tenggat dihitung dari SLA, dan status "terlambat" bisa dicari walau tidak disimpan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis field compute dengan <code>@api.depends</code> yang lengkap, memutuskan kapan perlu <code>store=True</code>, membuat compute bisa ditulis balik dengan <code>inverse</code>, dan membuat compute tak tersimpan bisa dipakai di domain dengan <code>search</code>.
+</div>
+
+<p>Sebelumnya, di <a href="0012-domain-dan-read-group.html">lesson 0012</a>: domain dan <code>_read_group</code> atas field yang tersimpan. Di snapshot modul 3, <code>cost</code> masih diisi tangan. Di lesson ini <code>cost</code> menjadi hasil hitungan.</p>
+
+<h2>1. <code>compute</code> dan <code>@api.depends</code></h2>
+<p>Field compute dideklarasikan dengan <code>compute='_nama_method'</code>. Method itu <strong>wajib mengisi nilai field</strong> untuk setiap record di <code>self</code>, dan field lain yang dibacanya didaftarkan di <code>@api.depends</code>. Dependensi boleh berupa dot path melewati relasi, mis. <code>'line_ids.value'</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L235-L257">[1]</a></sup> ORM memakai daftar itu untuk tahu kapan menghitung ulang: setiap kali salah satu dependensi berubah.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L41-L63">[2]</a></sup></p>
+<pre><code>from odoo import api, fields, models
+
+class ServiceLine(models.Model):
+    _name = 'sinar.service.line'
+    # ... field lain dari lesson 0010 ...
+    price_subtotal = fields.Float(compute='_compute_price_subtotal', store=True)
+
+    @api.depends('quantity', 'price_unit')
+    def _compute_price_subtotal(self):
+        for line in self:              # self bisa berisi banyak record
+            line.price_subtotal = line.quantity * line.price_unit</code></pre>
+<p>Tiga aturan yang sering dilanggar:</p>
+<ul>
+  <li><strong>Loop <code>for rec in self</code>.</strong> Compute dipanggil dalam batch, bukan per record. <code>self.price_subtotal = self.quantity * self.price_unit</code> gagal begitu <code>self</code> berisi lebih dari satu record: membaca <code>self.quantity</code> melempar <code>Expected singleton</code> (lesson 0011).</li>
+  <li><strong>Isi semua cabang.</strong> Kalau ada record yang tidak diberi nilai, field tak tersimpan yang readonly melempar <code>ValueError(f"Compute method failed to assign {missing_recs}.{self.name}")</code>; field tersimpan diam-diam diisi nilai kosong.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1753-L1760">[3]</a></sup></li>
+  <li><strong>Jangan bergantung pada <code>id</code>.</strong> <code>@api.depends</code> menolaknya dengan <code>NotImplementedError("Compute method cannot depend on field 'id'.")</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[4]</a></sup></li>
+</ul>
+<p>Rantai di lab: subtotal baris → <code>parts_cost</code> (bergantung pada <code>'line_ids.price_subtotal'</code>) → <code>cost</code> (bergantung pada <code>parts_cost</code>, <code>labor_cost</code>, <code>under_warranty</code>). Pola yang sama ada di Sales: <code>amount_total</code> tersimpan dan dihitung oleh <code>_compute_amounts</code> yang bergantung pada <code>'order_line.price_subtotal'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L513-L529">[5]</a></sup></p>
+<div class="flow">
+  <span class="box">line.quantity, price_unit</span><span class="arrow">→</span>
+  <span class="box">line.price_subtotal</span><span class="arrow">→</span>
+  <span class="box">parts_cost</span><span class="arrow">→</span>
+  <span class="box">cost (+ labor_cost, under_warranty)</span>
+</div>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> seorang developer menulis <code>@api.depends('line_ids')</code> untuk <code>parts_cost</code>. Menambah atau menghapus baris memperbarui total, tetapi mengubah harga satuan di baris yang sudah ada tidak: field <code>line_ids</code> sendiri tidak berubah, jadi ORM tidak tahu total perlu dihitung ulang. Angka di database salah tanpa error. Daftarkan field yang benar-benar dibaca: <code>'line_ids.price_subtotal'</code>.
+</aside>
+
+<h2>2. <code>store=True</code>: kapan disimpan</h2>
+<p>Default-nya field compute <strong>tidak disimpan</strong>: dihitung saat dibaca. <code>store=True</code> menyimpannya di kolom tabel, sehingga bisa dicari dan dikelompokkan (<code>search</code>, <code>_read_group</code>) seperti field biasa.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L258-L261">[6]</a></sup> Harganya: setiap perubahan dependensi memicu tulis ulang, dan compute yang bergantung pada compute lain bisa memicu banyak perhitungan berantai.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L186-L218">[7]</a></sup></p>
+<p>Default lain yang dipasang ORM untuk field compute: <code>store=False</code>, <code>compute_sudo</code> = nilai <code>store</code> (field tersimpan dihitung sebagai superuser), tidak disalin oleh <code>copy()</code>, dan <code>readonly</code> = <code>True</code> kecuali ada <code>inverse</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[8]</a></sup> Di lab, <code>cost</code> dan <code>parts_cost</code> disimpan karena dipakai di laporan <code>_read_group</code> per teknisi (lesson 0012).</p>
+
+<h2>3. <code>inverse</code>: compute yang bisa ditulis</h2>
+<p>Compute readonly secara default. Dengan <code>inverse='_nama_method'</code>, user atau kode boleh menulis field itu, dan method inverse menurunkan kembali nilai dependensinya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L273-L289">[9]</a></sup> Compute dipanggil setiap dependensi berubah; inverse dipanggil saat record disimpan.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L128-L163">[10]</a></sup> Contoh resmi: <code>product.product.lst_price</code> dihitung dari template dan inverse-nya <code>_set_product_lst_price</code> menulis balik ke <code>list_price</code> template.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L40-L43">[11]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L321-L328">[12]</a></sup></p>
+<pre><code>sla_days = fields.Integer(default=3)
+date_deadline = fields.Date(compute='_compute_date_deadline',
+                            inverse='_inverse_date_deadline', store=True)
+
+@api.depends('date_request', 'sla_days')
+def _compute_date_deadline(self):
+    for rec in self:
+        rec.date_deadline = rec.date_request and fields.Date.add(rec.date_request, days=rec.sla_days)
+
+def _inverse_date_deadline(self):
+    for rec in self:
+        if rec.date_request and rec.date_deadline:
+            rec.sla_days = (rec.date_deadline - rec.date_request).days</code></pre>
+<p>Admin bisa mengisi tenggat langsung (mis. pelanggan minta selesai Jumat), dan <code>sla_days</code> menyesuaikan. <code>fields.Date.add</code> adalah pembungkus <code>relativedelta</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L30-L33">[13]</a></sup></p>
+
+<h2>4. <code>search</code>: mencari compute yang tidak disimpan</h2>
+<p>Compute tak tersimpan tidak punya kolom, jadi tidak bisa dipakai di domain, kecuali Anda memberi <code>search='_nama_method'</code>. Method itu menerima <code>(operator, value)</code> dan mengembalikan domain pengganti.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L262-L271">[14]</a></sup> Di 19.0 domain sudah dioptimasi sebelum method dipanggil: <code>'='</code> menjadi <code>'in'</code>, dan kondisi Boolean menjadi operator <code>'in'</code>/<code>'not in'</code> dengan value <code>[True]</code>. Kalau operator tidak didukung, kembalikan <code>NotImplemented</code>; ORM bisa mencoba operator positif yang setara.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L144-L170">[15]</a></sup></p>
+<pre><code>is_overdue = fields.Boolean(compute='_compute_is_overdue', search='_search_is_overdue')
+
+def _search_is_overdue(self, operator, value):
+    if operator != 'in':                # 'not in' → ORM mencoba 'in' lalu menegasikan
+        return NotImplemented
+    today = fields.Date.context_today(self)
+    return Domain('state', 'in', ('draft', 'progress')) &amp; Domain('date_deadline', '&lt;', today)</code></pre>
+<p><code>is_overdue</code> sengaja tidak disimpan: nilainya berubah setiap hari tanpa ada field yang berubah, jadi nilai tersimpan akan basi. Sales memakai pola serupa: <code>_search_invoice_ids</code> mengembalikan <code>NotImplemented</code> untuk operator negatif.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L581-L583">[16]</a></sup></p>
+
+<section class="exercise">
+  <h2>Latihan 1 — compute dan @api.depends</h2>
+  <div class="quiz" data-bank-lesson="0013" data-bank-topic="logic-compute-depends" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — store, inverse, search</h2>
+  <div class="quiz" data-bank-lesson="0013" data-bank-topic="logic-store-inverse-search" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: total jam kerja</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0025.</p>
+  <blockquote>"Tulis kode: <code>sinar.service.line</code> punya field <code>hours</code> (Float). Tambahkan di <code>sinar.service.request</code> field <code>total_hours</code> yang menjumlahkan jam semua baris, bisa dipakai di <code>_read_group</code>, dan selalu benar saat jam di baris diubah." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>total_hours = fields.Float(compute='_compute_total_hours', store=True)
+
+@api.depends('line_ids.hours')
+def _compute_total_hours(self):
+    for rec in self:
+        rec.total_hours = sum(rec.line_ids.mapped('hours'))</code></pre>
+    <p>"<code>store=True</code> karena akan dikelompokkan di <code>_read_group</code>. Dependensinya dot path <code>line_ids.hours</code>, bukan hanya <code>line_ids</code>, supaya mengubah jam di baris yang ada juga memicu hitung ulang. Method loop atas <code>self</code> karena dipanggil dalam batch, dan setiap record diberi nilai; permintaan tanpa baris mendapat 0. Field ini readonly karena tidak ada inverse."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>compute=</code> menunjuk method compute?</li>
+      <li><code>store=True</code> supaya bisa dicari/dikelompokkan?</li>
+      <li><code>@api.depends('line_ids.hours')</code> dengan dot path?</li>
+      <li>loop <code>for rec in self</code>?</li>
+      <li>setiap record diberi nilai (termasuk 0)?</li>
+      <li>field readonly karena tanpa inverse?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Memilih store, inverse, atau search</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan kenapa <code>date_deadline</code> di lab disimpan dan punya inverse, sedangkan <code>is_overdue</code> tidak disimpan tapi punya method search." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>date_deadline</code> hanya berubah kalau <code>date_request</code> atau <code>sla_days</code> berubah, jadi aman disimpan dan bisa dicari langsung. Inverse dipasang supaya admin bisa mengetik tenggat; inverse menghitung balik <code>sla_days</code> saat disimpan. <code>is_overdue</code> bergantung pada tanggal hari ini, yang tidak memicu hitung ulang, jadi nilai tersimpan akan basi. Karena tidak punya kolom, ia butuh <code>search</code> yang menerjemahkan kondisi menjadi domain atas field tersimpan (<code>state</code>, <code>date_deadline</code>), dan mengembalikan <code>NotImplemented</code> untuk operator yang tidak didukung."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>dependensi <code>date_deadline</code> jelas, jadi aman disimpan?</li>
+      <li>inverse membuat compute bisa ditulis dan menghitung balik <code>sla_days</code>?</li>
+      <li>inverse jalan saat simpan, compute saat dependensi berubah?</li>
+      <li><code>is_overdue</code> bergantung pada hari ini, jadi nilai tersimpan basi?</li>
+      <li>compute tak tersimpan butuh <code>search</code> untuk dipakai di domain?</li>
+      <li>method search mengembalikan domain atau <code>NotImplemented</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Biaya dan tenggat yang menghitung sendiri</h2>
+<p>Snapshot baru: <code>m04-logic-orm</code>, salinan <code>m03-orm-dasar</code> plus logika modul ini. Model lengkap: <a href="../lab/m04-logic-orm/sinar_service/models/service_request.py">models/service_request.py</a> dan <a href="../lab/m04-logic-orm/sinar_service/models/service_line.py">models/service_line.py</a>; manifest naik ke <code>19.0.1.2.0</code> (<a href="../lab/m04-logic-orm/sinar_service/__manifest__.py">__manifest__.py</a>).</p>
+<ol>
+  <li>Di <code>odoo/lab/compose.yaml</code>, ganti bind mount ke <code>./m04-logic-orm:/mnt/extra-addons</code>.</li>
+  <li>Field baru dan compute tersimpan mengubah skema, jadi upgrade: <code>docker compose run --rm odoo -- -d sinar -u sinar_service --stop-after-init</code>, lalu <code>docker compose restart odoo</code>.</li>
+  <li>Buka <code>docker compose exec odoo odoo shell -d sinar</code>. Lab ini membuat data baru supaya tidak bergantung pada nilai <code>cost</code> lama dari modul 3.</li>
+</ol>
+<pre><code>from odoo.fields import Command
+cust = env['res.partner'].create({'name': "PT Maju Jaya", 'city': "Surabaya"})
+seal = env['product.product'].create({'name': "Seal pompa"})
+req = env['sinar.service.request'].create({
+    'subject': "Pompa bocor", 'partner_id': cust.id, 'labor_cost': 150000,
+    'date_request': '2026-12-01',
+    'line_ids': [Command.create({'product_id': seal.id, 'quantity': 2, 'price_unit': 25000})],
+})
+req.parts_cost, req.cost, req.date_deadline
+req.line_ids.price_unit = 30000            # ubah harga di baris yang sudah ada
+req.parts_cost, req.cost
+req.date_deadline = '2026-12-10'           # tulis compute → inverse
+req.sla_days
+env['sinar.service.request'].search([('is_overdue', '=', True)]).mapped('subject')</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Angka diturunkan dari kode lab dan data di atas; baris terakhir mengasumsikan hari ini sesudah 10 Desember 2026 dan tidak ada permintaan terbuka lain yang lewat tenggat)</p>
+<pre class="output"><code>(50000.0, 200000.0, datetime.date(2026, 12, 4))
+(60000.0, 210000.0)
+9
+['Pompa bocor']</code></pre>
+<p>Shell hanya menyediakan <code>env</code>, <code>self</code>, dan <code>odoo</code>, jadi <code>Command</code> diimpor dulu (lesson 0010).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L130-L151">[17]</a></sup> Menulis <code>req.date_deadline</code> memicu inverse, jadi <code>sla_days</code> menjadi 9 (1 → 10 Desember). Pencarian <code>('is_overdue', '=', True)</code> dinormalkan menjadi <code>'in'</code> lalu diterjemahkan <code>_search_is_overdue</code>. Ingat: shell di-rollback saat keluar kecuali <code>env.cr.commit()</code>. Perintah harian: <a href="../reference/setup-lab.html">reference setup-lab</a>; ringkasan API modul ini: <a href="../reference/orm-cheatsheet.html">ORM cheatsheet</a>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst">Dokumentasi Odoo 19.0, Server framework 101, Chapter 8: Computed Fields And Onchanges</a>, bagian "Computed Fields". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0014-default-dan-onchange.html">lesson 0014</a>: nilai default, dan kapan <code>@api.onchange</code> masih dipakai alih-alih compute, dengan status garansi sebagai contoh.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Logic ORM") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L235-L257">[1] Odoo 19.0 docs: ORM API, Computed Fields</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L41-L63">[2] Odoo 19.0 docs: Server framework 101 ch. 8, Dependencies</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L1753-L1760">[3] Odoo 19.0 source: fields.py, Compute method failed to assign</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[4] Odoo 19.0 source: decorators.py, api.depends</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L513-L529">[5] Odoo 19.0 source: sale_order.py, _compute_amounts</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L258-L261">[6] Odoo 19.0 docs: ORM API, compute dan store=True</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L186-L218">[7] Odoo 19.0 docs: Server framework 101 ch. 8, Additional Information (store, performa)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[8] Odoo 19.0 source: fields.py, default atribut field compute</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L273-L289">[9] Odoo 19.0 docs: ORM API, inverse</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/08_compute_onchange.rst#L128-L163">[10] Odoo 19.0 docs: Server framework 101 ch. 8, Inverse Function</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L40-L43">[11] Odoo 19.0 source: product_product.py, lst_price</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L321-L328">[12] Odoo 19.0 source: product_product.py, _set_product_lst_price</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L30-L33">[13] Odoo 19.0 source: fields_temporal.py, Date.add/subtract</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L262-L271">[14] Odoo 19.0 docs: ORM API, search pada field compute</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L144-L170">[15] Odoo 19.0 source: fields.py, parameter search</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L581-L583">[16] Odoo 19.0 source: sale_order.py, _search_invoice_ids</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L130-L151">[17] Odoo 19.0 source: cli/shell.py, variabel shell</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0012-domain-dan-read-group.html" rel="prev">← 0012 · Domain dan Domain API, dot path, search_count, _read_group</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0014-default-dan-onchange.html" rel="next">0014 · Default dan @api.onchange vs compute →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0013.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

@@ -19,6 +19,7 @@ const lessonFile = num => fs.readdirSync(path.join(ROOT, TRACK, "lessons")).find
 // sengaja dipertahankan supaya branch paralel tidak bentrok saat merge). `next` = review yang menerima topik lemah.
 const REVIEWS = [
   { num: "0008", title: "Review 1", sources: lessonRange(1, 4), prefixes: ["python-"], prev: "0007", next: "Review 2 (0017)" },
+  { num: "0017", title: "Review 2", sources: [...lessonRange(5, 7), ...lessonRange(9, 12)], prefixes: ["setup-", "orm-"], prev: "0016", next: "Review 3 (0025)" },
 
 ];
 
@@ -90,4 +91,13 @@ REVIEWS.forEach(({ num, title, sources, prefixes, prev, next }) => {
     const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
     assert.match(nav, new RegExp(`<a href="${prev}-[\\w-]+\\.html" rel="prev">`));
   });
+});
+
+// ADR 0001 aturan 5 + tiket 05: Review 2 juga menarik ulang topik Review 1 (lemah, atau acak kalau belum ada hasil)
+// lewat data-topics, dan menjelaskan pilihan itu di halaman.
+test("odoo review 0017 carries Review 1 topics in data-topics and explains why", () => {
+  const html = fs.readFileSync(path.join(ROOT, TRACK, "lessons", lessonFile("0017")), "utf8");
+  const topics = ((html.match(/<div class="review"[^>]*data-topics="([^"]*)"/) || [])[1] || "").split(",").filter(Boolean);
+  assert.ok(topics.length >= 2 && topics.every(t => t.startsWith("python-")), `data-topics 0017: ${topics}`);
+  assert.match(html, /Topik lemah Odoo 0008/);
 });

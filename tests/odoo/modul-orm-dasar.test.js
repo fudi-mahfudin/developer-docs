@@ -21,9 +21,9 @@ const LESSONS = {
   "0011": { file: "0011-recordset-dan-crud.html", topics: ["orm-crud-env", "orm-recordset-ops"] },
   "0012": { file: "0012-domain-dan-read-group.html", topics: ["orm-domain", "orm-count-read-group"] },
 };
-// 0009 datang dari Review 1 (0008); 0013 (modul Logic ORM) belum ada, jadi 0012 memakai slot disabled.
+// 0009 datang dari Review 1 (0008); 0012 lanjut ke 0013 (modul Logic ORM).
 const PREV_FILE = "0008-review-python.html";
-const NEXT_FILE = null;
+const NEXT_FILE = "0013-compute-field.html";
 const KEYWORDS = {
   "0009": ["models.Model", "_name", "_description", "_order", "_rec_name", "_table", "fields.Char", "fields.Text",
     "fields.Selection", "fields.Date", "fields.Boolean", "fields.Float", "fields.Integer", "required", "string",

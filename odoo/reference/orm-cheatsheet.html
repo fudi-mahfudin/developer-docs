@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · ORM cheatsheet Odoo 19.0</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body class="reference">
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+<div class="kicker">Reference · Odoo · ORM cheatsheet (versi awal)</div>
+<h1>ORM cheatsheet Odoo 19.0</h1>
+<p class="subtitle">Ringkasan satu halaman untuk recordset, domain, decorator <code>api</code>, dan context, dengan contoh dari <a href="../lab/m04-logic-orm/sinar_service/models/service_request.py">sinar.service.request</a> (snapshot <code>m04-logic-orm</code>). Penjelasannya ada di lesson <a href="../lessons/0011-recordset-dan-crud.html">0011</a> (recordset, CRUD), <a href="../lessons/0012-domain-dan-read-group.html">0012</a> (domain, <code>_read_group</code>), <a href="../lessons/0013-compute-field.html">0013</a> (compute), <a href="../lessons/0014-default-dan-onchange.html">0014</a> (default, onchange), <a href="../lessons/0015-constraint-dan-error.html">0015</a> (constraint), dan <a href="../lessons/0016-override-crud-dan-context.html">0016</a> (override CRUD, context). Versi awal: modul berikutnya menambah bagian view, security, dan test.</p>
+
+<h2>1. Recordset dan CRUD</h2>
+<table>
+  <thead><tr><th>Kode</th><th>Hasil</th></tr></thead>
+  <tbody>
+    <tr><td><code>env['sinar.service.request']</code></td><td>Recordset kosong model itu. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L105-L107">[1]</a></sup></td></tr>
+    <tr><td><code>Req.create([{...}, {...}])</code></td><td>Record baru; satu dict juga diterima. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4616-L4640">[2]</a></sup></td></tr>
+    <tr><td><code>Req.search(domain, offset=0, limit=None, order=None)</code> · <code>Req.search_count(domain)</code></td><td>Recordset sesuai <code>_order</code> · <code>int</code>. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1360-L1392">[3]</a></sup></td></tr>
+    <tr><td><code>Req.browse(ids)</code> · <code>.exists()</code></td><td>Bungkus id tanpa query · buang id yang sudah tidak ada. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5902-L5917">[4]</a></sup></td></tr>
+    <tr><td><code>reqs.write({...})</code> · <code>reqs.unlink()</code></td><td>Ubah/hapus semua record sekaligus. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4340-L4346">[5]</a></sup></td></tr>
+    <tr><td><code>rec.ensure_one()</code></td><td><code>ValueError("Expected singleton: %s")</code> kalau bukan tepat satu record. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5949-L5962">[6]</a></sup></td></tr>
+    <tr><td><code>reqs.mapped('partner_id')</code> · <code>reqs.filtered('under_warranty')</code> · <code>reqs.sorted('date_request', reverse=True)</code></td><td>Recordset/list nilai · subset (fungsi, nama field, atau <code>Domain</code>) · urutan baru. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6147-L6310">[7]</a></sup></td></tr>
+    <tr><td><code>a | b</code> · <code>a &amp; b</code> · <code>a - b</code> · <code>rec in reqs</code></td><td>Gabungan · irisan · selisih · keanggotaan. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6544-L6627">[8]</a></sup></td></tr>
+    <tr><td><code>Command.create(vals)</code>, <code>Command.link(id)</code>, <code>Command.set(ids)</code>, <code>Command.unlink(id)</code></td><td>Mengisi One2many/Many2many (<code>from odoo.fields import Command</code>). <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/commands.py#L11-L126">[9]</a></sup></td></tr>
+  </tbody>
+</table>
+
+<h2>2. Domain</h2>
+<table>
+  <thead><tr><th>Kode</th><th>Arti</th></tr></thead>
+  <tbody>
+    <tr><td><code>[('state', '=', 'draft'), ('priority', '=', '1')]</code></td><td>List kondisi: AND implisit. <code>'&amp;'</code>, <code>'|'</code>, <code>'!'</code> ditulis di depan (prefiks). <sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L894-L1027">[10]</a></sup></td></tr>
+    <tr><td><code>from odoo.fields import Domain</code> · <code>Domain('state', '!=', 'done') &amp; Domain('partner_id.city', '=', 'Surabaya')</code></td><td>Objek domain (sejak 18.1): <code>&amp;</code> <code>|</code> <code>~</code>, <code>Domain.AND/OR</code>, <code>Domain.TRUE/FALSE</code>; <code>list(domain)</code> kembali ke list. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/domains.py#L196-L335">[11]</a></sup></td></tr>
+    <tr><td><code>Domain('line_ids', 'any', Domain('product_id.name', 'ilike', 'seal'))</code></td><td>Minimal satu record relasi memenuhi sub-domain; dot path menelusuri relasi.</td></tr>
+    <tr><td><code>Domain('date_request', '&gt;=', 'today -30d')</code></td><td>Tanggal relatif (baru di 19.0), dihitung di zona waktu user. <sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1039-L1066">[12]</a></sup></td></tr>
+    <tr><td><code>Req._read_group(domain, groupby=['user_id'], aggregates=['__count', 'cost:sum'])</code></td><td>List tuple (groupby lalu agregat); pengganti <code>read_group</code> yang deprecated. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1867-L1910">[13]</a></sup></td></tr>
+  </tbody>
+</table>
+
+<h2>3. Decorator <code>api</code></h2>
+<p class="note">Daftar ekspor <code>odoo.api</code> 19.0: <code>autovacuum</code>, <code>constrains</code>, <code>depends</code>, <code>depends_context</code>, <code>deprecated</code>, <code>model</code>, <code>model_create_multi</code>, <code>onchange</code>, <code>ondelete</code>, <code>private</code>, <code>readonly</code>. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/api/__init__.py">[14]</a></sup></p>
+<table>
+  <thead><tr><th>Decorator</th><th>Dipakai untuk</th><th>Ingat</th></tr></thead>
+  <tbody>
+    <tr><td><code>@api.depends('line_ids.price_subtotal')</code></td><td>Method <code>compute=</code></td><td>Loop <code>for rec in self</code>, isi setiap record; dot path boleh, <code>id</code> tidak. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[15]</a></sup></td></tr>
+    <tr><td><code>@api.onchange('purchase_date')</code></td><td>Bantuan di form (pseudo-record)</td><td>Tidak jalan untuk <code>create()</code> dari kode; boleh return <code>{'warning': …}</code>; jangan CRUD. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L189-L235">[16]</a></sup></td></tr>
+    <tr><td><code>@api.constrains('purchase_date', 'date_request')</code></td><td>Constraint Python</td><td>Raise <code>ValidationError</code>; nama bertitik diabaikan; hanya jalan kalau field disebut di create/write. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L127">[17]</a></sup></td></tr>
+    <tr><td><code>@api.model_create_multi</code></td><td>Override <code>create(self, vals_list)</code></td><td>Ubah dict sebelum <code>super()</code>, kembalikan record. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357-L372">[18]</a></sup></td></tr>
+    <tr><td><code>@api.ondelete(at_uninstall=False)</code></td><td>Menolak hapus (<code>_unlink_except_*</code>)</td><td>Lebih aman daripada override <code>unlink</code>. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L130-L186">[19]</a></sup></td></tr>
+    <tr><td><code>@api.model</code></td><td>Method yang hanya butuh model, bukan isi <code>self</code></td><td>Kalau dipasang di <code>create</code>, dialihkan ke <code>model_create_multi</code>. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L313-L325">[20]</a></sup></td></tr>
+  </tbody>
+</table>
+<p>Atribut field compute: <code>compute=</code>, <code>store=True</code> (bisa dicari/dikelompokkan), <code>inverse=</code> (bisa ditulis), <code>search=</code> (method <code>(operator, value)</code> → domain atau <code>NotImplemented</code>), <code>readonly=False</code> (boleh ditimpa user), <code>precompute=True</code>. Default compute: tidak disimpan, readonly, tidak disalin. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[21]</a></sup> Constraint SQL: <code>_x = models.Constraint('CHECK(...)', pesan)</code> atau <code>models.UniqueIndex('(a, b) WHERE ...', pesan)</code>; <code>_sql_constraints</code> diabaikan di 19.0. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L79-L205">[22]</a></sup></p>
+
+<h2>4. Context dan environment</h2>
+<table>
+  <thead><tr><th>Kode</th><th>Hasil</th></tr></thead>
+  <tbody>
+    <tr><td><code>self.env.cr</code> · <code>self.env.uid</code> · <code>self.env.user</code> · <code>self.env.company</code> · <code>self.env.su</code></td><td>Cursor · id user · record user · company aktif (dari <code>allowed_company_ids</code>) · mode superuser. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L40-L243">[23]</a></sup></td></tr>
+    <tr><td><code>self.env.context.get('lang')</code></td><td>Context adalah <code>frozendict</code>: baca saja. <code>self._context</code> deprecated sejak 19.0. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5930-L5943">[24]</a></sup></td></tr>
+    <tr><td><code>Req.with_context(default_priority='1')</code></td><td>Recordset baru, context digabung; <code>default_&lt;field&gt;</code> dibaca <code>default_get</code> sebelum <code>ir.default</code> dan <code>default=</code>. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6040-L6074">[25]</a></sup></td></tr>
+    <tr><td><code>reqs.sudo()</code></td><td>Superuser: lewati hak akses, user tetap; bisa menembus record rule. <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5972-L5997">[26]</a></sup></td></tr>
+    <tr><td><code>reqs.with_user(user)</code> · <code>reqs.with_company(company)</code></td><td>User lain tanpa superuser · company di depan <code>allowed_company_ids</code> (ganti <code>force_company</code> lama). <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5999-L6037">[27]</a></sup></td></tr>
+  </tbody>
+</table>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L105-L107">[1] Odoo 19.0 source: Environment.__getitem__</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4616-L4640">[2] Odoo 19.0 source: BaseModel.create</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1360-L1392">[3] Odoo 19.0 source: search_count dan search</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5902-L5917">[4] Odoo 19.0 source: BaseModel.browse</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L4340-L4346">[5] Odoo 19.0 source: BaseModel.write</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5949-L5962">[6] Odoo 19.0 source: BaseModel.ensure_one</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6147-L6310">[7] Odoo 19.0 source: mapped, filtered, grouped, sorted</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6544-L6627">[8] Odoo 19.0 source: operator recordset</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/commands.py#L11-L126">[9] Odoo 19.0 source: class Command</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L894-L1027">[10] Odoo 19.0 docs: ORM API, Search domains</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/domains.py#L196-L335">[11] Odoo 19.0 source: class Domain</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/orm.rst#L1039-L1066">[12] Odoo 19.0 docs: ORM API, Dynamic time values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1867-L1910">[13] Odoo 19.0 source: BaseModel._read_group</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/api/__init__.py">[14] Odoo 19.0 source: odoo/api/__init__.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L248-L270">[15] Odoo 19.0 source: api.depends</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L189-L235">[16] Odoo 19.0 source: api.onchange</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L127">[17] Odoo 19.0 source: api.constrains</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357-L372">[18] Odoo 19.0 source: api.model_create_multi</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L130-L186">[19] Odoo 19.0 source: api.ondelete</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L313-L325">[20] Odoo 19.0 source: api.model</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields.py#L443-L451">[21] Odoo 19.0 source: fields.py, default field compute</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L79-L205">[22] Odoo 19.0 source: table_objects.py, Constraint/Index/UniqueIndex</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L40-L243">[23] Odoo 19.0 source: class Environment (cr, uid, su, context), user, company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5930-L5943">[24] Odoo 19.0 source: _cr/_uid/_context deprecated</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6040-L6074">[25] Odoo 19.0 source: BaseModel.with_context</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5972-L5997">[26] Odoo 19.0 source: BaseModel.sudo</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L5999-L6037">[27] Odoo 19.0 source: with_user dan with_company</a>
+</p>
+
+</main>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>
