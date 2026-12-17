@@ -542,3 +542,17 @@ Saat invoice dikirim, PDF dirender sekali dan disimpan di `invoice_pdf_report_fi
 
 **`account.report_invoice_document`**:
 Dokumen invoice standar yang dipanggil `account.report_invoice` kalau `_get_name_invoice_report()` mengembalikan nama itu (lokalisasi bisa menggantinya). Template turunan menambah kolom di `div#informations`, mis. sesudah `//div[@name='reference']`. Template PDF kustom per pelanggan/journal (`invoice_template_pdf_report_id`) bisa melewatinya (lesson 0049).
+
+## Capstone
+
+Lesson 0051 tidak punya bank soal sendiri; bagian 6-nya menguji slug `kasus-` di atas.
+
+**Capstone**:
+Lesson penutup (±60 menit, pengecualian durasi) yang menggantikan mock interview: brief klien fiktif (`odoo/lab/capstone-brief.md`, kebutuhan K1–K9) → latihan desain di kertas (model, field, method yang di-override, view, security, rencana test) → checklist penilaian 12 poin (lulus 8/12 dan setiap bagian ≥ 1) → walkthrough solusi. Contoh solusi: addon `sinar_delivery_trip` di `odoo/lab/capstone-solusi/` (lesson 0051).
+
+**Trip armada (`sinar.delivery.trip`)**:
+Satu kendaraan, satu sopir, satu tanggal, beberapa delivery order armada (`stock.picking.trip_id`). Status draft → berangkat → selesai; berangkat hanya kalau semua picking Ready (`'assigned'`), selesai hanya kalau semua Done. Berat = compute `product_qty` move × `weight` produk, dibatasi kapasitas kendaraan (lesson 0051).
+_Avoid_: Many2many trip ↔ picking (satu DO bisa masuk dua trip)
+
+**Constraint dua sisi**:
+`@api.constrains` hanya terpicu kalau field yang disebut ditulis di model itu. Relasi yang bisa diisi dari dua sisi (One2many di trip, Many2one di picking) butuh pemeriksaan di kedua model, atau pemeriksaan ulang di method status (`action_depart`) (lesson 0051).

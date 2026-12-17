@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cara kirim dan tombol trip di sales order (brief K1, K6). XPath dicek ke addons/sale/views/sale_order_views.xml
+     19.0: div name="button_box" (L411) dan group name="sale_shipping" (L896) masing-masing sekali di view_order_form.
+     Kode lab belum dijalankan di Odoo. -->
+<odoo>
+    <record id="view_order_form_delivery_trip" model="ir.ui.view">
+        <field name="name">sale.order.form.delivery.trip</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_sinar_trips" type="object" class="oe_stat_button" icon="fa-truck"
+                        invisible="sinar_trip_count == 0">
+                    <field name="sinar_trip_count" widget="statinfo" string="Trip"/>
+                </button>
+            </xpath>
+            <xpath expr="//group[@name='sale_shipping']" position="inside">
+                <field name="sinar_delivery_method" readonly="state == 'cancel' or locked"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

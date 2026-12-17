@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nomor trip (brief K3, K8). Kode lab belum dijalankan di Odoo.
+     noupdate="1": -u tidak menimpa perubahan admin dan tidak me-reset nomor. Pola: addons/sale/data/ir_sequence_data.xml. -->
+<odoo>
+    <data noupdate="1">
+        <record id="seq_sinar_delivery_trip" model="ir.sequence">
+            <field name="name">Trip armada</field>
+            <field name="code">sinar.delivery.trip</field>
+            <field name="prefix">TRIP/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+    </data>
+</odoo>

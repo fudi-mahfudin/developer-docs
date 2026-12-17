@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group dan record rule (brief K7). Kode lab belum dijalankan di Odoo.
+     Pola: addons/stock/security/stock_security.xml 19.0 (privilege Inventory → base.module_category_supply_chain,
+     group_stock_user/group_stock_manager). Model: res_groups.py (privilege_id, implied_ids), ir_rule.py.
+     File ini dimuat PERTAMA: ir.model.access.csv mereferensikan group di bawah. -->
+<odoo>
+    <record id="res_groups_privilege_sinar_delivery_trip" model="res.groups.privilege">
+        <field name="name">Armada</field>
+        <field name="sequence">50</field>
+        <field name="category_id" ref="base.module_category_supply_chain"/>
+    </record>
+
+    <!-- Dispatcher = user gudang yang boleh menyusun trip. Hak gudang (baca/tulis picking) didapat dari implied_ids. -->
+    <record id="group_sinar_dispatcher" model="res.groups">
+        <field name="name">Dispatcher</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_sinar_delivery_trip"/>
+        <field name="implied_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+        <field name="comment">Menyusun trip armada, memberangkatkan, dan menyelesaikannya.</field>
+    </record>
+
+    <!-- Rule global (tanpa groups): di-AND dengan semua rule lain, jadi berlaku juga untuk Dispatcher dan manajer.
+         noupdate="1": rule yang diubah admin di UI tidak ditimpa saat -u. -->
+    <data noupdate="1">
+        <record id="sinar_delivery_trip_comp_rule" model="ir.rule">
+            <field name="name">Trip armada: multi-company</field>
+            <field name="model_id" ref="model_sinar_delivery_trip"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+
+        <record id="sinar_delivery_vehicle_comp_rule" model="ir.rule">
+            <field name="name">Kendaraan armada: multi-company</field>
+            <field name="model_id" ref="model_sinar_delivery_vehicle"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+    </data>
+</odoo>

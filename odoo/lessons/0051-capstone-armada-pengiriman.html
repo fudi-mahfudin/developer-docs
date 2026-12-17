@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0051 · Capstone: jadwal armada pengiriman, dari brief klien ke desain addon</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0051 · Odoo · Capstone · ±60 menit + lab baca · pengecualian durasi</div>
+  <h1>Capstone: jadwal armada pengiriman, dari brief klien ke desain addon</h1>
+  <p class="subtitle">Tanpa materi baru dan tanpa panduan langkah. Anda menerima brief klien fiktif, mendesain addon-nya di kertas (model, field, method yang di-override, view, security, rencana test), menilai desain itu dengan checklist, lalu membandingkannya dengan contoh solusi. Di akhir, modul Kasus nyata diuji dengan kuis dan soal lisan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> dari satu brief klien, Anda bisa menyusun desain addon Odoo 19.0 yang lengkap di kertas tanpa membuka lesson, lolos checklist penilaiannya, dan menjelaskan kenapa alternatif tertentu ditolak.
+</div>
+
+<p class="note">
+  <strong>Pengecualian durasi.</strong> Lesson ini ±60 menit, bukan ±20 menit, dan menggantikan mock interview di track lain. Timer di bawah membaginya menjadi empat segmen: baca brief 5 menit, desain di kertas 30 menit, nilai diri 10 menit, walkthrough 15 menit. Uji modul Kasus nyata (bagian 6) dan Lab (baca) tidak dihitung; kerjakan di sesi terpisah kalau perlu.
+</p>
+
+<div class="timer" data-segments="Baca brief:5,Desain di kertas:30,Nilai diri:10,Walkthrough:15"></div>
+
+<p>Sebelumnya, di <a href="0050-review-report-testing-produksi.html">Review 6 (0050)</a>: review terakhir. Capstone ini memakai hampir semua modul sekaligus: ORM dan logic (0009–0016), view (0018–0021), security (0022–0024), alur Sales dan Inventory (0026, 0028), kustomisasi app standar (0030–0033), data XML dan sequence (0036), report dan test (0039–0040), serta pola analisis modul Kasus nyata (0046–0049).</p>
+
+<h2>1. Brief klien</h2>
+<aside class="note">
+  <strong>Kasus fiktif.</strong> CV Sinar Teknik dan semua orang di brief ini rekaan, tetapi bentuk permintaannya umum. Teks di bawah sama dengan <a href="../lab/capstone-brief.md">lab/capstone-brief.md</a>.
+</aside>
+<p>CV Sinar Teknik punya tiga kendaraan: dua pikap dan satu truk engkel. Setiap sore admin gudang menyusun rute besok di grup chat sopir. Pikap pernah berangkat dengan muatan di atas kapasitas. Barang sudah divalidasi keluar gudang di Odoo padahal belum naik kendaraan mana pun. Sales tidak tahu barang pelanggannya ikut trip yang mana, dan surat jalan masih ditulis tangan. Perusahaan sudah memakai Odoo 19.0 Community dengan Sales dan Inventory, dan punya dua cabang (dua company).</p>
+<ul>
+  <li><strong>K1.</strong> Di penawaran, sales memilih cara kirim: armada CV Sinar Teknik atau diambil/diatur pelanggan. Delivery order dari sales order itu mengikuti pilihan tersebut.</li>
+  <li><strong>K2.</strong> Data kendaraan berisi nama, nomor polisi, dan kapasitas muatan dalam kg. Kendaraan yang sudah dijual diarsipkan, tidak dihapus.</li>
+  <li><strong>K3.</strong> Dispatcher menyusun trip: tanggal, kendaraan, sopir, dan daftar delivery order armada. Total berat delivery order dalam satu trip tidak boleh melebihi kapasitas kendaraannya.</li>
+  <li><strong>K4.</strong> Trip baru boleh berangkat kalau semua delivery order di dalamnya sudah siap (Ready). Delivery order armada tidak boleh divalidasi keluar gudang sebelum tripnya berangkat.</li>
+  <li><strong>K5.</strong> Trip baru boleh ditandai selesai kalau semua delivery order di dalamnya sudah Done.</li>
+  <li><strong>K6.</strong> Dari sales order, sales bisa membuka trip yang membawa barang pesanan itu.</li>
+  <li><strong>K7.</strong> Hak akses: hanya dispatcher yang membuat dan mengubah trip, user gudang dan sales hanya membaca, dan hanya manajer gudang yang mengelola kendaraan. Setiap cabang hanya melihat trip dan kendaraannya sendiri.</li>
+  <li><strong>K8.</strong> Surat jalan PDF per trip: nomor trip, tanggal, kendaraan dan nomor polisinya, sopir, lalu untuk setiap delivery order: pelanggan, alamat, produk, jumlah, dan kolom tanda tangan penerima.</li>
+  <li><strong>K9.</strong> Ada test otomatis untuk aturan K3, K4, K5 dan hak akses K7, supaya upgrade Odoo berikutnya bisa dicek cepat.</li>
+</ul>
+<p><strong>Di luar brief:</strong> rute dan peta, biaya BBM, aplikasi untuk sopir, integrasi kurir pihak ketiga, nomor seri, dan kaitan dengan addon <code>sinar_service</code>. Sopir tidak punya login Odoo.</p>
+
+<h2>2. Latihan desain di kertas</h2>
+<p>Tutup semua lesson, lab, dan reference. Ambil kertas (atau file teks kosong, tanpa IDE dan tanpa <code>odoo shell</code>), pasang segmen "Desain di kertas" di timer, lalu tulis desain addon untuk brief di atas. Jangan buka <code>lab/capstone-solusi/</code> sebelum bagian 3 selesai. Tulis nama teknis persis (nama model, field, method, xmlid), karena checklist menilai ketepatan, bukan niat. Setiap keputusan cukup satu baris alasan, dan tandai nomor kebutuhan (K1–K9) yang dipenuhinya.</p>
+
+<h3>Model</h3>
+<p>Model baru apa saja (<code>_name</code>, <code>_description</code>)? Model standar mana yang di-<code>_inherit</code>? Di model mana relasi trip ↔ delivery order disimpan, dan kenapa di sana?</p>
+
+<h3>Field</h3>
+<p>Field per model: tipe, <code>required</code>, <code>default</code>, <code>compute</code>/<code>related</code>/<code>store</code>, <code>copy</code>, <code>check_company</code>. Dari mana berat dihitung? Apa default cara kirim di sales order, dan apa akibat default itu terhadap alur yang sudah berjalan?</p>
+
+<h3>Method yang di-override</h3>
+<p>Method standar mana yang di-override, apakah logika Anda berjalan sebelum atau sesudah <code>super()</code>, dan kenapa method itu, bukan tombol yang ditekan user? Method baru apa (tombol status, constraint, compute)?</p>
+
+<h3>View</h3>
+<p>View baru (form, list, search, action, menu dan parent-nya) dan view standar yang diperluas, lengkap dengan xmlid view induk dan ekspresi XPath-nya.</p>
+
+<h3>Security</h3>
+<p>Group baru (dan <code>implied_ids</code>-nya), baris <code>ir.model.access.csv</code> per model dan group (baca, tulis, buat, hapus), dan record rule. Apa yang mencegah user cabang A melihat trip cabang B?</p>
+
+<h3>Rencana test</h3>
+<p>Daftar nama method test, kelas dasarnya, data yang dibuat di <code>setUpClass</code>, dan exception yang diharapkan. Mana yang paling mungkin rusak saat upgrade Odoo?</p>
+
+<h2>3. Checklist penilaian</h2>
+<p>Setelah timer "Desain di kertas" habis, nilai desain Anda sendiri. Centang poin hanya kalau desain di kertas memuatnya secara eksplisit. Menyebutnya sekarang, setelah membaca checklist, tidak dihitung.</p>
+<ol>
+  <li data-part="Model">Dua model baru (kendaraan dan trip), plus <code>_inherit</code> ke <code>sale.order</code> dan <code>stock.picking</code>.</li>
+  <li data-part="Model">Relasi disimpan sebagai Many2one <code>trip_id</code> di <code>stock.picking</code>, dengan One2many kebalikannya di trip. Satu delivery order hanya ikut satu trip.</li>
+  <li data-part="Field">Berat trip adalah compute dari berat produk × jumlah di move. Kapasitas dibaca dari kendaraan, bukan diketik ulang di trip.</li>
+  <li data-part="Field">Cara kirim di sales order sampai ke picking (<code>related</code> lewat <code>sale_id</code> atau setara), dan <code>trip_id</code> tidak ikut disalin ke backorder (<code>copy=False</code>).</li>
+  <li data-part="Method yang di-override">Larangan validasi sebelum trip berangkat ada di method yang dipakai semua jalur validasi (mis. <code>_action_done</code> picking), dicek sebelum <code>super()</code>.</li>
+  <li data-part="Method yang di-override">Kapasitas dicek dengan <code>@api.constrains</code> yang juga terpicu saat delivery order dimasukkan dari sisi picking, dan dicek ulang saat trip berangkat.</li>
+  <li data-part="View">Form trip dengan tombol status di <code>&lt;header&gt;</code> (berangkat, selesai) dan statusbar, plus list, search, action, dan menu di bawah Inventory.</li>
+  <li data-part="View">View turunan ke form sales order (cara kirim + smart button trip) dan ke form transfer (field trip), dengan XPath ke elemen yang memang ada di view induk 19.0.</li>
+  <li data-part="Security">Group Dispatcher yang meng-imply user gudang, dengan ACL CRUD trip. User gudang dan sales hanya punya hak baca, dan kendaraan hanya bisa ditulis manajer gudang.</li>
+  <li data-part="Security">Record rule multi-company global (tanpa <code>groups</code>) untuk trip dan kendaraan, plus <code>company_id</code> dan <code>check_company</code>.</li>
+  <li data-part="Rencana test">Test untuk K3 (<code>ValidationError</code> kapasitas), K4 (berangkat ditolak, validasi ditolak lalu diterima setelah berangkat), dan K5.</li>
+  <li data-part="Rencana test">Test hak akses dengan <code>with_user</code> (<code>AccessError</code> untuk user gudang yang membuat trip) dan test render surat jalan.</li>
+</ol>
+<p class="note">Lulus kalau minimal 8 dari 12 poin, dan setiap bagian minimal 1 poin. Bagian dengan 0 poin adalah titik lemah Anda: baca ulang lesson modulnya (daftar di bagian 6) sebelum membuka walkthrough, lalu coba desain ulang bagian itu saja.</p>
+
+<h2>4. Walkthrough solusi</h2>
+<p>Satu contoh solusi, bukan satu-satunya yang benar. Kode lengkapnya ada di <a href="../lab/capstone-solusi/sinar_delivery_trip/__manifest__.py">lab/capstone-solusi/sinar_delivery_trip/</a>. Addon ini ditulis tetapi belum dijalankan, dan hanya bergantung pada <code>sale_stock</code>, yaitu link module Sales + Inventory yang memberi <code>stock.picking.sale_id</code> dan <code>sale.order.picking_ids</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L184-L195">[1]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order.py#L31-L32">[2]</a></sup></p>
+<details>
+  <summary>Buka walkthrough solusi (setelah menilai diri)</summary>
+
+  <h3>Model</h3>
+  <p><code>sinar.delivery.vehicle</code> (<a href="../lab/capstone-solusi/sinar_delivery_trip/models/delivery_vehicle.py">models/delivery_vehicle.py</a>) dan <code>sinar.delivery.trip</code> (<a href="../lab/capstone-solusi/sinar_delivery_trip/models/delivery_trip.py">models/delivery_trip.py</a>), plus <code>_inherit</code> ke <code>stock.picking</code> (<a href="../lab/capstone-solusi/sinar_delivery_trip/models/stock_picking.py">models/stock_picking.py</a>) dan <code>sale.order</code> (<a href="../lab/capstone-solusi/sinar_delivery_trip/models/sale_order.py">models/sale_order.py</a>). Relasinya Many2one <code>trip_id</code> di picking, karena satu delivery order hanya naik satu kendaraan.</p>
+  <p><strong>Ditolak:</strong> Many2many trip ↔ picking. Bentuk ini memungkinkan satu delivery order masuk dua trip, sehingga perlu constraint tambahan untuk mencegah hal yang sudah dicegah Many2one secara struktural.</p>
+  <p><strong>Ditolak:</strong> sopir sebagai <code>res.users</code> atau <code>hr.employee</code>. Sopir tidak punya login (brief), dan <code>hr</code> akan menambah dependensi addon hanya untuk satu nama. Sopir disimpan sebagai kontak (<code>res.partner</code>).</p>
+  <p><strong>Ditolak:</strong> memakai addon kurir standar (<code>stock_delivery</code>). Addon itu mengurus metode dan biaya pengiriman, bukan jadwal kendaraan sendiri, dan brief menaruhnya di luar cakupan.</p>
+
+  <h3>Field</h3>
+  <pre><code>class StockPicking(models.Model):
+    _inherit = 'stock.picking'
+
+    # copy=False: backorder dibuat dengan copy(); sisa barang tidak boleh ikut trip lama.
+    trip_id = fields.Many2one(
+        'sinar.delivery.trip', string="Trip armada", copy=False, index='btree_not_null', check_company=True,
+    )
+    sinar_delivery_method = fields.Selection(related='sale_id.sinar_delivery_method', store=True)</code></pre>
+  <p>Backorder dibuat dengan <code>copy()</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1619-L1627">[3]</a></sup> jadi tanpa <code>copy=False</code> sisa barang yang belum terkirim akan otomatis menempel di trip yang sudah berangkat. Berat trip adalah compute dari <code>product_qty</code> move (jumlah dalam satuan produk)<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L54-L57">[4]</a></sup> dikali <code>weight</code> produk.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L80">[5]</a></sup> <code>sinar_delivery_method</code> di <code>sale.order</code> memakai default <code>'customer'</code>. Dengan default itu, semua pengiriman yang sudah berjalan, termasuk test addon standar yang membuat sales order, tidak berubah perilaku. Sales memilih armada secara sadar.</p>
+
+  <h3>Method yang di-override</h3>
+  <pre><code>    def _action_done(self):
+        for picking in self:
+            if (picking.picking_type_code == 'outgoing' and picking.sinar_delivery_method == 'fleet'
+                    and picking.trip_id.state != 'departed'):
+                raise UserError(_(
+                    "%s dikirim dengan armada: masukkan ke trip dan berangkatkan tripnya dulu.", picking.name))
+        return super()._action_done()</code></pre>
+  <p><code>button_validate</code> memanggil <code>_action_done</code> setelah wizard backorder atau konfirmasi selesai,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1466-L1480">[6]</a></sup> dan <code>_action_done</code> adalah tempat move benar-benar diselesaikan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1293-L1320">[7]</a></sup> Cek sebelum <code>super()</code> berarti belum ada stok yang berpindah saat validasi ditolak. Ini pola yang sama dengan <code>_confirmation_error_message</code> di kasus 0046: kaitkan aturan ke method yang dilalui semua jalur, bukan ke tombol. <code>picking_type_code</code> adalah related ke kode tipe operasi,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L624-L626">[8]</a></sup> dan "Ready" adalah state <code>'assigned'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L574-L586">[9]</a></sup></p>
+  <p><strong>Ditolak:</strong> override <code>button_validate</code>. Pemeriksaannya hanya berlaku untuk tombol, padahal kode lain bisa memanggil <code>_action_done</code> langsung.</p>
+  <p>Constraint kapasitas punya jebakan. <code>@api.constrains</code> hanya terpicu kalau field yang disebut ikut ditulis di <code>create</code>/<code>write</code> model itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L126">[10]</a></sup> Dispatcher mengisi <code>trip_id</code> dari sisi picking, sehingga <code>@api.constrains('vehicle_id', 'picking_ids')</code> di trip tidak pernah terpicu. Karena itu picking punya constraint sendiri:</p>
+  <pre><code>    @api.constrains('trip_id')
+    def _check_trip_id(self):
+        for picking in self.filtered('trip_id'):
+            if picking.picking_type_code != 'outgoing' or picking.sinar_delivery_method != 'fleet':
+                raise ValidationError(_("Hanya delivery order armada yang bisa dimasukkan ke trip (%s).", picking.name))
+            if picking.trip_id.state != 'draft':
+                raise ValidationError(_("Trip %s sudah berangkat; buat trip baru.", picking.trip_id.name))
+        self.trip_id._check_capacity()</code></pre>
+  <p>Jumlah di move bisa diedit setelah picking dimasukkan ke trip, dan perubahan itu tidak memicu kedua constraint. <code>action_depart</code> karena itu memanggil <code>_check_capacity()</code> sekali lagi. Method baru lainnya: <code>create</code> dengan <code>@api.model_create_multi</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357-L372">[11]</a></sup> yang mengambil nomor dari <code>ir.sequence</code> (<code>next_by_code</code> memilih sequence milik company aktif dulu),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L286-L299">[12]</a></sup> <code>action_depart</code>/<code>action_done</code> untuk K4/K5, dan <code>@api.ondelete(at_uninstall=False)</code> yang hanya mengizinkan trip draft dihapus.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L130-L160">[13]</a></sup></p>
+
+  <h3>View</h3>
+  <p>Form trip dengan <code>&lt;header&gt;</code> (tombol <code>type="object"</code> <code>action_depart</code>/<code>action_done</code> dan statusbar), list, search, action, dan menu di Inventory &gt; Operations (<code>stock.menu_stock_warehouse_mgmt</code>). Kendaraan berupa list editable di Configuration &gt; Warehouse Management (<code>stock.menu_warehouse_config</code>, yang sudah dibatasi ke manajer gudang).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_menu_views.xml#L7-L14">[14]</a></sup> File: <a href="../lab/capstone-solusi/sinar_delivery_trip/views/delivery_trip_views.xml">views/delivery_trip_views.xml</a>, <a href="../lab/capstone-solusi/sinar_delivery_trip/views/delivery_vehicle_views.xml">views/delivery_vehicle_views.xml</a>.</p>
+  <pre><code>&lt;xpath expr="//div[@name='button_box']" position="inside"&gt;
+    &lt;button name="action_view_sinar_trips" type="object" class="oe_stat_button" icon="fa-truck"
+            invisible="sinar_trip_count == 0"&gt;
+        &lt;field name="sinar_trip_count" widget="statinfo" string="Trip"/&gt;
+    &lt;/button&gt;
+&lt;/xpath&gt;
+&lt;xpath expr="//group[@name='sale_shipping']" position="inside"&gt;
+    &lt;field name="sinar_delivery_method" readonly="state == 'cancel' or locked"/&gt;
+&lt;/xpath&gt;</code></pre>
+  <p><code>div name="button_box"</code> dan <code>group name="sale_shipping"</code> masing-masing muncul sekali di <code>sale.view_order_form</code> 19.0<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L411">[15]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L896-L902">[16]</a></sup> (<a href="../lab/capstone-solusi/sinar_delivery_trip/views/sale_order_views.xml">views/sale_order_views.xml</a>). Di form transfer, field trip ditaruh sesudah <code>//field[@name='origin']</code>, yang muncul sekali di <code>stock.view_picking_form</code> dan sekali di list <code>stock.vpicktree</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L256">[17]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L94">[18]</a></sup> (<a href="../lab/capstone-solusi/sinar_delivery_trip/views/stock_picking_views.xml">views/stock_picking_views.xml</a>). Kolom di list memungkinkan dispatcher memilih beberapa delivery order lalu mengisi trip sekaligus.</p>
+
+  <h3>Security</h3>
+  <p>Group Dispatcher di bawah privilege baru dengan kategori Supply Chain, mengikuti pola group Inventory standar, dan meng-imply <code>stock.group_stock_user</code><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/security/stock_security.xml#L5-L21">[19]</a></sup> (<a href="../lab/capstone-solusi/sinar_delivery_trip/security/sinar_delivery_trip_security.xml">security/sinar_delivery_trip_security.xml</a>). ACL bersifat additive, jadi hak baca untuk user gudang dan sales ditambah hak penuh untuk Dispatcher menghasilkan perilaku K7<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L42-L54">[20]</a></sup> (<a href="../lab/capstone-solusi/sinar_delivery_trip/security/ir.model.access.csv">security/ir.model.access.csv</a>). Hak tulis picking (untuk mengisi <code>trip_id</code>) sudah dimiliki user gudang.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/security/ir.model.access.csv#L7-L8">[21]</a></sup></p>
+  <pre><code>&lt;record id="sinar_delivery_trip_comp_rule" model="ir.rule"&gt;
+    &lt;field name="name"&gt;Trip armada: multi-company&lt;/field&gt;
+    &lt;field name="model_id" ref="model_sinar_delivery_trip"/&gt;
+    &lt;field name="domain_force"&gt;[('company_id', 'in', company_ids)]&lt;/field&gt;
+&lt;/record&gt;</code></pre>
+  <p>Rule tanpa <code>groups</code> bersifat global dan di-AND dengan rule lain, sehingga Dispatcher dan manajer pun terikat.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L146-L166">[22]</a></sup> Model trip memakai <code>_check_company_auto = True</code> dan <code>check_company=True</code> pada kendaraan, jadi trip cabang A tidak bisa memakai kendaraan cabang B.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L100-L139">[23]</a></sup></p>
+
+  <h3>Rencana test</h3>
+  <p>Satu kelas <code>TransactionCase</code> dengan delapan test (<a href="../lab/capstone-solusi/sinar_delivery_trip/tests/test_delivery_trip.py">tests/test_delivery_trip.py</a>), ditulis tetapi belum dijalankan. <code>setUpClass</code> membuat produk 50 kg dengan stok 10, produk tanpa stok, pikap 200 kg, serta dua user dari <code>new_test_user</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L195-L215">[24]</a></sup> Surat jalan diuji dengan <code>_render_qweb_html</code>, tanpa wkhtmltopdf<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1115-L1121">[25]</a></sup> (<a href="../lab/capstone-solusi/sinar_delivery_trip/report/delivery_trip_reports.xml">report/delivery_trip_reports.xml</a>, <a href="../lab/capstone-solusi/sinar_delivery_trip/report/delivery_trip_templates.xml">report/delivery_trip_templates.xml</a>). Nomor trip berasal dari <a href="../lab/capstone-solusi/sinar_delivery_trip/data/ir_sequence_data.xml">data/ir_sequence_data.xml</a> (noupdate).</p>
+  <pre><code>    def test_fleet_delivery_cannot_leave_before_its_trip_departs(self):
+        trip = self._trip()
+        picking = self._delivery(2)
+        picking.trip_id = trip
+        with self.assertRaises(UserError):
+            self._validate(picking)
+        trip.action_depart()
+        self._validate(picking)
+        self.assertEqual(picking.state, 'done')</code></pre>
+  <p>Test yang paling mungkin rusak saat upgrade adalah yang bergantung pada alur standar: konfirmasi sales order membuat delivery, <code>action_assign</code> mereservasi, dan <code>button_validate</code> tanpa wizard setelah <code>quantity</code> dan <code>picked</code> diisi. Kalau test gagal setelah upgrade, baca ulang method standar itu di source versi baru (pola lesson 0040).</p>
+</details>
+
+<h2>5. Di lapangan</h2>
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> dua minggu setelah go-live, admin gudang mengeluh. Pengiriman parsial membuat backorder, dan backorder itu tidak bisa divalidasi minggu berikutnya: "harus masuk trip yang berangkat". Itu memang aturannya, karena backorder tidak ikut trip lama (<code>copy=False</code>). Yang kurang adalah alur kerja. Dispatcher perlu filter "delivery armada tanpa trip" di list transfer, dan pelatihan bahwa backorder masuk trip baru. Aturan bisnis yang benar tetap terasa sebagai bug kalau tidak ada jalan yang jelas untuk mematuhinya.
+</aside>
+<aside class="note">
+  <strong>Di lapangan:</strong> berat produk sering kosong (0) di data master, sehingga trip "lolos" kapasitas karena semua barangnya dianggap tidak berbobot. Sebelum go-live, minta tim gudang melengkapi <code>weight</code> produk yang dikirim armada, dan pertimbangkan peringatan di form trip kalau ada move dengan berat 0. Desain yang rapi tetap bergantung pada data master yang benar, seperti di kasus 0048.
+</aside>
+
+<h2>6. Uji modul Kasus nyata</h2>
+<p>Modul Kasus nyata (0046–0049) tidak punya review terpisah. Bagian ini menggantikannya dan berlaku sebagai seam penguasaan untuk delapan topik <code>kasus-</code>. Kerjakan di sesi terpisah, idealnya setelah jeda, tanpa membuka lesson. Aturannya sama dengan review: tepat satu kuis per topik, 3 soal lisan, dan soal "tulis kode" dijawab di kertas dulu.</p>
+<p>Kriteria lulus per topik: kuis benar dan soal lisan topik itu lulus (minimal 2/3 poin checklist, yaitu 4 dari 6). Topik yang kuisnya benar tapi tidak mendapat soal lisan tampil sebagai <em>Kuis lulus, lisan belum diuji</em> dan belum dihitung lulus. Ulangi dengan <code>?seed=NNN</code> berbeda untuk menguji topik lain.</p>
+<!--
+  Pengaturan uji Kasus nyata (cara agent mengubahnya):
+  - data-lessons = 0046-0049 (semua topik kasus-), data-topics kosong (tidak ada review sesudah capstone).
+  - data-mc = jumlah topik kuis di pool (8), data-oral = 3. tests/odoo/modul-capstone.test.js memeriksanya.
+-->
+<div class="review" data-title="Capstone: uji modul Kasus nyata" data-lessons="0046,0047,0048,0049"
+     data-topics="" data-mc="8" data-oral="3"></div>
+
+<section class="exercise">
+  <h2>Setelah selesai: laporkan hasilnya ke agent</h2>
+  <ol>
+    <li>Tekan <strong>Salin</strong> di ringkasan uji Kasus nyata, lalu tempel ke agent bersama skor checklist desain Anda (mis. "9/12, Security 1 poin"), misalnya: <em>"Hasil capstone 0051 Odoo, tolong dicatat."</em></li>
+    <li>Agent menulis learning record "sudah dikuasai" di <code>odoo/learning-records/</code> <strong>hanya untuk topik <code>kasus-</code> yang lulus</strong>, dengan seed dan skor sebagai bukti. Skor checklist desain dicatat di <code>odoo/NOTES.md</code> sebagai catatan, bukan learning record.</li>
+    <li>Topik yang lemah dicatat sebagai baris "Topik lemah Odoo 0051: …" di <code>odoo/NOTES.md</code>. Karena tidak ada review sesudah capstone, minta agent membuat soal latihan tambahan, baca ulang lesson kasusnya, lalu ulangi bagian ini dengan <code>?seed=</code> lain.</li>
+  </ol>
+  <p class="note">Bagian desain bersifat latihan dan penilaian diri. Bukti penguasaan tetap hanya dari hasil review 0008, 0017, 0025, 0034, 0042, 0050, dan uji Kasus nyata di halaman ini.</p>
+</section>
+
+<p>Kalau ada topik lemah, buka hanya lesson yang sesuai: <a href="0046-kasus-approval-diskon.html">0046</a> (approval diskon), <a href="0047-kasus-stok-negatif-per-gudang.html">0047</a> (stok negatif per gudang), <a href="0048-kasus-nomor-dokumen-per-cabang.html">0048</a> (nomor dokumen per cabang), <a href="0049-kasus-field-wajib-pdf-invoice.html">0049</a> (field wajib di PDF invoice). Untuk bagian desain yang lemah: model dan field di 0009–0013, constraint dan override di 0015–0016, view di 0018–0021, security di 0022–0024, hook Sales/Inventory di 0031–0033, test di 0040.</p>
+
+<h2>Lab (baca) — Menjalankan contoh solusi (opsional)</h2>
+<p>Mengerjakan capstone sungguhan di Docker opsional dan tidak dihitung durasinya. Jalur yang disarankan: tulis addon Anda sendiri di folder baru berdasarkan desain di kertas, jalankan test-nya, baru bandingkan dengan contoh solusi. Untuk mencoba contoh solusi saja, tulis <code>SNAPSHOT=capstone-solusi</code> di <code>.env</code> folder lab (README lab). Addon ini hanya bergantung pada addon standar, jadi satu folder cukup. Pakai database baru:</p>
+<pre><code>docker compose run --rm odoo -- -d capstone -i sale_management,sinar_delivery_trip --with-demo --stop-after-init
+docker compose run --rm odoo -- -d capstone_test -i sinar_delivery_trip --test-tags /sinar_delivery_trip --stop-after-init</code></pre>
+<p>Ringkasan test berbentuk "%s when loading database %r"<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L723-L728">[26]</a></sup> dengan <code>%s</code> = "N failed, N error(s) of N tests" (lesson 0040).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/result.py#L197-L198">[27]</a></sup></p>
+<p class="output-label">Contoh hasil perintah kedua (ilustrasi; Odoo tidak dijalankan dan test ini belum pernah dijalankan. Hanya baris ringkasan, prefiks log dipotong)</p>
+<pre class="output"><code>... odoo.tests.result: 0 failed, 0 error(s) of 8 tests when loading database 'capstone_test'</code></pre>
+<p>Lalu coba alurnya di UI (<code>http://localhost:8069/odoo?debug=1</code>): buat kendaraan di Inventory &gt; Configuration, buat penawaran dengan cara kirim "Armada CV Sinar Teknik" dan konfirmasi, isi trip di transfer-nya, coba validasi (ditolak), berangkatkan trip, validasi lagi, lalu cetak Surat Jalan dari menu Print trip. Kalau hasil di mesin Anda berbeda dari lesson ini, source 19.0 yang benar. Laporkan ke agent supaya contoh solusinya diperbaiki.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1293-L1320">Source Odoo 19.0, stock_picking.py: _action_done</a> dan <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1511">button_validate</a>. ±15 menit. Opsional, tidak dihitung dalam durasi. Telusuri jalur dari tombol Validate sampai move selesai, dan cari titik lain tempat aturan K4 bisa dipasang.
+</div>
+
+<p>Ini lesson terakhir track Odoo. Langkah berikutnya: kerjakan addon kecil sungguhan untuk kebutuhan nyata, dengan pola yang sama: brief → desain di kertas → baca source 19.0 → kode + test.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent, misalnya: "Nilai desain saya untuk capstone 0051", "Kenapa constraint di trip tidak terpicu kalau trip diisi dari picking?", atau "Buatkan brief capstone kedua dengan klien lain."</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Capstone" dan "Kasus nyata") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L184-L195">[1] Source Odoo 19.0, sale_stock/models/stock.py: stock.picking.sale_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order.py#L31-L32">[2] Source Odoo 19.0, sale_stock/models/sale_order.py: picking_ids dan delivery_count</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1619-L1627">[3] Source Odoo 19.0, stock_picking.py: _create_backorder_picking</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L54-L57">[4] Source Odoo 19.0, stock_move.py: product_qty</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/models/product_product.py#L80">[5] Source Odoo 19.0, product_product.py: weight</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1466-L1480">[6] Source Odoo 19.0, stock_picking.py: button_validate memanggil _action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1293-L1320">[7] Source Odoo 19.0, stock_picking.py: _action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L624-L626">[8] Source Odoo 19.0, stock_picking.py: picking_type_code</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L574-L586">[9] Source Odoo 19.0, stock_picking.py: state picking</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L126">[10] Source Odoo 19.0, odoo/orm/decorators.py: constrains</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L357-L372">[11] Source Odoo 19.0, odoo/orm/decorators.py: model_create_multi</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L286-L299">[12] Source Odoo 19.0, ir_sequence.py: next_by_code</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L130-L160">[13] Source Odoo 19.0, odoo/orm/decorators.py: ondelete</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_menu_views.xml#L7-L14">[14] Source Odoo 19.0, stock_menu_views.xml: menu Operations dan Configuration</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L411">[15] Source Odoo 19.0, sale_order_views.xml: button_box</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/views/sale_order_views.xml#L896-L902">[16] Source Odoo 19.0, sale_order_views.xml: group sale_shipping</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L256">[17] Source Odoo 19.0, stock_picking_views.xml: origin di view_picking_form</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_picking_views.xml#L94">[18] Source Odoo 19.0, stock_picking_views.xml: origin di vpicktree</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/security/stock_security.xml#L5-L21">[19] Source Odoo 19.0, stock_security.xml: privilege Inventory dan group stock</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L42-L54">[20] Odoo 19.0 docs: Security in Odoo, Access Rights</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/security/ir.model.access.csv#L7-L8">[21] Source Odoo 19.0, stock ir.model.access.csv: stock.picking</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/security.rst#L146-L166">[22] Odoo 19.0 docs: Security in Odoo, Global rules dan group rules</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/howtos/company.rst#L100-L139">[23] Odoo 19.0 docs: Multi-company Guidelines, check_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/common.py#L195-L215">[24] Source Odoo 19.0, odoo/tests/common.py: new_test_user</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions_report.py#L1115-L1121">[25] Source Odoo 19.0, ir_actions_report.py: _render_qweb_html</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L723-L728">[26] Source Odoo 19.0, odoo/service/server.py: ringkasan test</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tests/result.py#L197-L198">[27] Source Odoo 19.0, odoo/tests/result.py: format hasil test</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0050-review-report-testing-produksi.html" rel="prev">← 0050 · Review 6: Report &amp; testing + Produksi</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">(lesson terakhir) →</span>
+</nav>
+
+</main>
+<script src="../../assets/timer.js"></script>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0046.js"></script>
+<script src="../assets/questions/0047.js"></script>
+<script src="../assets/questions/0048.js"></script>
+<script src="../assets/questions/0049.js"></script>
+<script src="../../assets/review.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

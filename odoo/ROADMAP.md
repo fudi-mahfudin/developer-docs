@@ -1,12 +1,12 @@
 # Roadmap — Odoo development dengan Python (Odoo 19.0)
 
 **Profil:** developer yang sudah bisa dasar Python (datang dari JS/TS) dan ingin mengerjakan proyek Odoo nyata: membuat addon baru dan mengkustomisasi app standar untuk klien
-**Alokasi:** self-paced, tanpa deadline. 51 lesson ±20 menit baca. Setiap lesson teknis diakhiri bagian **Lab (baca)**: walkthrough langkah demi langkah yang hanya untuk dibaca (mencobanya di Docker opsional). **Lab (baca) tidak dihitung durasinya** dalam ±20 menit (kicker diberi tanda "+ lab baca")
+**Alokasi:** self-paced, tanpa deadline. 51 lesson ±20 menit baca (kecuali capstone 0051, ±60 menit). Setiap lesson teknis diakhiri bagian **Lab (baca)**: walkthrough langkah demi langkah yang hanya untuk dibaca (mencobanya di Docker opsional). **Lab (baca) tidak dihitung durasinya** dalam ±20 menit (kicker diberi tanda "+ lab baca")
 **Versi:** Odoo 19.0 Community lewat image Docker resmi, Python 3.12 bawaan image, PostgreSQL 16 (lihat MISSION). Kode lab tidak dijalankan oleh penulis materi (lihat NOTES)
-**Benang merah:** CV Sinar Teknik (fiktif), addon `sinar_service` + `sinar_sale` + `sinar_stock`. Kode lengkap per modul di [lab/](./lab/README.md)
+**Benang merah:** CV Sinar Teknik (fiktif), addon `sinar_service` + `sinar_sale` + `sinar_stock`; addon kasus di `lab/kasus/` dan solusi capstone di `lab/capstone-solusi/`. Kode lengkap per modul di [lab/](./lab/README.md)
 **Istilah:** [GLOSSARY.md](./GLOSSARY.md) · **Indeks lesson:** [index.html](./index.html)
 
-Review adalah **seam penguasaan**: hanya hasil review yang dicatat sebagai bukti. Review setelah modul N menguji modul N−1 (ADR 0001 aturan 5).
+Review adalah **seam penguasaan**: hanya hasil review (dan uji Kasus nyata di capstone 0051, pengganti review modul itu) yang dicatat sebagai bukti. Review setelah modul N menguji modul N−1 (ADR 0001 aturan 5).
 
 | Modul | Lesson | Fokus |
 |---|---|---|
@@ -28,7 +28,7 @@ Review adalah **seam penguasaan**: hanya hasil review yang dicatat sebagai bukti
 | Produksi | 0043–0045 | Compose dev vs produksi (`--workers`, `proxy_mode`, volume, secret, reverse proxy; `lab/compose.prod.yaml` untuk dibaca), versi manifest, migration script `pre`/`post` dan upgrade, backup/restore + neutralize, mengenal OWL (asset bundle, patch widget). Lab: snapshot `m11-produksi` |
 | Kasus nyata | 0046–0049 | Satu addon kecil per kasus fiktif: approval diskon, larangan stok negatif per gudang, nomor dokumen per cabang, field tambahan di PDF invoice. Format: permintaan klien → analisis → pilihan desain → solusi → Di lapangan. Lab: `lab/kasus/` (tanpa snapshot mNN; semua addon kasus hanya bergantung pada addon standar, jadi `SNAPSHOT=kasus`). **Tanpa review terpisah**, diuji lewat capstone 0051 |
 | **Review 6** (seam) | 0050 | Report & testing + Produksi |
-| Capstone | 0051 | Brief klien fiktif → latihan desain di kertas (model, method yang di-override, view, security, rencana test) dinilai dengan checklist → walkthrough solusi. **Pengecualian durasi**, menggantikan mock interview. Kode solusi di `lab/capstone-solusi/`; mengerjakannya sungguhan di Docker opsional |
+| Capstone | 0051 | **±60 menit, pengecualian durasi** (timer: brief 5, desain 30, nilai diri 10, walkthrough 15), menggantikan mock interview. Brief klien fiktif "jadwal armada pengiriman" (`lab/capstone-brief.md`: modul baru + kustomisasi Sales/Inventory + security + report + test) → latihan desain di kertas (model, field, method yang di-override, view, security, rencana test) dinilai dengan checklist 12 poin → walkthrough solusi di `<details>`. Kode solusi: addon `sinar_delivery_trip` di `lab/capstone-solusi/` (hanya bergantung pada `sale_stock`, jadi `SNAPSHOT=capstone-solusi`); mengerjakannya sungguhan di Docker opsional. Bagian 6 menguji modul Kasus nyata (blok review atas 0046–0049, seam penguasaan) |
 
 Judul dan jumlah lesson per modul boleh bergeser sedikit saat ditulis, asalkan ROADMAP, `index.html`, dan `tests/odoo/track.test.js` diperbarui bersama.
 

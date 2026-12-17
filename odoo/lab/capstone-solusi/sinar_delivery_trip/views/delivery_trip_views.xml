@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trip armada (brief K3-K5, K8): form dengan tombol status, list, search, action, menu di Inventory > Operations
+     (stock.menu_stock_warehouse_mgmt; addons/stock/views/stock_menu_views.xml 19.0). Delivery order dimasukkan dari
+     sisi picking (field trip_id di form/list transfer), jadi daftar di form trip hanya untuk dibaca.
+     Kode lab belum dijalankan di Odoo. -->
+<odoo>
+    <record id="view_sinar_delivery_trip_form" model="ir.ui.view">
+        <field name="name">sinar.delivery.trip.form</field>
+        <field name="model">sinar.delivery.trip</field>
+        <field name="arch" type="xml">
+            <form string="Trip armada">
+                <header>
+                    <button name="action_depart" type="object" string="Berangkatkan" class="btn-primary"
+                            invisible="state != 'draft'" groups="sinar_delivery_trip.group_sinar_dispatcher"/>
+                    <button name="action_done" type="object" string="Selesai" class="btn-primary"
+                            invisible="state != 'departed'" groups="sinar_delivery_trip.group_sinar_dispatcher"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="vehicle_id" readonly="state != 'draft'"/>
+                            <field name="driver_id" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="total_weight"/>
+                            <field name="capacity_kg"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <field name="picking_ids" readonly="1">
+                        <list>
+                            <field name="name"/>
+                            <field name="partner_id"/>
+                            <field name="origin"/>
+                            <field name="scheduled_date"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_sinar_delivery_trip_list" model="ir.ui.view">
+        <field name="name">sinar.delivery.trip.list</field>
+        <field name="model">sinar.delivery.trip</field>
+        <field name="arch" type="xml">
+            <list string="Trip armada">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="vehicle_id"/>
+                <field name="driver_id"/>
+                <field name="total_weight"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_sinar_delivery_trip_search" model="ir.ui.view">
+        <field name="name">sinar.delivery.trip.search</field>
+        <field name="model">sinar.delivery.trip</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="vehicle_id"/>
+                <field name="driver_id"/>
+                <filter name="draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="departed" string="Berangkat" domain="[('state', '=', 'departed')]"/>
+                <filter name="group_vehicle" string="Kendaraan" context="{'group_by': 'vehicle_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_sinar_delivery_trip" model="ir.actions.act_window">
+        <field name="name">Trip armada</field>
+        <field name="res_model">sinar.delivery.trip</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_draft': 1}</field>
+    </record>
+
+    <menuitem id="menu_sinar_delivery_trip" name="Trip armada" parent="stock.menu_stock_warehouse_mgmt"
+              action="action_sinar_delivery_trip" sequence="20"/>
+</odoo>

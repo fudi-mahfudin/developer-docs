@@ -30,7 +30,7 @@ Semua perilaku di bawah bisa dicek **tanpa menjalankan Odoo**: di kertas, lisan,
 - **Pengecualian ADR 0001** (aturan 11, juga dicatat di NOTES):
   - **Bagian "Lab (baca)"** di akhir lesson teknis: walkthrough langkah demi langkah (file, kode, perintah) dengan contoh hasil yang diharapkan. **Hanya untuk dibaca**; mencobanya di Docker boleh, tidak wajib. Durasinya **tidak dihitung** dalam batas 10–25 menit, dan kicker diberi tanda "+ lab baca"
   - **Folder `odoo/lab/` berisi addon lengkap** (satu snapshot per modul teknis, satu addon per kasus nyata) untuk dibaca utuh dan ditautkan dari lesson. Batas ≤ 20 baris per blok kode tetap berlaku untuk teks lesson
-  - **Mock interview diganti capstone versi baca** (0051): latihan desain di kertas lalu walkthrough solusi. Pengecualian durasi, ditandai di kicker dan ROADMAP
+  - **Mock interview diganti capstone versi baca** (0051): latihan desain di kertas lalu walkthrough solusi. Pengecualian durasi (±60 menit), ditandai di kicker dan ROADMAP. Modul Kasus nyata diuji di capstone (pengganti review modul itu)
   - Kuis, review berjarak dua putaran, bank soal (≥ 3 `mc` + ≥ 2 `oral`), soal "tulis kode" per modul, learning record, dan aturan penguasaan tetap berlaku
 - Track mandiri: tidak merujuk track lain; konsep di luar Odoo dijelaskan singkat di tempat
 - Bahasa Indonesia, istilah teknis tetap bahasa Inggris

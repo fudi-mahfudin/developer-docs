@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kendaraan (brief K2): list editable cukup, tanpa form. Menu di Inventory > Configuration > Warehouse Management
+     (stock.menu_warehouse_config, groups stock.group_stock_manager; addons/stock/views/stock_menu_views.xml 19.0).
+     Kode lab belum dijalankan di Odoo. -->
+<odoo>
+    <record id="view_sinar_delivery_vehicle_list" model="ir.ui.view">
+        <field name="name">sinar.delivery.vehicle.list</field>
+        <field name="model">sinar.delivery.vehicle</field>
+        <field name="arch" type="xml">
+            <list string="Kendaraan" editable="bottom">
+                <field name="name"/>
+                <field name="license_plate"/>
+                <field name="capacity_kg"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_sinar_delivery_vehicle" model="ir.actions.act_window">
+        <field name="name">Kendaraan armada</field>
+        <field name="res_model">sinar.delivery.vehicle</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <menuitem id="menu_sinar_delivery_vehicle" name="Kendaraan armada" parent="stock.menu_warehouse_config"
+              action="action_sinar_delivery_vehicle" sequence="50"/>
+</odoo>

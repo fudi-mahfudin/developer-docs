@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Field trip di transfer (brief K3). XPath dicek ke addons/stock/views/stock_picking_views.xml 19.0: field origin
+     muncul sekali di view_picking_form (L256) dan sekali di vpicktree (L94). Kode lab belum dijalankan di Odoo. -->
+<odoo>
+    <record id="view_picking_form_delivery_trip" model="ir.ui.view">
+        <field name="name">stock.picking.form.delivery.trip</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="sinar_delivery_method" invisible="picking_type_code != 'outgoing'"/>
+                <field name="trip_id" invisible="sinar_delivery_method != 'fleet'"
+                       readonly="state in ('done', 'cancel')" domain="[('state', '=', 'draft')]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Kolom opsional di list: dispatcher memilih beberapa DO lalu mengisi trip sekaligus (multi-edit list). -->
+    <record id="view_picking_list_delivery_trip" model="ir.ui.view">
+        <field name="name">stock.picking.list.delivery.trip</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.vpicktree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="trip_id" optional="show" domain="[('state', '=', 'draft')]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

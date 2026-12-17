@@ -1,0 +1,8 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sinar_delivery_trip_stock_user,sinar.delivery.trip.stock.user,model_sinar_delivery_trip,stock.group_stock_user,1,0,0,0
+access_sinar_delivery_trip_salesman,sinar.delivery.trip.salesman,model_sinar_delivery_trip,sales_team.group_sale_salesman,1,0,0,0
+access_sinar_delivery_trip_dispatcher,sinar.delivery.trip.dispatcher,model_sinar_delivery_trip,group_sinar_dispatcher,1,1,1,1
+access_sinar_delivery_trip_stock_manager,sinar.delivery.trip.stock.manager,model_sinar_delivery_trip,stock.group_stock_manager,1,1,1,1
+access_sinar_delivery_vehicle_stock_user,sinar.delivery.vehicle.stock.user,model_sinar_delivery_vehicle,stock.group_stock_user,1,0,0,0
+access_sinar_delivery_vehicle_salesman,sinar.delivery.vehicle.salesman,model_sinar_delivery_vehicle,sales_team.group_sale_salesman,1,0,0,0
+access_sinar_delivery_vehicle_stock_manager,sinar.delivery.vehicle.stock.manager,model_sinar_delivery_vehicle,stock.group_stock_manager,1,1,1,1
