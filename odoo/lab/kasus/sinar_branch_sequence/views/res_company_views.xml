@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kode cabang di form perusahaan/cabang. Anchor vat dicek di odoo/addons/base/views/res_company_views.xml 19.0
+     (field itu muncul sekali di form). -->
+<odoo>
+    <record id="view_company_form_doc_code" model="ir.ui.view">
+        <field name="name">res.company.form.sinar.doc.code</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='vat']" position="after">
+                <field name="sinar_doc_code" placeholder="mis. SBY"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

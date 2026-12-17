@@ -20,6 +20,7 @@ const PREFIX = "kasus-";
 const LESSONS = {
   "0046": { file: "0046-kasus-approval-diskon.html", topics: ["kasus-approval-diskon", "kasus-hook-konfirmasi"], addon: "sinar_discount_approval" },
   "0047": { file: "0047-kasus-stok-negatif-per-gudang.html", topics: ["kasus-stok-negatif", "kasus-constraint-quant"], addon: "sinar_stock_no_negative" },
+  "0048": { file: "0048-kasus-nomor-dokumen-per-cabang.html", topics: ["kasus-sequence-cabang", "kasus-penomoran-dokumen"], addon: "sinar_branch_sequence" },
 };
 // 0046 datang dari 0045 (modul Produksi); sesudah 0049 adalah Review 6 (0050).
 const PREV_FILE = "0045-owl-asset-dan-patch.html";
@@ -33,6 +34,9 @@ const KEYWORDS = {
   "0047": ["fiktif", "stock.quant", "_update_available_quantity", "_synchronize_quant", "is_storable", "_action_done",
     "button_validate", "_apply_inventory", "do_scrap", "@api.constrains", "ValidationError", "sudo", "warehouse_id",
     "usage", "internal", "compare", "stock_no_negative", "test_enable", "rollback", "lot", "-i sinar_stock_no_negative"],
+  "0048": ["fiktif", "ir.sequence", "next_by_code", "with_company", "company_id", "parent_id", "Branches",
+    "%(range_year)s", "use_date_range", "padding", "sale.order", "sequence.mixin", "journal", "WH/OUT", "sudo",
+    "models.Constraint", "_(\"New\")", "noupdate", "-i sinar_branch_sequence"],
 };
 // -----------------------------------------------------------------------------------------------------------------
 
@@ -316,4 +320,44 @@ test("0047 sinar_stock_no_negative: tests cover the blocked warehouse, another w
   assert.match(src, /button_validate\(\)/);
   assert.match(src, /'is_storable': True/);
   assert.match(src, /sinar_block_negative/);
+});
+
+// --- 0048: nomor dokumen per cabang ------------------------------------------------------------------------------
+const SEQ = "sinar_branch_sequence";
+
+test("0048 sinar_branch_sequence: branch code on res.company, unique, syncing an ir.sequence for sale.order", { skip }, () => {
+  assert.deepEqual(addon(SEQ).manifest.depends, ["sale"]);
+  const company = byName(SEQ, "res.company");
+  assert.equal(company.fields.sinar_doc_code.type, "Char");
+  const unique = Object.values(company).find(v => v && v.call === "Constraint");
+  assert.ok(unique, "models.Constraint untuk kode unik");
+  assert.match(unique.args[0], /^UNIQUE\(sinar_doc_code\)$/);
+  const sync = company.methods._sinar_sync_sale_sequence;
+  assert.ok(sync, "method _sinar_sync_sale_sequence");
+  assert.match(sync.src, /\['ir\.sequence'\]\.sudo\(\)/);
+  assert.match(sync.src, /'code', '=', 'sale\.order'/);
+  assert.match(sync.src, /'company_id', '=', company\.id/);
+  assert.match(sync.src, /%\(range_year\)s/);
+  assert.match(sync.src, /'use_date_range': True/);
+  assert.ok(company.methods.create && company.methods.create.decorators.includes("api.model_create_multi"));
+  assert.match(company.methods.create.src, /_sinar_sync_sale_sequence\(\)/);
+  assert.match(company.methods.write.src, /'sinar_doc_code' in vals/);
+  assert.ok(!addon(SEQ).classes.some(c => c._inherit === "sale.order"), "sale.order.create tidak di-override: next_by_code sudah memilih sequence per company");
+});
+
+// XPath dicek ke odoo/addons/base/views/res_company_views.xml 19.0 (vat muncul sekali di form perusahaan).
+test("0048 sinar_branch_sequence: company form shows the code after vat", { skip }, () => {
+  const v = rec(SEQ, "view_company_form_doc_code");
+  assert.equal(v.fields.inherit_id, "base.view_company_form");
+  assert.match(v.arch, /<xpath expr="\/\/field\[@name='vat'\]" position="after">/);
+  assert.match(v.arch, /<field name="sinar_doc_code"/);
+});
+
+test("0048 sinar_branch_sequence: tests cover the branch number, prefix update, fallback and uniqueness", { skip }, () => {
+  const src = testSrc(SEQ).map(c => Object.values(c.methods).map(m => m.src).join("\n")).join("\n");
+  assert.match(src, /'parent_id'/);
+  assert.match(src, /with_company\(/);
+  assert.match(src, /SO\/SBY\/2026\/0001/);
+  assert.match(src, /assertRaises\(IntegrityError\)/);
+  assert.match(src, /mute_logger\('odoo\.sql_db'\)/);
 });

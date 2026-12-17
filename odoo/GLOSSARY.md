@@ -505,7 +505,7 @@ Kumpulan file JS/CSS/XML yang dimuat bersama, didefinisikan di kunci `'assets'` 
 
 ## Kasus nyata
 
-Slug topik bank soal modul ini: `kasus-approval-diskon` (0046), `kasus-hook-konfirmasi` (0046), `kasus-stok-negatif` (0047), `kasus-constraint-quant` (0047).
+Slug topik bank soal modul ini: `kasus-approval-diskon` (0046), `kasus-hook-konfirmasi` (0046), `kasus-stok-negatif` (0047), `kasus-constraint-quant` (0047), `kasus-sequence-cabang` (0048), `kasus-penomoran-dokumen` (0048).
 
 **Format kasus**:
 Setiap lesson modul ini: permintaan klien (fiktif) → analisis (pertanyaan yang dijawab dari source) → pilihan desain (yang dipilih + alternatif yang ditolak beserta alasannya) → solusi (satu addon kecil di `odoo/lab/kasus/<addon>/`) → "Di lapangan". Addon kasus hanya bergantung pada addon standar, jadi bisa di-mount dengan `SNAPSHOT=kasus` (lesson 0046).
@@ -523,3 +523,13 @@ Status compute tersimpan (`not_needed`/`to_approve`/`approved`) dari diskon bari
 **Constraint di `stock.quant`**:
 `@api.constrains('quantity', ...)` di quant menangkap semua jalur itu sekaligus; constraint dijalankan `_validate_fields` dalam sudo, dan `ValidationError` membatalkan seluruh transaksi. Aturan opt-in per gudang lewat `quant.warehouse_id` dan `location_id.usage == 'internal'`. Constraint melihat nilai akhir, jadi quant negatif lama harus dirapikan sebelum aturan dinyalakan (lesson 0047).
 _Avoid_: override `button_validate` sebagai satu-satunya pengaman stok
+
+**Cabang (branch)**:
+`res.company` dengan `parent_id` (tab Branches di form perusahaan). Konfigurasi selain akuntansi diatur per cabang. Dokumen cabang punya `company_id` cabang itu, jadi mekanisme per company (mis. `next_by_code`) otomatis berlaku per cabang (lesson 0048).
+
+**Sequence per company (`next_by_code`)**:
+`ir.sequence.next_by_code(code)` memilih sequence dengan code itu milik company aktif atau tanpa company; milik company didahulukan. `sale.order.create` memanggilnya dengan `with_company(company order)`. Nomor per cabang = satu sequence `sale.order` per cabang, prefix mis. `SO/SBY/%(range_year)s/` + `use_date_range` untuk reset tahunan (lesson 0048).
+_Avoid_: override `create` yang merakit nomor dari hitungan + 1 (nomor ganda saat bersamaan)
+
+**Penomoran dokumen**:
+Sales order: `ir.sequence` code `sale.order`. Transfer: sequence tipe operasi per gudang (prefix kode gudang, mis. `WH/OUT/`). Invoice: `sequence.mixin` per journal, bukan `ir.sequence` (lesson 0048).

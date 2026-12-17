@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0048 · Kasus: nomor dokumen custom per cabang</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0048 · Odoo · Modul Kasus nyata · ±20 menit + lab baca</div>
+  <h1>Kasus: nomor dokumen custom per cabang</h1>
+  <p class="subtitle">"Nomor dokumen custom" sering langsung diterjemahkan menjadi override <code>create</code> yang merakit string sendiri. Di kasus ini, analisis menunjukkan Odoo sudah punya semua mekanismenya. Yang kurang hanya data yang benar, ditambah sedikit kode supaya data itu tidak salah ketik. Kasus ini melatih kebiasaan membaca method standar sebelum menulis pengganti.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menjelaskan bagaimana <code>sale.order</code> mendapat nomornya lewat <code>ir.sequence.next_by_code</code> per company, memakai cabang (<code>res.company</code> dengan <code>parent_id</code>) dan sequence per cabang untuk nomor seperti <code>SO/SBY/2026/0001</code>, dan membedakan penomoran sales order, transfer, dan invoice.
+</div>
+
+<p>Sebelumnya, di <a href="0047-kasus-stok-negatif-per-gudang.html">lesson 0047</a>: aturan diletakkan di titik temu semua jalur. Di sini titik temunya sudah disediakan Odoo. Dasarnya ada di lesson 0036 (<code>ir.sequence</code>, data <code>noupdate</code>) dan 0023 (multi-company).</p>
+
+<h2>1. Permintaan klien</h2>
+<aside class="note">
+  <strong>Kasus fiktif.</strong> CV Sinar Teknik dan permintaannya rekaan. Fakta teknisnya bersumber dari source dan docs 19.0.
+</aside>
+<blockquote>"Kami buka cabang di Surabaya. Bagian keuangan ingin nomor penawaran dan sales order langsung menunjukkan cabangnya, misalnya SO/SBY/2026/0001 untuk Surabaya dan SO/JKT/2026/0001 untuk Jakarta. Nomornya mulai dari 1 lagi setiap tahun. Kalau tahun depan ada cabang Medan, jangan sampai harus memanggil programmer." (Manajer Keuangan, fiktif)</blockquote>
+
+<h2>2. Analisis</h2>
+<ul>
+  <li><strong>Dari mana nomor sales order?</strong> <code>sale.order.create</code> mengisi <code>name</code> kalau nilainya masih <code>_("New")</code> dengan <code>self.env['ir.sequence'].with_company(vals.get('company_id')).next_by_code('sale.order', sequence_date=...)</code>. Tanggal sequence diambil dari <code>date_order</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[1]</a></sup></li>
+  <li><strong>Sequence mana yang dipakai?</strong> <code>next_by_code</code> mencari sequence dengan code itu milik company aktif <em>atau</em> tanpa company, diurutkan berdasarkan <code>company_id</code>. Docstring-nya menyatakan sequence milik company aktif yang dipakai.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L285-L299">[2]</a></sup> <code>with_company</code> menjadikan company order sebagai company aktif.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6009-L6037">[3]</a></sup> Sequence bawaan <code>sale.order</code> tidak punya company (prefix <code>S</code>, padding 5, di data <code>noupdate</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/ir_sequence_data.xml#L1-L12">[4]</a></sup></li>
+  <li><strong>Apa itu "cabang" di Odoo?</strong> Di 19.0, cabang (branch) adalah <code>res.company</code> dengan <code>parent_id</code>, dan form perusahaan punya tab Branches.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_company.py#L51-L53">[5]</a></sup> Docs menjelaskan cabang sebagai subdivisi perusahaan, misalnya kantor regional,<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/companies.rst#L76-L88">[6]</a></sup> dan konfigurasi selain akuntansi diatur per cabang.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/companies.rst#L138-L142">[7]</a></sup> Kalau Surabaya sudah dibuat sebagai cabang, order Surabaya otomatis punya <code>company_id</code> cabang itu.</li>
+  <li><strong>Bagaimana format tahun dan reset tahunan?</strong> Prefix <code>ir.sequence</code> mendukung interpolasi seperti <code>%(year)s</code> dan <code>%(range_year)s</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L214-L245">[8]</a></sup> Dengan <code>use_date_range</code>, <code>_next</code> memakai subsequence per periode, yang dibuat otomatis per tahun, sehingga nomornya mulai lagi dari 1.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L250-L278">[9]</a></sup></li>
+  <li><strong>Dokumen lain?</strong> Transfer sudah bernomor per gudang: sequence tipe operasi memakai prefix kode gudang, seperti <code>WH/OUT/</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_warehouse.py#L1088-L1099">[10]</a></sup> Invoice tidak memakai <code>ir.sequence</code>, melainkan <code>sequence.mixin</code> per journal.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L75">[11]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L4231-L4238">[12]</a></sup> Nomor invoice per cabang adalah urusan journal per cabang di akuntansi. Klien di sini hanya meminta penawaran dan sales order, jadi cakupannya disepakati sebatas itu.</li>
+</ul>
+
+<h2>3. Pilihan desain</h2>
+<p><strong>Dipilih:</strong> satu <code>ir.sequence</code> code <code>sale.order</code> per cabang, dengan prefix <code>SO/&lt;kode&gt;/%(range_year)s/</code> dan <code>use_date_range</code>. Mekanisme pemilihannya bawaan Odoo. Addon kecil hanya menambah field "Kode cabang" di form perusahaan, lalu membuat atau memperbarui sequence cabang itu saat kode diisi. Admin cukup mengisi kode di form cabang baru, tanpa programmer dan tanpa menu Technical.</p>
+<p><strong>Ditolak:</strong> override <code>sale.order.create</code> untuk merakit nomor sendiri, misalnya dari kode cabang ditambah <code>search_count</code>. Cara ini menghitung ulang sesuatu yang sudah ditangani <code>ir.sequence</code>, yaitu penguncian saat dua user membuat order bersamaan (<code>nextval</code> PostgreSQL, atau <code>FOR UPDATE NOWAIT</code> untuk mode no-gap),<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L53-L64">[13]</a></sup> reset per tahun, dan padding. Nomor ganda di bawah beban adalah bug klasik dari pola itu. Cara ini juga mengabaikan sequence yang mungkin sudah diatur admin.</p>
+<p><strong>Ditolak:</strong> hanya memberi instruksi kepada admin untuk membuat sequence lewat Settings → Technical. Cara ini memang tanpa kode, tetapi rawan salah. Code harus persis <code>sale.order</code> dan company harus diisi, kalau tidak sequence-nya diam-diam tidak dipakai. Cabang baru juga mudah terlupa. Permintaan "jangan sampai memanggil programmer" lebih aman dipenuhi dengan satu field di form cabang.</p>
+<p><strong>Ditolak:</strong> sequence per gudang atau per tim sales dalam satu company. Kalau cabang memang bukan company terpisah, pilihan ini bisa masuk akal. Tetapi <code>next_by_code</code> memilih berdasarkan company, jadi pilihan ini benar-benar butuh override <code>create</code>. Tanyakan dulu ke klien bagaimana cabangnya dimodelkan.</p>
+<div class="flow">
+  <span class="box">admin mengisi kode SBY di cabang</span><span class="arrow">→</span>
+  <span class="box">addon: ir.sequence sale.order, company = cabang</span><span class="arrow">→</span>
+  <span class="box">sale.order.create: with_company(cabang).next_by_code</span><span class="arrow">→</span>
+  <span class="box">SO/SBY/2026/0001</span>
+</div>
+
+<h2>4. Solusi</h2>
+<p>Addon <a href="../lab/kasus/sinar_branch_sequence/__manifest__.py"><code>sinar_branch_sequence</code></a> bergantung pada <code>sale</code>. Tidak ada data sequence di XML, karena cabang adalah data milik database, bukan milik addon. Sequence dibuat saat kode diisi:</p>
+<pre><code>def write(self, vals):
+    res = super().write(vals)
+    if 'sinar_doc_code' in vals:
+        self._sinar_sync_sale_sequence()
+    return res
+
+def _sinar_sync_sale_sequence(self):
+    Sequence = self.env['ir.sequence'].sudo()
+    for company in self.filtered('sinar_doc_code'):
+        prefix = 'SO/%s/%%(range_year)s/' % company.sinar_doc_code
+        sequence = Sequence.search([('code', '=', 'sale.order'), ('company_id', '=', company.id)], limit=1)
+        if sequence:
+            sequence.prefix = prefix
+        else:
+            Sequence.create({'name': "Sales Order %s" % company.sinar_doc_code,
+                             'code': 'sale.order', 'company_id': company.id,
+                             'prefix': prefix, 'padding': 4, 'use_date_range': True})</code></pre>
+<p><code>%%</code> menghasilkan <code>%</code> literal setelah format string Python, sehingga yang tersimpan adalah <code>SO/SBY/%(range_year)s/</code>, lalu diinterpolasi <code>ir.sequence</code> saat nomor diambil. <code>sudo()</code> dipakai karena hak tulis <code>res.company</code> dimiliki grup <code>group_erp_manager</code>, sedangkan hak tulis <code>ir.sequence</code> hanya milik <code>group_system</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/security/ir.model.access.csv#L29-L42">[14]</a></sup> Pemeriksaan akses sudah terjadi di <code>super().write</code>, dan yang disentuh hanya sequence <code>sale.order</code> milik company itu (lesson 0024). <code>create</code> perusahaan di-override dengan cara yang sama (<code>@api.model_create_multi</code>), sehingga cabang baru yang dibuat dengan kode langsung punya sequence. Kode dibuat unik dengan <code>models.Constraint('UNIQUE(sinar_doc_code)', ...)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L79-L90">[15]</a></sup> PostgreSQL mengizinkan banyak NULL di kolom UNIQUE, jadi company tanpa kode tidak bentrok.<sup class="cite"><a href="https://www.postgresql.org/docs/16/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS">[16]</a></sup> Field tampil sesudah NPWP (<code>vat</code>) di form perusahaan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_company_views.xml#L41">[17]</a></sup> File lengkap: <a href="../lab/kasus/sinar_branch_sequence/models/res_company.py">models/res_company.py</a>, <a href="../lab/kasus/sinar_branch_sequence/views/res_company_views.xml">views/res_company_views.xml</a>.</p>
+
+<h2>5. Di lapangan</h2>
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> setelah go-live, order Surabaya tetap bernomor <code>S00042</code>. Ternyata user Surabaya masih bekerja dengan company Jakarta sebagai company aktif di pemilih company, sehingga order dibuat dengan <code>company_id</code> Jakarta dan mengambil sequence Jakarta. Nomor mengikuti company order, bukan lokasi user. Perbaikannya ada di pelatihan dan pengaturan user (company default cabang), bukan di kode. Pelajaran lainnya: nomor yang sudah terpakai tidak berubah saat prefix diganti. Mengubah kode dari SBY ke SUB hanya memengaruhi order berikutnya. Sampaikan ini sebelum klien mengganti kode di tengah tahun.
+</aside>
+<aside class="note">
+  <strong>Di lapangan:</strong> klien sering melanjutkan dengan "invoice juga per cabang". Itu permintaan berbeda. Nomor invoice berasal dari journal (<code>sequence.mixin</code>), dan akuntansi cabang punya aturannya sendiri (docs menyebut pengaturan akuntansi diwarisi dari perusahaan induk). Jangan memperluas addon ini ke <code>account.move</code>. Bahas dengan bagian keuangan apakah setiap cabang butuh journal penjualan sendiri.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Sequence per cabang</h2>
+  <div class="quiz" data-bank-lesson="0048" data-bank-topic="kasus-sequence-cabang" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Penomoran dokumen di Odoo</h2>
+  <div class="quiz" data-bank-lesson="0048" data-bank-topic="kasus-penomoran-dokumen" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: sequence cabang</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan akan dipakai lagi di capstone 0051.</p>
+  <blockquote>"Tulis kode: <code>res.company</code> sudah punya Char <code>sinar_doc_code</code>. Saat kode diisi atau diubah, pastikan cabang itu punya sequence <code>sale.order</code> sendiri dengan nomor seperti <code>SO/SBY/2026/0001</code> yang mulai dari 1 setiap tahun." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>def write(self, vals):
+    res = super().write(vals)
+    if 'sinar_doc_code' in vals:
+        self._sinar_sync_sale_sequence()
+    return res
+
+def _sinar_sync_sale_sequence(self):
+    Sequence = self.env['ir.sequence'].sudo()
+    for company in self.filtered('sinar_doc_code'):
+        prefix = 'SO/%s/%%(range_year)s/' % company.sinar_doc_code
+        seq = Sequence.search([('code', '=', 'sale.order'), ('company_id', '=', company.id)], limit=1)
+        if seq:
+            seq.prefix = prefix
+        else:
+            Sequence.create({'name': "Sales Order %s" % company.sinar_doc_code,
+                             'code': 'sale.order', 'company_id': company.id,
+                             'prefix': prefix, 'padding': 4, 'use_date_range': True})</code></pre>
+    <p>"Saya tidak override <code>sale.order.create</code>. <code>create</code> sudah memanggil <code>next_by_code('sale.order')</code> dengan company order, dan sequence milik company itu didahulukan. Jadi cukup memastikan setiap cabang punya sequence dengan code <code>sale.order</code> dan <code>company_id</code> cabang. Prefix memakai <code>%(range_year)s</code> dan <code>use_date_range</code> supaya nomor mulai lagi tiap tahun, dengan tahun dari tanggal order. Kalau sequence sudah ada, saya hanya memperbarui prefix agar nomor tidak mundur. <code>sudo</code> dipakai karena hak tulis sequence hanya milik admin sistem, sedangkan akses ke company sudah diperiksa di <code>super().write</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>tidak override <code>sale.order.create</code>; <code>next_by_code</code> sudah memilih per company?</li>
+      <li>sequence code <code>sale.order</code> dengan <code>company_id</code> cabang?</li>
+      <li>prefix dengan <code>%(range_year)s</code> + <code>use_date_range</code> untuk reset tahunan?</li>
+      <li>cari dulu, perbarui prefix kalau sudah ada (tidak membuat ganda)?</li>
+      <li>dipicu dari <code>write</code>/<code>create</code> company sesudah <code>super()</code>?</li>
+      <li><code>sudo()</code> dengan alasan (ACL <code>ir.sequence</code> hanya <code>group_system</code>)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Kenapa tidak merakit nomor sendiri?</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Rekan Anda mengusulkan override <code>sale.order.create</code> yang menulis <code>name = 'SO/' + kode + '/' + str(jumlah_order + 1)</code>. Jelaskan risikonya dan apa yang Anda usulkan sebagai gantinya." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Menghitung jumlah order lalu menambah satu tidak aman saat dua user membuat order bersamaan, karena keduanya bisa membaca jumlah yang sama dan mendapat nomor ganda. <code>ir.sequence</code> sudah menangani itu dengan sequence PostgreSQL atau penguncian baris untuk mode no-gap. Rakitan sendiri juga tidak punya reset tahunan, padding, atau interpolasi tanggal, dan mengabaikan sequence yang diatur admin. Odoo sudah memilih sequence per company di <code>next_by_code</code>, dan cabang di 19.0 adalah company dengan <code>parent_id</code>. Jadi saya usulkan satu sequence <code>sale.order</code> per cabang dengan prefix <code>SO/SBY/%(range_year)s/</code> dan date range, dibuat otomatis dari field kode di form cabang. Kalau cabang ternyata bukan company, misalnya hanya gudang, baru override <code>create</code> dibicarakan, tetap dengan mengambil nomor dari <code>ir.sequence</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>hitung + 1 menghasilkan nomor ganda saat bersamaan (race condition)?</li>
+      <li><code>ir.sequence</code> menangani penguncian, padding, dan interpolasi tanggal?</li>
+      <li>reset tahunan lewat <code>use_date_range</code>?</li>
+      <li><code>next_by_code</code> memilih sequence milik company aktif/company order?</li>
+      <li>cabang = <code>res.company</code> dengan <code>parent_id</code>, jadi cukup satu sequence per cabang?</li>
+      <li>kalau cabang bukan company, override tetap mengambil nomor dari <code>ir.sequence</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Cabang Surabaya dan nomor pertamanya</h2>
+<p>Dengan <code>SNAPSHOT=kasus</code> di <code>.env</code> (lab 0046), pasang addon ke database <code>kasus</code>:</p>
+<pre><code>docker compose run --rm odoo -- -d kasus -i sinar_branch_sequence --stop-after-init
+docker compose exec odoo odoo shell -d kasus</code></pre>
+<pre><code>main = env.company
+sby = env['res.company'].create({'name': 'Sinar Teknik Surabaya', 'parent_id': main.id, 'sinar_doc_code': 'SBY'})
+env['ir.sequence'].search([('code', '=', 'sale.order'), ('company_id', '=', sby.id)]).prefix
+partner = env['res.partner'].create({'name': 'PT Pelanggan Lab'})
+order = env['sale.order'].with_company(sby).create({'partner_id': partner.id, 'company_id': sby.id})
+order.name</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Prefix diturunkan dari kode addon; tahun mengikuti tanggal order saat Anda mencoba)</p>
+<pre class="output"><code>'SO/SBY/%(range_year)s/'
+'SO/SBY/2026/0001'</code></pre>
+<p>Shell berjalan sebagai superuser, dan <code>create</code> perusahaan menautkan company baru ke user aktif dan superuser,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_company.py#L326-L332">[18]</a></sup> sehingga <code>with_company(sby)</code> langsung bisa dipakai. Order di company utama tetap memakai sequence lamanya. Keluar tanpa <code>env.cr.commit()</code>. Di UI, langkah yang sama dilakukan dari Settings → Companies → buka perusahaan → tab Branches. Isi Kode cabang di form cabang. Test addon (<a href="../lab/kasus/sinar_branch_sequence/tests/test_branch_sequence.py">tests/test_branch_sequence.py</a>, ditulis tetapi belum dijalankan) juga menguji pergantian kode dan kode ganda (<code>IntegrityError</code>):</p>
+<pre><code>docker compose run --rm odoo -- -d kasus_test -i sinar_branch_sequence --test-tags /sinar_branch_sequence --stop-after-init</code></pre>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/companies.rst">Dokumentasi Odoo 19.0, Companies</a>, bagian Branches. ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0049-kasus-field-wajib-pdf-invoice.html">lesson 0049</a>: field tambahan yang wajib muncul di PDF invoice. Kasus terakhir modul ini menggabungkan report (0039) dengan aturan posting.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kasus nyata") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1009-L1019">[1] Odoo 19.0 source: sale_order.py, create</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L285-L299">[2] Odoo 19.0 source: ir_sequence.py, next_by_code</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L6009-L6037">[3] Odoo 19.0 source: models.py, with_company</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/ir_sequence_data.xml#L1-L12">[4] Odoo 19.0 source: sale/data/ir_sequence_data.xml</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_company.py#L51-L53">[5] Odoo 19.0 source: res_company.py, parent_id dan child_ids</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/companies.rst#L76-L88">[6] Odoo 19.0 docs: Companies, Branches</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/companies.rst#L138-L142">[7] Odoo 19.0 docs: Companies, Branches, konfigurasi per cabang</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L214-L245">[8] Odoo 19.0 source: ir_sequence.py, _get_prefix_suffix</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L250-L278">[9] Odoo 19.0 source: ir_sequence.py, _create_date_range_seq dan _next</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_warehouse.py#L1088-L1099">[10] Odoo 19.0 source: stock_warehouse.py, sequence tipe operasi per gudang</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L75">[11] Odoo 19.0 source: account_move.py, _inherit sequence.mixin</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L4231-L4238">[12] Odoo 19.0 source: account_move.py, _get_last_sequence_domain per journal</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_sequence.py#L53-L64">[13] Odoo 19.0 source: ir_sequence.py, _select_nextval dan _update_nogap</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/security/ir.model.access.csv#L29-L42">[14] Odoo 19.0 source: base/security/ir.model.access.csv</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/table_objects.py#L79-L90">[15] Odoo 19.0 source: table_objects.py, Constraint</a> ·
+  <a href="https://www.postgresql.org/docs/16/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS">[16] PostgreSQL 16 docs: Unique Constraints</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/views/res_company_views.xml#L41">[17] Odoo 19.0 source: res_company_views.xml, vat</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/res_company.py#L326-L332">[18] Odoo 19.0 source: res_company.py, create menautkan company ke user</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0047-kasus-stok-negatif-per-gudang.html" rel="prev">← 0047 · Kasus: larangan stok negatif per gudang</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0049 · Kasus: field tambahan wajib muncul di PDF invoice (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0048.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>
