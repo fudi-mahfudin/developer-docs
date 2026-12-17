@@ -83,3 +83,39 @@ Exception Odoo (`odoo.exceptions`) yang pesannya tampil ke pengguna. `Validation
 
 **Package / relative import**:
 Folder dengan `__init__.py` adalah package; `from . import x` mengimpor modul `x` di package yang sama. Addon Odoo adalah package: `__init__.py` akar mengimpor `models`, dan `models/__init__.py` mengimpor setiap file model (lesson 0004).
+
+## Setup & anatomi addon
+
+Slug topik bank soal modul ini: `setup-compose-image` (0005), `setup-conf-mount` (0005), `setup-manifest` (0006), `setup-install-upgrade` (0006), `setup-shell` (0007), `setup-log-debug` (0007).
+
+**Docker Compose**:
+Alat yang menjalankan beberapa container dari satu file `compose.yaml`. Lab memakai dua service: `odoo` (image resmi bertanggal) dan `db` (`postgres:16`); service saling memanggil dengan nama service sebagai hostname (lesson 0005).
+
+**Bind mount / named volume**:
+Bind mount memasang folder host ke dalam container (`./m02-setup:/mnt/extra-addons`), jadi perubahan file di host langsung terlihat. Named volume (`odoo-data:/var/lib/odoo`) adalah penyimpanan yang dikelola Docker dan bertahan saat container dihapus (lesson 0005).
+
+**`odoo.conf`**:
+File konfigurasi server, bagian `[options]`, berisi nama opsi CLI tanpa `--` (mis. `addons_path`, `db_host`, `workers`). Di image resmi ada di `/etc/odoo/odoo.conf` (env `ODOO_RC`) (lesson 0005).
+_Avoid_: "config database" (koneksi database hanya sebagian isinya)
+
+**`--dev`**:
+Fitur pengembangan, mis. `--dev=all` = `access,qweb,reload,xml`: restart saat file Python berubah dan membaca view dari file. Hanya untuk development (lesson 0005).
+
+**`__manifest__.py`**:
+Satu dict literal yang menjadikan package Python sebuah addon dan mendeskripsikannya: `name`, `version`, `depends`, `data`, `author`, `license`, `application` (lesson 0006).
+
+**`addons_path`**:
+Daftar folder yang dipindai untuk mencari addon. Folder hanya diterima kalau berisi minimal satu sub-folder dengan `__init__.py` dan `__manifest__.py`. Nama sub-folder = nama teknis addon (lesson 0006).
+
+**Install / upgrade (`-i` / `-u`)**:
+`-i` memasang addon dan `-u` meng-upgrade addon terpasang di database `-d`. Keduanya memperbarui daftar modul dulu. Perubahan field, XML, data, dan security butuh `-u`; perubahan logika Python cukup restart (lesson 0006).
+_Avoid_: "update" untuk restart biasa
+
+**Mode developer**:
+Mode UI (`?debug=1`) yang membuka menu teknis dan alat developer (ikon bug). Berbeda dengan `--dev`, yang berlaku di server (lesson 0007).
+
+**`odoo shell`**:
+REPL Python dengan `env` (superuser) siap pakai, dijalankan lewat `docker compose exec odoo odoo shell -d <db>`. Berjalan dalam transaksi: perubahan di-rollback saat keluar kecuali `env.cr.commit()` (lesson 0007).
+
+**debugpy**:
+Debug adapter Python. Opsional di lab: image turunan menjalankan Odoo di bawah `python3 -m debugpy --listen`, lalu VS Code attach dengan `pathMappings` folder host ↔ `/mnt/extra-addons` (lesson 0007).

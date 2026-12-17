@@ -1,0 +1,14 @@
+# Opsional (lesson 0007): menjalankan Odoo di bawah debugpy supaya VS Code bisa attach. Kode lab belum dijalankan di Odoo.
+# Dipakai bersama compose.yaml, dari folder ini:
+#   docker compose -f compose.yaml -f compose.debug.yaml up -d --build
+# Entrypoint image dilewati, jadi koneksi database diambil dari odoo.conf (db_host, db_user, db_password).
+services:
+  odoo:
+    build: ./debug
+    image: sinar-odoo-debug:19.0
+    ports:
+      - "5678:5678"
+    # odoo/__main__.py membuat "python3 -m odoo" sama dengan perintah odoo.
+    entrypoint: ["python3", "-m", "debugpy", "--listen", "0.0.0.0:5678", "-m", "odoo"]
+    # Tanpa "reload": restart otomatis memutus sesi debugger. workers = 0 (odoo.conf) = satu proses.
+    command: ["-c", "/etc/odoo/odoo.conf", "--dev=xml,qweb,access"]

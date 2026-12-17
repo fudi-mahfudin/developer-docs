@@ -1,0 +1,71 @@
+// Soal lesson 0006 (track Odoo, modul Setup & anatomi addon): __manifest__.py, __init__.py, folder standar, addons_path, -i/-u.
+// Sumber: docs 19.0 Module Manifests, Coding guidelines, CLI; odoo/modules/module.py, loading.py, tools/config.py 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "setup-manifest": "Setup: __manifest__.py dan struktur addon",
+  "setup-install-upgrade": "Setup: addons_path, -i, -u",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0006-01", lesson: "0006", topic: "setup-manifest", type: "mc",
+    prompt: "Manifest <code>sinar_service</code> tidak punya kunci <code>license</code>. Apa yang dilakukan Odoo 19.0 saat membacanya?",
+    options: {
+      a: "Menolak memasang addon sampai kunci license ditulis",
+      b: "Memakai LGPL-3 dan menulis warning di log",
+      c: "Menganggap addon proprietary lalu menyembunyikannya dari Apps",
+      d: "Menyalin license dari addon base tanpa peringatan",
+    },
+    answer: "b",
+    explain: "_load_manifest di odoo/modules/module.py: license kosong diisi 'LGPL-3' dan dicatat warning \"Missing `license` key in manifest\". Hal yang sama untuk author." },
+  { id: "0006-02", lesson: "0006", topic: "setup-install-upgrade", type: "mc",
+    prompt: "Anda menjalankan <code>-u sinar_servis</code> (salah ketik). Apa yang terjadi?",
+    options: {
+      a: "Odoo berhenti dengan error dan exit code nonzero",
+      b: "Odoo mencari nama terdekat lalu meng-upgrade addon sinar_service",
+      c: "Semua addon yang terpasang ikut di-upgrade sebagai gantinya",
+      d: "Hanya warning invalid module names, lalu jalan terus",
+    },
+    answer: "d",
+    explain: "_check_module_names di odoo/modules/loading.py hanya menulis warning 'invalid module names, ignored: ...'. Tanpa membaca log, Anda mengira upgrade sudah jalan." },
+  { id: "0006-03", lesson: "0006", topic: "setup-manifest", type: "mc",
+    prompt: "Menurut pedoman Odoo 19.0, file definisi model addon diletakkan di folder mana?",
+    options: {
+      a: "<code>models/</code>, lalu diimpor lewat __init__.py",
+      b: "<code>views/</code>, bersama definisi tampilan XML",
+      c: "<code>data/</code>, karena model adalah data",
+      d: "<code>static/</code>, supaya ikut dimuat browser",
+    },
+    answer: "a",
+    explain: "Coding guidelines bagian Directories: models/ untuk definisi model, views/ untuk view dan template, data/ untuk data dan demo XML, static/ untuk aset web, security/ untuk ACL dan rule." },
+  { id: "0006-04", lesson: "0006", topic: "setup-install-upgrade", type: "mc",
+    prompt: "Anda baru menambah folder <code>sinar_service</code> ke addons path lalu menjalankan <code>-d sinar -i sinar_service</code>. Kenapa tidak perlu klik Update Apps List dulu?",
+    options: {
+      a: "Odoo memindai addons path setiap kali halaman Apps dibuka",
+      b: "Addon dengan kunci application True selalu langsung terdaftar otomatis",
+      c: "Dengan -i atau -u, Odoo memperbarui daftar modul dulu",
+      d: "Folder di /mnt/extra-addons langsung terpasang tanpa perlu perintah -i",
+    },
+    answer: "c",
+    explain: "load_modules di odoo/modules/loading.py: saat update_module, Odoo menulis log 'updating modules list' dan memanggil ir.module.module.update_list() sebelum menandai modul untuk dipasang." },
+  { id: "0006-oral-1", lesson: "0006", topic: "setup-manifest", type: "oral",
+    prompt: "\"Tulis kode: buat addon kosong <code>sinar_service</code> yang bisa dipasang di Odoo 19.0. Tulis isi <code>__manifest__.py</code> dan <code>__init__.py</code>, lalu jelaskan setiap kunci.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "# sinar_service/__manifest__.py\n{\n    'name': \"Sinar Service\",\n    'version': '19.0.1.0.0',\n    'author': \"CV Sinar Teknik\",\n    'license': 'LGPL-3',\n    'depends': ['base'],\n    'data': [],\n    'application': True,\n}\n\n# sinar_service/__init__.py\n# (kosong; modul 3 menambah: from . import models)\n\nManifest adalah satu dict literal. name wajib. version diawali seri 19.0. author dan license ditulis supaya tidak ada warning. depends minimal base. data = file XML/CSV yang dimuat berurutan. Nama folder = nama teknis addon.",
+    checklist: [
+      "manifest berupa satu dict literal di __manifest__.py",
+      "name ditulis (satu-satunya yang wajib menurut tutorial)",
+      "version dengan seri 19.0 (atau diberi prefiks otomatis)",
+      "author dan license (tanpa itu: warning, license LGPL-3)",
+      "depends berisi base",
+      "__init__.py ada (boleh kosong) dan nama folder = nama addon",
+    ] },
+  { id: "0006-oral-2", lesson: "0006", topic: "setup-install-upgrade", type: "oral",
+    prompt: "\"Jelaskan beda <code>-i</code> dan <code>-u</code>, kapan cukup restart dan kapan perlu <code>-u</code>, serta peran <code>addons_path</code>.\" (90 detik)",
+    sample: "addons_path adalah daftar folder yang dipindai untuk mencari addon; folder dianggap sah kalau ada sub-folder berisi __init__.py dan __manifest__.py. -i memasang addon di database yang disebut -d, -u meng-upgrade addon yang sudah terpasang; keduanya butuh -d dan keduanya memperbarui daftar modul dulu. Kode Python dibaca saat server start, jadi perubahan logika cukup restart. Perubahan yang harus masuk database, yaitu field baru (skema), view XML, data, dan security, butuh -u. --stop-after-init membuat proses selesai setelah upgrade.",
+    checklist: [
+      "addons_path = folder yang dipindai untuk mencari addon",
+      "-i memasang, -u meng-upgrade addon terpasang",
+      "keduanya butuh -d nama database",
+      "perubahan Python saja: cukup restart",
+      "field/skema, XML, data, security: perlu -u",
+      "--stop-after-init untuk menjalankan upgrade lalu berhenti",
+    ] },
+]);

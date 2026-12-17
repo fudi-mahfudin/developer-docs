@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0007 · Mode developer, odoo shell lewat docker compose exec, log, dan debugpy (opsional)</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0007 · Odoo · Modul Setup &amp; anatomi addon · ±20 menit + lab baca</div>
+  <h1>Mode developer, odoo shell lewat docker compose exec, log, dan debugpy (opsional)</h1>
+  <p class="subtitle">Tiga jendela untuk melihat isi Odoo yang sedang jalan: menu teknis di UI, REPL Python dengan <code>env</code>, dan log server. Debugger penuh hanya pilihan tambahan.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa mengaktifkan mode developer, membuka <code>odoo shell</code> lewat <code>docker compose exec</code> dan tahu kenapa perubahan di sana hilang tanpa <code>env.cr.commit()</code>, membaca satu baris log Odoo kolom demi kolom, dan menyetel level log per logger.
+</div>
+
+<p>Sebelumnya, di <a href="0006-anatomi-addon.html">lesson 0006</a>: <code>sinar_service</code> terpasang lewat <code>-i</code>. Sekarang kita memeriksanya dari dalam.</p>
+
+<h2>1. Mode developer (UI)</h2>
+<p>Mode developer membuka alat dan pengaturan teknis. Aktifkan dari Settings → Developer Tools, atau dari mana saja dengan menambahkan <code>?debug=1</code> di URL, mis. <code>http://localhost:8069/odoo?debug=1</code>; <code>?debug=0</code> mematikannya. Setelah aktif, ikon bug membuka alat developer (field, view, action halaman itu), dan Settings punya menu Technical.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/developer_mode.rst#L22-L64">[1]</a></sup> Jangan tertukar: <code>?debug=1</code> adalah mode UI per browser, sedangkan <code>--dev</code> (lesson 0005) adalah opsi server.</p>
+
+<h2>2. <code>odoo shell</code>: REPL dengan <code>env</code></h2>
+<p><code>odoo shell</code> menjalankan Odoo sebagai konsol Python untuk berinteraksi langsung dengan ORM. Shell berjalan dalam mode transaksi: perubahan di-rollback saat keluar, kecuali Anda memanggil <code>env.cr.commit()</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L708-L756">[2]</a></sup> Di source 19.0, shell membuat <code>env</code> dengan user superuser, mengisi <code>self = env.user</code>, lalu memanggil <code>cr.rollback()</code> setelah konsol ditutup.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L130-L151">[3]</a></sup> Superuser melewati aturan akses, jadi perlakukan shell di database klien seperti akses root.</p>
+<p>Di lab, server sudah jalan di container <code>odoo</code>. <code>docker compose exec</code> menjalankan perintah tambahan di container yang sedang jalan itu, dengan TTY interaktif secara default.<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/exec/">[4]</a></sup></p>
+<pre><code>docker compose exec odoo odoo shell -d sinar
+
+&gt;&gt;&gt; env['ir.module.module'].search([('name', '=', 'sinar_service')]).state
+'installed'
+&gt;&gt;&gt; partner = env['res.partner'].search([], limit=1)
+&gt;&gt;&gt; partner.name = partner.name + " (cek)"
+&gt;&gt;&gt; env.cr.rollback()      # batalkan; env.cr.commit() untuk menyimpan</code></pre>
+<p>Kalau stdin bukan terminal, shell mengeksekusi seluruh isi stdin sebagai skrip.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L79-L87">[5]</a></sup> Jadi skrip sekali jalan bisa dikirim dengan <code>docker compose exec -T odoo odoo shell -d sinar &lt; cek.py</code> (<code>-T</code> mematikan TTY).</p>
+
+<aside class="note">
+  <strong>Di lapangan:</strong> di setup Docker yang hanya mengandalkan environment <code>HOST</code>/<code>USER</code>/<code>PASSWORD</code>, <code>docker compose exec odoo odoo shell -d sinar</code> gagal tersambung ke database, padahal server di container yang sama jalan normal. Penyebabnya: argumen <code>--db_host</code>, <code>--db_user</code>, dan <code>--db_password</code> ditambahkan oleh <code>entrypoint.sh</code> hanya saat container start.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L9-L46">[6]</a></sup> <code>exec</code> menjalankan perintah baru tanpa entrypoint itu. Odoo lalu mencari database tanpa host, padahal PostgreSQL ada di container <code>db</code>. Karena itu <a href="../lab/odoo.conf">odoo.conf lab</a> menulis <code>db_host</code>, <code>db_port</code>, <code>db_user</code>, dan <code>db_password</code> sendiri; entrypoint melewati opsi yang sudah ada di file.
+</aside>
+
+<h2>3. Membaca log</h2>
+<p>Secara default Odoo menulis log level <code>INFO</code> ke atas ke <code>stderr</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L501-L560">[7]</a></sup> Di Docker, <code>stderr</code> container dibaca dengan <code>docker compose logs</code>; <code>-f</code> terus mengikuti log baru.<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/logs/">[8]</a></sup> Format barisnya di 19.0:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/netsvc.py#L254-L255">[9]</a></sup></p>
+<pre><code>'%(asctime)s %(pid)s %(levelname)s %(dbname)s %(name)s: %(message)s %(perf_info)s'
+#   waktu     pid    level        database   logger   pesan       statistik query</code></pre>
+<p>Kolom database berisi <code>?</code> kalau baris itu tidak terkait database mana pun.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/netsvc.py#L177-L182">[10]</a></sup> Kolom logger adalah nama dari <code>logging.getLogger(__name__)</code> (lesson 0004), jadi log dari addon Anda bernama <code>odoo.addons.sinar_service.…</code>, karena addon diimpor sebagai bagian package <code>odoo.addons</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L141-L153">[11]</a></sup></p>
+<p>Level diatur per logger dengan <code>--log-handler LOGGER:LEVEL</code> (bisa diulang), mis. <code>--log-handler odoo.addons.sinar_service:DEBUG</code>. <code>--log-sql</code> adalah singkatan <code>--log-handler=odoo.sql_db:DEBUG</code>, dan <code>--log-level</code> mengatur preset untuk logger <code>odoo</code> dan <code>werkzeug</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L323-L349">[12]</a></sup></p>
+
+<aside class="note optional">
+  <strong>Opsional: debugging dengan debugpy.</strong> Lewati kotak ini kalau log dan shell sudah cukup. <code>debugpy</code> adalah debug adapter Python; <code>python -m debugpy --listen 0.0.0.0:5678 …</code> menjalankan program sambil menunggu debugger tersambung, dan <code>0.0.0.0</code> perlu supaya bisa di-attach dari luar container.<sup class="cite"><a href="https://github.com/microsoft/debugpy/blob/main/README.md#L23-L39">[13]</a></sup> Lab menyediakan tiga file: <a href="../lab/debug/Dockerfile">debug/Dockerfile</a> (image turunan yang memasang paket Ubuntu <code>python3-debugpy</code><sup class="cite"><a href="https://packages.ubuntu.com/noble/python3-debugpy">[14]</a></sup>), <a href="../lab/compose.debug.yaml">compose.debug.yaml</a> (menjalankan <code>python3 -m debugpy … -m odoo</code>, yang bisa dipakai karena <code>odoo/__main__.py</code> memanggil CLI Odoo<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/__main__.py">[15]</a></sup>), dan <a href="../lab/debug/launch.json">debug/launch.json</a> untuk VS Code: <code>"request": "attach"</code> ke port 5678 dengan <code>pathMappings</code> dari folder snapshot di host ke <code>/mnt/extra-addons</code>, supaya breakpoint di file host cocok dengan file di container.<sup class="cite"><a href="https://code.visualstudio.com/docs/python/debugging#_remote-script-debugging-with-ssh">[16]</a></sup> Compose override itu mematikan <code>reload</code>, karena restart otomatis memutus sesi debugger.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — odoo shell dan mode developer</h2>
+  <div class="quiz" data-bank-lesson="0007" data-bank-topic="setup-shell" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Log dan debugging</h2>
+  <div class="quiz" data-bank-lesson="0007" data-bank-topic="setup-log-debug" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: sesi odoo shell</h2>
+  <p>Tulis di kertas dulu, tanpa IDE, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0017.</p>
+  <blockquote>"Tulis kode: lewat <code>docker compose exec</code>, buka <code>odoo shell</code> ke database <code>sinar</code>, cek bahwa <code>sinar_service</code> terpasang, lalu ubah satu data dan simpan. Jelaskan setiap langkah." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>docker compose exec odoo odoo shell -d sinar
+
+&gt;&gt;&gt; mod = env['ir.module.module'].search([('name', '=', 'sinar_service')])
+&gt;&gt;&gt; mod.state
+'installed'
+&gt;&gt;&gt; p = env['res.partner'].search([], limit=1)
+&gt;&gt;&gt; p.name = 'CV Sinar Teknik'
+&gt;&gt;&gt; env.cr.commit()</code></pre>
+    <p>"<code>exec</code> menjalankan perintah baru di container <code>odoo</code> yang sedang jalan, tanpa entrypoint, jadi koneksi database harus ada di <code>odoo.conf</code>. <code>env</code> dan <code>self</code> (superuser) sudah tersedia. Shell berjalan dalam transaksi: tanpa <code>env.cr.commit()</code>, perubahan di-rollback saat keluar."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>docker compose exec odoo odoo shell -d sinar</code>?</li>
+      <li><code>exec</code> tidak lewat entrypoint: koneksi DB dari <code>odoo.conf</code>?</li>
+      <li><code>env</code> sudah tersedia, akses model lewat <code>env['nama.model']</code>?</li>
+      <li>cek <code>ir.module.module</code> dengan state <code>installed</code>?</li>
+      <li><code>self</code> = <code>env.user</code> superuser, melewati aturan akses?</li>
+      <li><code>env.cr.commit()</code> supaya perubahan tidak di-rollback?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Addon tidak muncul</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Addon Anda tidak muncul setelah <code>-u</code>. Jelaskan bagaimana Anda membaca log container untuk mencari penyebabnya, dan alat apa lagi yang tersedia." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Saya buka <code>docker compose logs -f odoo</code>. Setiap baris berisi waktu, pid, level, nama database, nama logger, lalu pesan, jadi saya saring <code>WARNING</code> dan <code>ERROR</code> serta logger <code>odoo.modules</code>. Saya cari <code>invalid module names, ignored</code>, tanda nama addon salah ketik, atau warning <code>invalid addons directory</code>, tanda folder addons path tidak berisi addon. Kalau perlu lebih detail, <code>--log-handler=odoo.modules:DEBUG</code> atau <code>--log-sql</code>. Di UI, <code>?debug=1</code> membuka mode developer. Untuk menelusuri kode baris per baris, opsional debugpy di image turunan lalu attach dari VS Code."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>docker compose logs -f odoo</code>?</li>
+      <li>urutan format: waktu, pid, level, database, logger, pesan?</li>
+      <li>cari WARNING <code>invalid module names</code> (nama salah ketik)?</li>
+      <li>cari warning addons path/direktori tidak valid?</li>
+      <li><code>--log-handler LOGGER:LEVEL</code> atau <code>--log-sql</code> untuk detail?</li>
+      <li>mode developer <code>?debug=1</code> dan (opsional) debugpy?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Memeriksa <code>sinar_service</code> dari shell</h2>
+<p>Lingkungan: <a href="../lab/compose.yaml">lab/compose.yaml</a> dan <a href="../lab/odoo.conf">lab/odoo.conf</a> (perhatikan baris <code>db_host</code>). Addon yang diperiksa: <a href="../lab/m02-setup/sinar_service/__manifest__.py">m02-setup/sinar_service/</a>. Ringkasan semua perintah: <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+<ol>
+  <li>Buka <code>http://localhost:8069/odoo?debug=1</code>, masuk ke Apps, dan pastikan "Sinar Service" berstatus terpasang.</li>
+  <li>Buka shell. Saat konsol interaktif dibuka, shell mencetak setiap variabel yang tersedia beserta nilainya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L79-L87">[5]</a></sup></li>
+  <li>Baca data modul dan versi yang tercatat dari manifest, lalu keluar dengan Ctrl+D tanpa commit.</li>
+</ol>
+<pre><code>docker compose exec odoo odoo shell -d sinar
+&gt;&gt;&gt; m = env['ir.module.module'].search([('name', '=', 'sinar_service')])
+&gt;&gt;&gt; m.state, m.latest_version, m.application
+&gt;&gt;&gt; self</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi): alamat objek dan susunan baris pembuka bisa berbeda; isi tuple diturunkan dari manifest lesson 0006</p>
+<pre class="output"><code>env: &lt;odoo.api.Environment object at 0x7f...&gt;
+odoo: &lt;module 'odoo' ...&gt;
+openerp: &lt;module 'odoo' ...&gt;
+self: res.users(1,)
+&gt;&gt;&gt; m.state, m.latest_version, m.application
+('installed', '19.0.1.0.0', True)
+&gt;&gt;&gt; self
+res.users(1,)</code></pre>
+<p><code>res.users(1,)</code> adalah repr recordset (lesson 0001): model <code>res.users</code> dengan id <code>1</code>, yaitu <code>SUPERUSER_ID</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/utils.py#L19">[17]</a></sup> Field <code>latest_version</code> menyimpan versi terpasang, yang berasal dari <code>version</code> di manifest.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_module.py#L286-L291">[18]</a></sup></p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L501-L560">Dokumentasi Odoo 19.0, CLI: bagian "Logging"</a> dan <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py">odoo/cli/shell.py</a> (163 baris). ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0008-review-python.html">lesson 0008</a>: Review 1, menguji modul Python untuk Odoo (0001–0004) setelah jeda satu modul.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Setup &amp; anatomi addon") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/general/developer_mode.rst#L22-L64">[1] Odoo 19.0 docs: Developer mode (debug mode)</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L708-L756">[2] Odoo 19.0 docs: CLI, shell</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L130-L151">[3] Odoo 19.0 source: Shell.shell (env, self, rollback)</a> ·
+  <a href="https://docs.docker.com/reference/cli/docker/compose/exec/">[4] Docker Docs: docker compose exec</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L79-L87">[5] Odoo 19.0 source: Shell.console (stdin bukan TTY, cetak variabel)</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L9-L46">[6] odoo/docker 19.0 entrypoint.sh: argumen database</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L501-L560">[7] Odoo 19.0 docs: CLI, Logging</a> ·
+  <a href="https://docs.docker.com/reference/cli/docker/compose/logs/">[8] Docker Docs: docker compose logs</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/netsvc.py#L254-L255">[9] Odoo 19.0 source: netsvc.init_logger, format log</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/netsvc.py#L177-L182">[10] Odoo 19.0 source: netsvc, dbname default ?</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L141-L153">[11] Odoo 19.0 source: initialize_sys_path (odoo.addons.__path__)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L323-L349">[12] Odoo 19.0 source: opsi logging (--log-handler, --log-sql, --log-level)</a> ·
+  <a href="https://github.com/microsoft/debugpy/blob/main/README.md#L23-L39">[13] debugpy README: Debugging a script file</a> ·
+  <a href="https://packages.ubuntu.com/noble/python3-debugpy">[14] Ubuntu noble: paket python3-debugpy</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/__main__.py">[15] Odoo 19.0 source: odoo/__main__.py</a> ·
+  <a href="https://code.visualstudio.com/docs/python/debugging#_remote-script-debugging-with-ssh">[16] VS Code docs: Python debugging, remote debugging dan pathMappings</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/utils.py#L19">[17] Odoo 19.0 source: SUPERUSER_ID</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_module.py#L286-L291">[18] Odoo 19.0 source: ir.module.module, installed_version dan latest_version</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0006-anatomi-addon.html" rel="prev">← 0006 · Anatomi addon: __manifest__.py, folder standar, addons_path, -i/-u, --dev</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0008-review-python.html" rel="next">0008 · Review 1: Python untuk Odoo →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0007.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

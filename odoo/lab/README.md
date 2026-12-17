@@ -11,9 +11,11 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 | Path | Isi |
 |---|---|
 | `compose.yaml` | service `odoo` (`odoo:19.0-20261215`) dan `db` (`postgres:16`), untuk yang ingin mencoba |
-| `odoo.conf` | config server, di-mount ke `/etc/odoo/odoo.conf` |
+| `odoo.conf` | config server, di-mount ke `/etc/odoo/odoo.conf`; memuat koneksi database supaya `docker compose exec` juga tersambung (lesson 0007) |
+| `compose.debug.yaml`, `debug/` | opsional: Odoo di bawah debugpy + konfigurasi attach VS Code (lesson 0007) |
 | `m01-python/` | skrip Python kecil untuk modul 1 (dijalankan dengan `python3` biasa, tanpa Odoo) |
-| `m02-setup/`, `m03-orm-dasar/`, … | snapshot di **akhir** tiap modul teknis, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
+| `m02-setup/` | snapshot akhir modul 2: `sinar_service` terpasang, masih tanpa model |
+| `m03-orm-dasar/`, … | snapshot di **akhir** tiap modul teknis, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
 | `kasus/<addon>/` | satu addon kecil per kasus nyata (modul 12) |
 | `capstone-brief.md`, `capstone-solusi/` | brief capstone dan contoh solusinya (terpisah, buka setelah mencoba sendiri) |
 

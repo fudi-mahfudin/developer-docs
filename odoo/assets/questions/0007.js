@@ -1,0 +1,71 @@
+// Soal lesson 0007 (track Odoo, modul Setup & anatomi addon): mode developer, odoo shell lewat docker compose exec, log, debugpy.
+// Sumber: docs 19.0 Developer mode + CLI (shell, logging); odoo/cli/shell.py, odoo/netsvc.py 19.0; entrypoint.sh image; docs Docker Compose. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "setup-shell": "Setup: odoo shell dan mode developer",
+  "setup-log-debug": "Setup: log dan debugging",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0007-01", lesson: "0007", topic: "setup-shell", type: "mc",
+    prompt: "Di <code>odoo shell</code>, Anda mengubah nama 10 partner lalu keluar dengan Ctrl+D. Apa yang terjadi pada perubahan itu?",
+    options: {
+      a: "Tersimpan, karena shell memakai mode autocommit PostgreSQL",
+      b: "Tersimpan sebagian, sampai record terakhir yang dibaca",
+      c: "Tersimpan, karena ORM menulis setiap assignment langsung",
+      d: "Dibatalkan, karena shell melakukan rollback tanpa env.cr.commit()",
+    },
+    answer: "d",
+    explain: "odoo/cli/shell.py memanggil cr.rollback() setelah konsol selesai, dan docs CLI 19.0: shell berjalan dalam mode transaksi, pakai env.cr.commit() untuk menyimpan." },
+  { id: "0007-02", lesson: "0007", topic: "setup-log-debug", type: "mc",
+    prompt: "Format log default Odoo 19.0 (<code>odoo/netsvc.py</code>) memuat apa saja, berurutan?",
+    options: {
+      a: "level, addon, pesan, lalu waktu terakhir",
+      b: "waktu, pid, level, database, logger, pesan",
+      c: "database, user, model, method, lalu pesan",
+      d: "waktu, level, pesan, lalu traceback penuh",
+    },
+    answer: "b",
+    explain: "format = '%(asctime)s %(pid)s %(levelname)s %(dbname)s %(name)s: %(message)s %(perf_info)s'. Nama logger = __name__ modul, mis. odoo.addons.sinar_service.models.x." },
+  { id: "0007-03", lesson: "0007", topic: "setup-shell", type: "mc",
+    prompt: "Apa isi variabel <code>self</code> saat <code>odoo shell -d sinar</code> terbuka?",
+    options: {
+      a: "Recordset kosong dari model res.partner saja",
+      b: "Objek Shell dari odoo/cli/shell.py itu sendiri",
+      c: "env.user, yaitu record user superuser (SUPERUSER_ID)",
+      d: "Modul odoo, sama dengan variabel odoo",
+    },
+    answer: "c",
+    explain: "shell.py: uid = api.SUPERUSER_ID, env = api.Environment(cr, uid, ctx), local_vars['self'] = env.user. Superuser melewati aturan akses, jadi hati-hati menulis data." },
+  { id: "0007-04", lesson: "0007", topic: "setup-log-debug", type: "mc",
+    prompt: "Anda ingin melihat log SQL saja tanpa membanjiri log lain. Opsi mana yang tepat?",
+    options: {
+      a: "<code>--log-sql</code>, shortcut yang sama dengan opsi --log-handler=odoo.sql_db:DEBUG",
+      b: "<code>--log-level=debug</code> untuk semua logger di server sekaligus",
+      c: "<code>--dev=all</code>, karena reload mencetak semua query SQL",
+      d: "<code>?debug=1</code> di URL browser yang sedang dibuka",
+    },
+    answer: "a",
+    explain: "config.py 19.0: --log-sql adalah shortcut untuk --log-handler=odoo.sql_db:DEBUG, hanya logger itu yang turun ke DEBUG. ?debug=1 hanya mode developer di UI." },
+  { id: "0007-oral-1", lesson: "0007", topic: "setup-shell", type: "oral",
+    prompt: "\"Tulis kode: lewat <code>docker compose exec</code>, buka <code>odoo shell</code> ke database <code>sinar</code>, cek bahwa <code>sinar_service</code> terpasang, lalu ubah satu data dan simpan. Jelaskan setiap langkah.\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "docker compose exec odoo odoo shell -d sinar\n\n>>> mod = env['ir.module.module'].search([('name', '=', 'sinar_service')])\n>>> mod.state\n'installed'\n>>> p = env['res.partner'].search([], limit=1)\n>>> p.name = 'CV Sinar Teknik'\n>>> env.cr.commit()\n\nexec menjalankan perintah baru di container odoo yang sedang jalan, tanpa entrypoint, jadi koneksi database harus ada di odoo.conf. env dan self (superuser) sudah tersedia. Shell berjalan dalam transaksi: tanpa env.cr.commit(), perubahan di-rollback saat keluar.",
+    checklist: [
+      "docker compose exec odoo odoo shell -d sinar",
+      "exec tidak lewat entrypoint: koneksi DB dari odoo.conf",
+      "env sudah tersedia, akses model lewat env['nama.model']",
+      "cek ir.module.module dengan state installed",
+      "self = env.user superuser, melewati aturan akses",
+      "env.cr.commit() supaya perubahan tidak di-rollback",
+    ] },
+  { id: "0007-oral-2", lesson: "0007", topic: "setup-log-debug", type: "oral",
+    prompt: "\"Addon Anda tidak muncul setelah <code>-u</code>. Jelaskan bagaimana Anda membaca log container untuk mencari penyebabnya, dan alat apa lagi yang tersedia.\" (90 detik)",
+    sample: "Saya buka docker compose logs -f odoo. Setiap baris berisi waktu, pid, level, nama database, nama logger, lalu pesan, jadi saya saring WARNING dan ERROR serta nama logger odoo.modules. Saya cari 'invalid module names, ignored', tanda nama addon salah ketik, atau warning 'invalid addons directory', tanda folder addons path tidak berisi addon. Kalau perlu lebih detail, --log-handler=odoo.modules:DEBUG atau --log-sql. Di UI, ?debug=1 membuka mode developer. Untuk menelusuri kode baris per baris, opsional debugpy di image turunan lalu attach dari VS Code.",
+    checklist: [
+      "docker compose logs -f odoo",
+      "urutan format: waktu, pid, level, database, logger, pesan",
+      "cari WARNING invalid module names (nama salah ketik)",
+      "cari warning addons path/direktori tidak valid",
+      "--log-handler LOGGER:LEVEL atau --log-sql untuk detail",
+      "mode developer ?debug=1 dan (opsional) debugpy",
+    ] },
+]);

@@ -21,9 +21,9 @@ const LESSONS = {
   "0003": { file: "0003-decorator-dan-closure.html", topics: ["python-dekorator-closure", "python-property-classmethod"] },
   "0004": { file: "0004-idiom-python-harian.html", topics: ["python-idiom-data", "python-error-log-package"] },
 };
-// 0001 lesson pertama. 0005 belum ditulis (tiket 03): nav 0004 memakai slot disabled sampai 0005 tersedia.
+// 0001 lesson pertama; 0004 bernavigasi ke 0005 (modul Setup & anatomi addon).
 const PREV_FILE = null;
-const NEXT_FILE = null;
+const NEXT_FILE = "0005-docker-compose-odoo.html";
 const KEYWORDS = {
   "0001": ["atribut kelas", "atribut instance", "self", "__init__", "__repr__", "__eq__", "__len__", "__bool__",
     "__iter__", "recordset", "fields.Char", "_name"],

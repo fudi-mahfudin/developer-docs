@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Odoo lab: attach ke debugpy di container",
+      "type": "debugpy",
+      "request": "attach",
+      "connect": { "host": "localhost", "port": 5678 },
+      "pathMappings": [
+        { "localRoot": "${workspaceFolder}/odoo/lab/m02-setup", "remoteRoot": "/mnt/extra-addons" }
+      ],
+      "justMyCode": true
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+// Run from repo root: node --test
+// Track Odoo: enam review tertunda (0008, 0017, 0025, 0034, 0042, 0050). Review setelah modul N menguji modul N−1
+// (ADR 0001 aturan 5): satu kuis per topik modul yang diuji, dicampur 3 soal lisan. Topik lemah diteruskan ke
+// data-topics review berikutnya, jadi review itu juga memuat bank asal topik tersebut. Pola: tests/nodejs/review.test.js.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { draw, seededRandom } = require("../../assets/bank.js");
+const { ROOT, forTrack } = require("../helpers.js");
+
+const TRACK = "odoo";
+const od = forTrack(TRACK);
+const lessonRange = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(4, "0"));
+const BANKS = fs.readdirSync(path.join(ROOT, TRACK, "assets", "questions")).filter(f => /^\d{4}\.js$/.test(f)).map(f => f.slice(0, 4)).sort();
+const lessonFile = num => fs.readdirSync(path.join(ROOT, TRACK, "lessons")).find(f => f.startsWith(`${num}-`));
+
+// Satu entri per review. Ticket review lain: tambahkan baris review Anda di slotnya saja (baris kosong di antaranya
+// sengaja dipertahankan supaya branch paralel tidak bentrok saat merge). `next` = review yang menerima topik lemah.
+const REVIEWS = [
+  { num: "0008", title: "Review 1", sources: lessonRange(1, 4), prefixes: ["python-"], prev: "0007", next: "Review 2 (0017)" },
+
+];
+
+REVIEWS.forEach(({ num, title, sources, prefixes, prev, next }) => {
+  const file = lessonFile(num);
+  const html = file ? fs.readFileSync(path.join(ROOT, TRACK, "lessons", file), "utf8") : "";
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  const loaded = scripts.map(s => (s.match(/^\.\.\/assets\/questions\/(\d{4})\.js$/) || [])[1]).filter(Boolean);
+  const attrs = () => {
+    const tags = html.match(/<div class="review"[^>]*>/g) || [];
+    assert.equal(tags.length, 1, `${num} harus punya tepat satu <div class="review">`);
+    const attr = name => (tags[0].match(new RegExp(`data-${name}="([^"]*)"`)) || [])[1];
+    const list = s => (s || "").split(",").map(x => x.trim()).filter(Boolean);
+    return { lessons: list(attr("lessons")), topics: list(attr("topics")), mc: Number(attr("mc")), oral: Number(attr("oral")) };
+  };
+
+  test(`odoo review ${num} sources the right module and loads its banks between bank.js and review.js`, () => {
+    assert.ok(file, `lesson ${num} belum ada`);
+    const { lessons, topics } = attrs();
+    assert.deepEqual(lessons, sources);
+    // Bank yang dimuat = lesson sumber + lesson asal topik di data-topics (topik lemah review sebelumnya).
+    const all = od.loadLesson(...BANKS).select({ lessons: BANKS });
+    const origin = topics.map(t => {
+      const q = all.find(x => x.topic === t);
+      assert.ok(q, `data-topics: topik ${t} tidak ada di bank mana pun`);
+      return q.lesson;
+    });
+    assert.deepEqual(loaded, [...new Set([...sources, ...origin])].sort());
+    const at = src => scripts.indexOf(src);
+    assert.ok(at("../../assets/review.js") >= 0, "review.js belum dimuat");
+    assert.ok(at("../../assets/reader.js") > at("../../assets/review.js"), "reader.js sesudah review.js");
+    loaded.forEach(n => {
+      assert.ok(at(`../assets/questions/${n}.js`) > at("../../assets/bank.js"));
+      assert.ok(at(`../assets/questions/${n}.js`) < at("../../assets/review.js"));
+    });
+  });
+
+  test(`odoo review ${num} draws exactly one quiz per topic plus three oral questions`, () => {
+    const { lessons, topics, mc, oral } = attrs();
+    const pool = od.loadLesson(...loaded).select({ lessons, topics });
+    pool.forEach(q => assert.ok(topics.includes(q.topic) || prefixes.some(p => q.topic.startsWith(p)), `${q.id}: topik ${q.topic} di luar modul`));
+    const mcTopics = new Set(pool.filter(q => q.type === "mc").map(q => q.topic));
+    assert.equal(mc, mcTopics.size, "data-mc harus sama dengan jumlah topik kuis di pool");
+    assert.equal(oral, 3);
+    assert.ok(pool.filter(q => q.type === "oral").length >= oral, "soal lisan di pool kurang dari data-oral");
+    for (let seed = 1; seed <= 10; seed++) {
+      const got = draw(pool, { mc, oral }, seededRandom(seed));
+      const drawn = got.filter(q => q.type === "mc").map(q => q.topic);
+      assert.deepEqual([...new Set(drawn)].sort(), [...mcTopics].sort(), `seed ${seed}: ada topik tanpa kuis atau topik ganda`);
+      assert.equal(drawn.length, mcTopics.size);
+    }
+  });
+
+  test(`odoo review ${num} states the per-topic pass rule, how to report, and where weak topics go next`, () => {
+    assert.match(html, new RegExp(`<div class="kicker">Lesson ${num} · Odoo · Review · ±\\d+ menit · seam penguasaan</div>`));
+    assert.match(html, new RegExp(`<h1>${title}: `));
+    assert.match(html, /minimal 2\/3 poin checklist/);
+    assert.match(html, /Kuis lulus, lisan belum diuji/);
+    assert.match(html, /laporkan hasilnya ke agent/);
+    assert.match(html, /learning record/);
+    assert.match(html, /odoo\/learning-records\//);
+    assert.match(html, /odoo\/NOTES\.md/);
+    assert.match(html, new RegExp(`Topik lemah Odoo ${num}`));
+    assert.ok(html.includes(`data-topics</code> ${next}`), `topik lemah diteruskan ke data-topics ${next}`);
+    assert.doesNotMatch(html, /<h2>Lab \(baca\)/, "review tidak punya lab");
+  });
+
+  test(`odoo review ${num} nav links back to ${prev}`, () => {
+    const nav = (html.match(/<nav class="lesson-nav">([\s\S]*?)<\/nav>/) || [])[1] || "";
+    assert.match(nav, new RegExp(`<a href="${prev}-[\\w-]+\\.html" rel="prev">`));
+  });
+});

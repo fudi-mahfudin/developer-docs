@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 · Docker Compose (image resmi + PostgreSQL 16), odoo.conf, bind mount, --dev</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0005 · Odoo · Modul Setup &amp; anatomi addon · ±20 menit + lab baca</div>
+  <h1>Docker Compose (image resmi + PostgreSQL 16), odoo.conf, bind mount, --dev</h1>
+  <p class="subtitle">Satu file <code>compose.yaml</code>, dua container, satu <code>odoo.conf</code>. Lesson ini membedah lingkungan lab baris demi baris supaya Anda tahu di mana kode, konfigurasi, dan data tinggal.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menjelaskan setiap baris <code>compose.yaml</code> lab: image Odoo dan PostgreSQL, port, bind mount kode addon, named volume filestore, cara <code>entrypoint</code> image meneruskan <code>--dev=all</code> ke Odoo, dan isi <code>odoo.conf</code> yang dibaca server.
+</div>
+
+<p>Sebelumnya, di <a href="0004-idiom-python-harian.html">lesson 0004</a>: addon adalah package Python yang dirangkai dengan <code>from . import</code>. Sekarang package itu perlu server Odoo yang bisa memuatnya. Lab track ini memakai Docker; menjalankannya tetap opsional.</p>
+
+<h2>1. Image resmi: Odoo yang sudah terpasang</h2>
+<p><strong>Container</strong> adalah proses yang berjalan dengan sistem file sendiri, dibuat dari <strong>image</strong> (cetakan read-only). Image resmi <code>odoo</code> 19.0 dibangun dari Ubuntu 24.04 (noble) dan memasang Odoo dari paket <code>.deb</code> nightly; tanggal build-nya tercatat sebagai <code>ODOO_RELEASE</code>.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/Dockerfile#L76-L82">[1]</a></sup> Karena itu lab memakai tag bertanggal <code>odoo:19.0-20261215</code>, bukan <code>odoo:19.0</code> yang ikut bergeser ke build terbaru. Tag itu tersedia untuk amd64 dan arm64, jadi juga jalan di Mac Apple Silicon.<sup class="cite"><a href="https://hub.docker.com/_/odoo">[2]</a></sup></p>
+<p>Image yang sama menyiapkan tiga lokasi: config di <code>/etc/odoo/odoo.conf</code> (env <code>ODOO_RC</code>), volume <code>/var/lib/odoo</code> dan <code>/mnt/extra-addons</code>, dan port 8069. Perintah awalnya <code>ENTRYPOINT ["/entrypoint.sh"]</code> dengan <code>CMD ["odoo"]</code>.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/Dockerfile#L86-L106">[3]</a></sup></p>
+
+<h2>2. <code>compose.yaml</code>: dua service</h2>
+<p><strong>Docker Compose</strong> menjalankan beberapa container dari satu file. Setiap service mendapat nama yang juga menjadi hostname di jaringan internal Compose, jadi container <code>odoo</code> menghubungi database di host <code>db</code>. Inti file lab, diringkas (file lengkap ditautkan di bagian Lab):</p>
+<pre><code>services:
+  odoo:
+    image: odoo:19.0-20261215
+    depends_on: [db]
+    ports: ["8069:8069"]                       # host:container
+    volumes:
+      - ./m02-setup:/mnt/extra-addons          # bind mount: kode addon
+      - ./odoo.conf:/etc/odoo/odoo.conf        # bind mount: config
+      - odoo-data:/var/lib/odoo                # named volume: filestore
+    command: ["--", "--dev=all"]
+  db:
+    image: postgres:16
+    environment: {POSTGRES_USER: odoo, POSTGRES_PASSWORD: odoo, POSTGRES_DB: postgres}
+    volumes: [db-data:/var/lib/postgresql/data]
+volumes: {odoo-data: {}, db-data: {}}</code></pre>
+<p>Image <code>postgres</code> membuat superuser dari <code>POSTGRES_USER</code>/<code>POSTGRES_PASSWORD</code>; <code>POSTGRES_DB</code> adalah nama database awal.<sup class="cite"><a href="https://github.com/docker-library/docs/blob/master/postgres/content.md#L49-L69">[4]</a></sup></p>
+<div class="flow">
+  <span class="box">browser :8069</span><span class="arrow">→</span>
+  <span class="box">service odoo (Odoo 19.0, Python 3.12)</span><span class="arrow">→</span>
+  <span class="box">service db :5432 (PostgreSQL 16)</span>
+</div>
+
+<h2>3. <code>command</code> dan <code>entrypoint</code>: kenapa ada <code>--</code></h2>
+<p><code>command</code> di Compose menimpa <code>CMD</code> image.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/#command">[5]</a></sup> Argumen itu diterima <code>entrypoint.sh</code>: kalau argumen pertama <code>--</code> atau <code>odoo</code>, ia dibuang dengan <code>shift</code>, skrip menunggu PostgreSQL siap, lalu menjalankan <code>exec odoo "$@"</code> ditambah argumen koneksi database.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L34-L46">[6]</a></sup> Jadi <code>["--", "--dev=all"]</code> menjadi <code>odoo --dev=all …</code>. Argumen database (<code>--db_host</code> dan seterusnya) hanya ditambahkan untuk opsi yang belum ada di <code>odoo.conf</code>.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L9-L32">[7]</a></sup></p>
+
+<h2>4. <code>odoo.conf</code>: opsi CLI dalam file</h2>
+<p>Hampir semua opsi baris perintah bisa ditulis di file konfigurasi, di bagian <code>[options]</code>, dengan nama tanpa <code>--</code> dan <code>-</code> diganti <code>_</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L655-L691">[8]</a></sup> Config bawaan image hanya mengisi <code>addons_path = /mnt/extra-addons</code> dan <code>data_dir = /var/lib/odoo</code>.<sup class="cite"><a href="https://github.com/odoo/docker/blob/master/19.0/odoo.conf">[9]</a></sup> <a href="../lab/odoo.conf">odoo.conf lab</a> menambah koneksi database:</p>
+<pre><code>[options]
+addons_path = /mnt/extra-addons
+data_dir = /var/lib/odoo
+db_host = db          ; nama service di compose.yaml
+db_port = 5432
+db_user = odoo
+db_password = odoo
+admin_passwd = admin  ; master password database manager
+workers = 0</code></pre>
+<p>Kenapa <code>db_host</code> ditulis di file, padahal entrypoint bisa menambahkannya? Karena entrypoint hanya berjalan saat container start. Perintah lain di container yang sama, seperti <code>odoo shell</code> di lesson 0007, tidak lewat entrypoint.</p>
+
+<h2>5. Bind mount vs named volume</h2>
+<p>Di <code>volumes</code>, sisi kiri yang berupa path host (diawali <code>.</code> atau <code>..</code>) adalah <strong>bind mount</strong>: folder host itu sendiri yang terlihat di container, bukan salinan. Sisi kiri berupa nama adalah <strong>named volume</strong> yang dikelola Docker.<sup class="cite"><a href="https://docs.docker.com/reference/compose-file/container-spec/#volumes">[10]</a></sup> Lab memakai bind mount untuk kode (Anda mengedit di host, Odoo membaca file yang sama) dan named volume untuk data: filestore Odoo di <code>/var/lib/odoo</code> dan data PostgreSQL. Keduanya bertahan walau container dihapus dan dibuat ulang.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> developer baru CV Sinar Teknik me-mount folder proyek <code>./addons</code>, tetapi addonnya ada satu tingkat lebih dalam, di <code>./addons/sinar/sinar_service</code>. Odoo 19.0 hanya menerima folder addons path yang punya sub-folder berisi <code>__init__.py</code> <em>dan</em> <code>__manifest__.py</code>; kalau tidak, folder itu dilewati dengan warning "invalid addons directory".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L780-L804">[11]</a></sup> Server tetap jalan, hanya addonnya tidak pernah ditemukan. Mount folder yang <em>langsung</em> berisi folder addon.
+</aside>
+
+<h2>6. <code>--dev=all</code></h2>
+<p><code>--dev</code> menyalakan fitur khusus development; <code>all</code> adalah alias untuk <code>xml,reload,qweb,access</code>. <code>reload</code> me-restart server saat file Python berubah, dan <code>xml</code> membaca template QWeb dari file, bukan dari database. Dokumentasi menegaskan: jangan dipakai di produksi.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L412-L443">[12]</a></sup> Image resmi memasang <code>python3-watchdog</code>, yang dipakai Odoo untuk memantau folder addon.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L340-L358">[13]</a></sup></p>
+<p class="note">Catatan jujur: di Docker Desktop macOS, perubahan file lewat bind mount belum tentu terdeteksi watcher di dalam container. Kalau perubahan Python tidak terbaca, jalankan <code>docker compose restart odoo</code>. Perubahan view, field, dan data butuh langkah lain (<code>-u</code>, lesson 0006).</p>
+
+<section class="exercise">
+  <h2>Latihan 1 — Compose dan image resmi</h2>
+  <div class="quiz" data-bank-lesson="0005" data-bank-topic="setup-compose-image" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — odoo.conf, bind mount, volume, --dev</h2>
+  <div class="quiz" data-bank-lesson="0005" data-bank-topic="setup-conf-mount" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Jawab lisan</h2>
+  <p>Pasang timer, jawab dengan suara keras, baru buka jawaban contoh. Soal ini juga ada di bank soal dan bisa ditarik review 0017.</p>
+  <blockquote>"Jelaskan isi <code>compose.yaml</code> lab: dua service, image, port, volume, dan bagaimana Odoo tahu harus menyambung ke database mana." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Ada dua service. <code>odoo</code> memakai image resmi <code>odoo:19.0-20261215</code>, tag bertanggal supaya bisa diulang, dan port 8069 diteruskan ke host. <code>db</code> memakai <code>postgres:16</code> dengan user dan password <code>odoo</code>. Kode addon di-bind-mount dari <code>./m02-setup</code> ke <code>/mnt/extra-addons</code>, <code>odoo.conf</code> ke <code>/etc/odoo/odoo.conf</code>, dan filestore ada di named volume yang dipasang ke <code>/var/lib/odoo</code>. Koneksi database ditulis di <code>odoo.conf</code>: <code>db_host = db</code>, yaitu nama service di jaringan Compose, plus user dan password. <code>command: ["--", "--dev=all"]</code> diteruskan entrypoint ke <code>odoo</code>."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>dua service: <code>odoo</code> (image resmi bertanggal) dan <code>db</code> (<code>postgres:16</code>)?</li>
+      <li>port 8069 diteruskan ke host?</li>
+      <li>bind mount kode addon ke <code>/mnt/extra-addons</code>?</li>
+      <li><code>odoo.conf</code> di <code>/etc/odoo/odoo.conf</code>?</li>
+      <li>filestore di named volume <code>/var/lib/odoo</code>?</li>
+      <li><code>db_host = db</code> (nama service) plus user/password di <code>odoo.conf</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Perubahan kode tidak terbaca</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Rekan Anda mengubah kode Python addon di host, tetapi Odoo di Docker tetap menjalankan kode lama. Jelaskan mekanisme bind mount, peran <code>--dev=all</code>, dan langkah kalau tetap tidak berubah." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Folder addon di host di-bind-mount ke <code>/mnt/extra-addons</code>, jadi file di container sama dengan file di host; tidak ada salinan. Kode Python hanya dibaca saat server start. <code>--dev=all</code> mengaktifkan <code>reload</code>, yang me-restart server saat file Python berubah, dan <code>xml</code>, yang membaca template dari file. Tapi deteksi perubahan lewat bind mount di Docker Desktop macOS belum tentu andal. Kalau tidak berubah: <code>docker compose restart odoo</code>. Kalau yang berubah view XML atau field, jalankan <code>-u</code> addon itu."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>bind mount = folder host yang sama, bukan salinan?</li>
+      <li>kode Python dibaca saat server start?</li>
+      <li><code>--dev=all</code> memuat <code>reload</code> (restart saat file Python berubah)?</li>
+      <li>deteksi perubahan lewat bind mount di macOS belum tentu andal?</li>
+      <li><code>docker compose restart odoo</code> sebagai langkah aman?</li>
+      <li>perubahan data/XML/field butuh <code>-u</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menyalakan lingkungan lab</h2>
+<p>File lengkap: <a href="../lab/compose.yaml">lab/compose.yaml</a>, <a href="../lab/odoo.conf">lab/odoo.conf</a>, dan petunjuk umum di <a href="../lab/README.md">lab/README.md</a>. Snapshot yang di-mount, <a href="../lab/m02-setup/sinar_service/__manifest__.py">m02-setup/sinar_service/</a>, dibahas di lesson 0006. Ringkasan perintah harian ada di <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+<ol>
+  <li>Buka <code>compose.yaml</code> dan cocokkan setiap baris dengan bagian 2–6 di atas.</li>
+  <li>Dari folder <code>odoo/lab/</code>, jalankan <code>docker compose up -d</code>: Compose mengunduh kedua image, membuat dua named volume, lalu menyalakan <code>db</code> sebelum <code>odoo</code>.</li>
+  <li>Lihat log server dengan <code>docker compose logs -f odoo</code>. Teks pesan di bawah disalin dari source 19.0;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/server.py#L46-L64">[14]</a></sup> <sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L277-L286">[15]</a></sup> waktu, pid, dan isi daftar path hanya contoh.</li>
+  <li>Buka <code>http://localhost:8069</code>, buat database <code>sinar</code> lewat database manager (master password = <code>admin_passwd</code>). Centang "Demo data" kalau perlu; di 19.0 data demo tidak dimuat secara default.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L238-L241">[16]</a></sup></li>
+</ol>
+<pre><code>cd odoo/lab
+docker compose up -d
+docker compose logs -f odoo</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi): beberapa baris awal <code>docker compose logs -f odoo</code></p>
+<pre class="output"><code>odoo-1  | 2026-12-17 03:00:01,101 1 INFO ? odoo: Odoo version 19.0
+odoo-1  | 2026-12-17 03:00:01,102 1 INFO ? odoo: Using configuration file at /etc/odoo/odoo.conf
+odoo-1  | 2026-12-17 03:00:01,102 1 INFO ? odoo: addons paths: [..., '/mnt/extra-addons']
+odoo-1  | 2026-12-17 03:00:01,102 1 INFO ? odoo: database: odoo@db:5432
+odoo-1  | 2026-12-17 03:00:01,350 1 INFO ? odoo.service.server: HTTP service (werkzeug) running on ...:8069</code></pre>
+<p>Baris <code>database: odoo@db:5432</code> membuktikan <code>db_host</code> terbaca dari <code>odoo.conf</code>. Tanda <code>?</code> adalah kolom nama database: belum ada database yang dipakai saat server baru start. Format baris log dibahas di lesson 0007.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh">entrypoint.sh image resmi Odoo 19.0</a> (52 baris, baca utuh). ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0006-anatomi-addon.html">lesson 0006</a>: apa yang harus ada di dalam folder <code>sinar_service</code> supaya Odoo mengenalinya sebagai addon, dan cara memasangnya dengan <code>-i</code>.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Setup &amp; anatomi addon") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/docker/blob/master/19.0/Dockerfile#L76-L82">[1] odoo/docker 19.0 Dockerfile: instalasi Odoo dari .deb nightly (ODOO_RELEASE)</a> ·
+  <a href="https://hub.docker.com/_/odoo">[2] Docker Hub: image resmi odoo (tag dan arsitektur)</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/Dockerfile#L86-L106">[3] odoo/docker 19.0 Dockerfile: odoo.conf, VOLUME, EXPOSE, ODOO_RC, ENTRYPOINT, CMD</a> ·
+  <a href="https://github.com/docker-library/docs/blob/master/postgres/content.md#L49-L69">[4] Dokumentasi image postgres: environment variables</a> ·
+  <a href="https://docs.docker.com/reference/compose-file/container-spec/#command">[5] Docker Docs: Compose file reference, command</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L34-L46">[6] odoo/docker 19.0 entrypoint.sh: argumen -- dan exec odoo</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/entrypoint.sh#L9-L32">[7] odoo/docker 19.0 entrypoint.sh: argumen database dan check_config</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L655-L691">[8] Odoo 19.0 docs: CLI, Configuration file</a> ·
+  <a href="https://github.com/odoo/docker/blob/master/19.0/odoo.conf">[9] odoo/docker 19.0 odoo.conf bawaan image</a> ·
+  <a href="https://docs.docker.com/reference/compose-file/container-spec/#volumes">[10] Docker Docs: Compose file reference, volumes (short syntax)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L780-L804">[11] Odoo 19.0 source: config._is_addons_path dan _check_addons_path</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L412-L443">[12] Odoo 19.0 docs: CLI, Developer features (--dev)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L340-L358">[13] Odoo 19.0 source: FSWatcherWatchdog (autoreload)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/server.py#L46-L64">[14] Odoo 19.0 source: report_configuration (log saat start)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/service/server.py#L277-L286">[15] Odoo 19.0 source: ThreadedWSGIServerReloadable.server_bind (log HTTP service)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L238-L241">[16] Odoo 19.0 source: opsi --with-demo / --without-demo</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0004-idiom-python-harian.html" rel="prev">← 0004 · Comprehension, dict/set, datetime, exception, logging, dan package</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0006-anatomi-addon.html" rel="next">0006 · Anatomi addon: __manifest__.py, folder standar, addons_path, -i/-u, --dev →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0005.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

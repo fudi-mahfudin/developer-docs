@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0006 · Anatomi addon: __manifest__.py, folder standar, addons_path, -i/-u, --dev</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0006 · Odoo · Modul Setup &amp; anatomi addon · ±20 menit + lab baca</div>
+  <h1>Anatomi addon: __manifest__.py, folder standar, addons_path, -i/-u, --dev</h1>
+  <p class="subtitle">Dua file sudah cukup untuk sebuah addon. Lesson ini menjelaskan isi keduanya, ke mana file lain akan diletakkan, bagaimana Odoo menemukan addon, dan kapan Anda perlu <code>-u</code>.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menulis <code>__manifest__.py</code> dan <code>__init__.py</code> addon kosong yang lolos dibaca Odoo 19.0, menyebut folder standar addon, menjelaskan cara <code>addons_path</code> menemukan addon, dan memilih antara restart, <code>-i</code>, atau <code>-u</code> setelah mengubah kode.
+</div>
+
+<p>Sebelumnya, di <a href="0005-docker-compose-odoo.html">lesson 0005</a>: folder <code>./m02-setup</code> di host di-bind-mount ke <code>/mnt/extra-addons</code>, yang menjadi <code>addons_path</code>. Sekarang kita isi folder itu dengan addon pertama, <code>sinar_service</code>.</p>
+
+<h2>1. Addon minimal: package + manifest</h2>
+<p>Addon harus berisi minimal dua file: <code>__init__.py</code> (boleh kosong dulu) dan <code>__manifest__.py</code>, yang tidak boleh kosong; satu-satunya kunci wajib adalah <code>name</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/02_newapp.rst#L60-L63">[1]</a></sup> Manifest-lah yang menjadikan package Python (lesson 0004) sebuah addon Odoo: isinya satu dict Python yang mendeskripsikan modul.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L13-L38">[2]</a></sup></p>
+<p><strong>Nama teknis addon = nama folder.</strong> Odoo 19.0 mengambil nama dari path dan menolak nama yang tidak cocok dengan <code>^\w{1,256}$</code>, jadi <code>sinar-service</code> (pakai tanda hubung) tidak valid.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L180-L186">[3]</a></sup> Pedoman Odoo menyarankan prefiks nama perusahaan untuk modul komunitas, karena itu <code>sinar_</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L28-L34">[4]</a></sup></p>
+
+<h2>2. Isi <code>__manifest__.py</code></h2>
+<pre><code>{
+    'name': "Sinar Service",
+    'version': '19.0.1.0.0',
+    'summary': "Permintaan servis dan garansi CV Sinar Teknik",
+    'category': 'Services',
+    'author': "CV Sinar Teknik",
+    'license': 'LGPL-3',
+    'depends': ['base'],
+    'data': [],            # modul 3: security/, views/ (urutan = urutan dimuat)
+    'installable': True,
+    'application': True,
+}</code></pre>
+<ul>
+  <li><code>depends</code>: modul yang harus dipasang dan dimuat lebih dulu. <code>base</code> selalu terpasang, tetapi tetap ditulis supaya addon ikut di-update saat <code>base</code> di-update. <code>data</code>: file yang selalu dimuat saat install atau update, path dari akar addon. <code>demo</code>: file yang hanya dimuat di database dengan data demo. <code>application</code>: tampil sebagai aplikasi penuh di Apps.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L40-L135">[5]</a></sup></li>
+  <li>Odoo membaca file ini dengan <code>ast.literal_eval</code>, bukan <code>import</code>: hanya literal yang boleh, tanpa variabel atau pemanggilan fungsi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L302-L315">[6]</a></sup></li>
+  <li>Kalau <code>author</code> atau <code>license</code> kosong, Odoo 19.0 tetap jalan tetapi menulis warning (<code>Missing `license` key in manifest for %r, defaulting to LGPL-3</code>). <code>depends</code> kosong diganti <code>['base']</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L415-L440">[7]</a></sup></li>
+  <li><code>version</code> dengan 2–3 bagian diberi prefiks seri: <code>'1.0'</code> menjadi <code>'19.0.1.0'</code>. Versi yang diawali seri lain (mis. <code>'18.0.1.0.0'</code>) membuat addon <code>installable=False</code> dengan warning.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L550-L579">[8]</a></sup> Addon resmi pun menulis versi pendek, mis. Sales <code>'version': '1.2'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__manifest__.py#L3-L15">[9]</a></sup></li>
+</ul>
+
+<h2>3. Folder standar</h2>
+<p>Pedoman Odoo 19.0 menetapkan folder utama: <code>data/</code> (data dan demo XML), <code>models/</code> (definisi model), <code>controllers/</code> (route HTTP), <code>views/</code> (view dan template), <code>static/</code> (aset web); opsional <code>wizard/</code>, <code>report/</code>, <code>tests/</code>. Tree lengkap di pedoman yang sama juga memuat <code>security/</code> untuk ACL dan rule.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L36-L52">[10]</a></sup></p>
+<pre><code>sinar_service/              # akhir modul 2 (snapshot m02-setup)
+├── __init__.py             # kosong; modul 3: from . import models
+├── __manifest__.py
+│                           # yang menyusul di modul berikutnya:
+├── models/                 #   __init__.py + satu file per model
+├── security/               #   ir.model.access.csv, groups, rules
+├── views/                  #   form, list, search, menu, action
+├── data/                   #   sequence, cron, data awal
+└── tests/</code></pre>
+
+<h2>4. <code>addons_path</code>: di mana Odoo mencari</h2>
+<p><code>--addons-path</code> (di <code>odoo.conf</code>: <code>addons_path</code>) adalah daftar folder yang dipindai untuk mencari modul.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L83-L113">[11]</a></sup> Folder hanya diterima kalau punya minimal satu sub-folder berisi <code>__init__.py</code> dan <code>__manifest__.py</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L780-L804">[12]</a></sup> Saat start, Odoo menambahkan folder addon di <code>data_dir</code>, isi <code>addons_path</code>, dan folder addon bawaannya ke path pencarian; addon standar (Sales, Inventory, …) sudah ikut paket Odoo di image.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L141-L153">[13]</a></sup></p>
+
+<h2>5. <code>-i</code>, <code>-u</code>, atau cukup restart?</h2>
+<p><code>-i</code> memasang modul dan <code>-u</code> meng-upgrade modul (atau <code>all</code>) sebelum server jalan; keduanya butuh <code>-d</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L83-L98">[14]</a></sup> Dengan salah satunya, Odoo menulis log <code>updating modules list</code> dan memperbarui daftar modul dulu, jadi addon baru langsung ditemukan tanpa tombol "Update Apps List".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L425-L441">[15]</a></sup> <code>--stop-after-init</code> menghentikan server setelah inisialisasi, cocok untuk install/upgrade sekali jalan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L438-L439">[16]</a></sup></p>
+<p>Aturannya: perubahan file Python butuh restart server; perubahan yang harus masuk database (tabel dan kolom dari field baru) butuh <code>-u</code>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L82-L91">[17]</a></sup> File di <code>data</code> (view, menu, security) juga dimuat saat install/update, jadi ikut butuh <code>-u</code>. <code>--dev=xml</code> hanya membuat template QWeb dibaca langsung dari file selama development (lesson 0005); itu tidak memuat record baru.</p>
+<div class="flow">
+  <span class="box">ubah file</span><span class="arrow">→</span>
+  <span class="box">Python saja: restart</span><span class="arrow">→</span>
+  <span class="box">field, XML, data, security: -u addon</span>
+</div>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> setelah menambah field, developer menjalankan <code>-u sinar_servis</code> (salah ketik), melihat server jalan normal, lalu bingung kenapa kolomnya tidak ada. Odoo 19.0 tidak gagal untuk nama modul yang tidak dikenal; ia hanya menulis warning <code>invalid module names, ignored: %s</code> dan melanjutkan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L328-L339">[18]</a></sup> Biasakan membaca log setelah <code>-u</code> dan mencari baris <code>Loading module sinar_service</code>.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Manifest dan struktur addon</h2>
+  <div class="quiz" data-bank-lesson="0006" data-bank-topic="setup-manifest" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — addons_path, -i, -u</h2>
+  <div class="quiz" data-bank-lesson="0006" data-bank-topic="setup-install-upgrade" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: addon kosong</h2>
+  <p>Tulis di kertas dulu, tanpa IDE, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0017.</p>
+  <blockquote>"Tulis kode: buat addon kosong <code>sinar_service</code> yang bisa dipasang di Odoo 19.0. Tulis isi <code>__manifest__.py</code> dan <code>__init__.py</code>, lalu jelaskan setiap kunci." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code># sinar_service/__manifest__.py
+{
+    'name': "Sinar Service",
+    'version': '19.0.1.0.0',
+    'author': "CV Sinar Teknik",
+    'license': 'LGPL-3',
+    'depends': ['base'],
+    'data': [],
+    'application': True,
+}
+
+# sinar_service/__init__.py
+# (kosong; modul 3 menambah: from . import models)</code></pre>
+    <p>"Manifest adalah satu dict literal. <code>name</code> wajib. <code>version</code> diawali seri 19.0. <code>author</code> dan <code>license</code> ditulis supaya tidak ada warning. <code>depends</code> minimal <code>base</code>. <code>data</code> adalah file XML/CSV yang dimuat berurutan. Nama folder adalah nama teknis addon."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>manifest berupa satu dict literal di <code>__manifest__.py</code>?</li>
+      <li><code>name</code> ditulis (satu-satunya yang wajib menurut tutorial)?</li>
+      <li><code>version</code> dengan seri 19.0 (atau diberi prefiks otomatis)?</li>
+      <li><code>author</code> dan <code>license</code> (tanpa itu: warning, license LGPL-3)?</li>
+      <li><code>depends</code> berisi <code>base</code>?</li>
+      <li><code>__init__.py</code> ada (boleh kosong) dan nama folder = nama addon?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Restart, -i, atau -u</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan beda <code>-i</code> dan <code>-u</code>, kapan cukup restart dan kapan perlu <code>-u</code>, serta peran <code>addons_path</code>." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"<code>addons_path</code> adalah daftar folder yang dipindai untuk mencari addon; folder dianggap sah kalau ada sub-folder berisi <code>__init__.py</code> dan <code>__manifest__.py</code>. <code>-i</code> memasang addon di database yang disebut <code>-d</code>, <code>-u</code> meng-upgrade addon yang sudah terpasang; keduanya butuh <code>-d</code> dan keduanya memperbarui daftar modul dulu. Kode Python dibaca saat server start, jadi perubahan logika cukup restart. Perubahan yang harus masuk database, yaitu field baru, view XML, data, dan security, butuh <code>-u</code>. <code>--stop-after-init</code> membuat proses selesai setelah upgrade."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>addons_path</code> = folder yang dipindai untuk mencari addon?</li>
+      <li><code>-i</code> memasang, <code>-u</code> meng-upgrade addon terpasang?</li>
+      <li>keduanya butuh <code>-d</code> nama database?</li>
+      <li>perubahan Python saja: cukup restart?</li>
+      <li>field/skema, XML, data, security: perlu <code>-u</code>?</li>
+      <li><code>--stop-after-init</code> untuk menjalankan upgrade lalu berhenti?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Memasang <code>sinar_service</code></h2>
+<p>Snapshot akhir modul ini: <a href="../lab/m02-setup/sinar_service/__manifest__.py">m02-setup/sinar_service/__manifest__.py</a> dan <a href="../lab/m02-setup/sinar_service/__init__.py">__init__.py</a>. Tidak ada model; addon terpasang tapi masih kosong. Perintah harian: <a href="../reference/setup-lab.html">reference setup-lab</a>.</p>
+<ol>
+  <li>Baca manifest dan cocokkan setiap kunci dengan bagian 2.</li>
+  <li>Dari <code>odoo/lab/</code>, pasang addon di database <code>sinar</code> dalam container sekali pakai. <code>docker compose run</code> menjalankan container baru dengan konfigurasi service yang sama, menimpa <code>command</code>, dan tidak membuka port service, jadi tidak bentrok dengan server yang sedang jalan.<sup class="cite"><a href="https://docs.docker.com/reference/cli/docker/compose/run/">[19]</a></sup></li>
+  <li>Restart server yang sedang jalan (cara paling aman supaya ia memuat ulang kode Python), lalu buka Apps dan cari "Sinar Service".</li>
+</ol>
+<pre><code>docker compose run --rm odoo -- -d sinar -i sinar_service --stop-after-init
+docker compose restart odoo</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi): potongan log <code>docker compose run</code>. Teks pesan disalin dari <code>odoo/modules/loading.py</code> 19.0;<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L140-L170">[20]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L594-L597">[21]</a></sup> waktu, pid, dan jumlah modul hanya contoh</p>
+<pre class="output"><code>... INFO sinar odoo.modules.loading: loading 1 modules...
+... INFO sinar odoo.modules.loading: updating modules list
+... INFO sinar odoo.modules.loading: loading 9 modules...
+... INFO sinar odoo.modules.loading: Loading module sinar_service (9/9)
+... INFO sinar odoo.modules.loading: Modules loaded.</code></pre>
+<p>Kalau baris <code>Loading module sinar_service</code> tidak muncul, cari warning <code>invalid module names</code> (nama salah) atau <code>invalid addons directory</code> (mount salah, lesson 0005).</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst">Dokumentasi Odoo 19.0, Module Manifests</a> (satu halaman). ±10 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0007-mode-developer-shell-log.html">lesson 0007</a>: memeriksa hasil install dari dalam, lewat mode developer, <code>odoo shell</code>, dan log.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Setup &amp; anatomi addon") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/02_newapp.rst#L60-L63">[1] Odoo 19.0 docs: Server framework 101, Chapter 2: A New Application</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L13-L38">[2] Odoo 19.0 docs: Module Manifests, Manifest</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L180-L186">[3] Odoo 19.0 source: Manifest.__init__ dan MODULE_NAME_RE</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L28-L34">[4] Odoo 19.0 docs: Coding guidelines, Module structure</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst#L40-L135">[5] Odoo 19.0 docs: Module Manifests, daftar kunci</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L302-L315">[6] Odoo 19.0 source: Manifest._from_path (ast.literal_eval)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L415-L440">[7] Odoo 19.0 source: _load_manifest (author, license, depends)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L550-L579">[8] Odoo 19.0 source: adapt_version dan check_version</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/__manifest__.py#L3-L15">[9] Odoo 19.0 source: addons/sale/__manifest__.py</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/contributing/development/coding_guidelines.rst#L36-L52">[10] Odoo 19.0 docs: Coding guidelines, Directories</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L83-L113">[11] Odoo 19.0 docs: CLI, server (-d, -i, -u, --addons-path)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L780-L804">[12] Odoo 19.0 source: config._is_addons_path dan _check_addons_path</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L141-L153">[13] Odoo 19.0 source: initialize_sys_path</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/reference/cli.rst#L83-L98">[14] Odoo 19.0 docs: CLI, -d, -i, -u</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L425-L441">[15] Odoo 19.0 source: load_modules, updating modules list</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L438-L439">[16] Odoo 19.0 source: opsi --stop-after-init</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/developer/tutorials/server_framework_101/03_basicmodel.rst#L82-L91">[17] Odoo 19.0 docs: Server framework 101, Chapter 3 (restart dan -u)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L328-L339">[18] Odoo 19.0 source: _check_module_names</a> ·
+  <a href="https://docs.docker.com/reference/cli/docker/compose/run/">[19] Docker Docs: docker compose run</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L140-L170">[20] Odoo 19.0 source: load_module_graph (log loading)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L594-L597">[21] Odoo 19.0 source: load_modules, Modules loaded.</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0005-docker-compose-odoo.html" rel="prev">← 0005 · Docker Compose (image resmi + PostgreSQL 16), odoo.conf, bind mount, --dev</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0007-mode-developer-shell-log.html" rel="next">0007 · Mode developer, odoo shell lewat docker compose exec, log, dan debugpy (opsional) →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0006.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

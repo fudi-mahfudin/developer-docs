@@ -8,10 +8,7 @@ services:
       - db
     ports:
       - "8069:8069"
-    environment:
-      HOST: db
-      USER: odoo
-      PASSWORD: odoo
+    # Koneksi database ada di odoo.conf (db_host, db_user, db_password), jadi environment HOST/USER/PASSWORD tidak perlu.
     volumes:
       - ./m02-setup:/mnt/extra-addons
       - ./odoo.conf:/etc/odoo/odoo.conf

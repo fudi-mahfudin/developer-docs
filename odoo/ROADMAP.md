@@ -32,4 +32,6 @@ Review adalah **seam penguasaan**: hanya hasil review yang dicatat sebagai bukti
 
 Judul dan jumlah lesson per modul boleh bergeser sedikit saat ditulis, asalkan ROADMAP, `index.html`, dan `tests/odoo/track.test.js` diperbarui bersama.
 
+Reference: [perintah harian lab](reference/setup-lab.html) (`-u`, shell, test, log, debug; dari modul Setup & anatomi addon).
+
 Snapshot `lab/mNN-…/` adalah keadaan addon di akhir modul NN, untuk dibaca utuh. Cara membaca dan (opsional) menjalankannya: [lab/README.md](./lab/README.md).

@@ -32,6 +32,17 @@ Sumber untuk `<sup class="cite">` harus primer (ADR 0001 aturan 9): dokumentasi 
 - [Docker Hub `postgres`](https://hub.docker.com/_/postgres)
   Use for: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, volume data.
 
+### Docker Compose dan debugging (modul Setup)
+
+- [Docker Docs: Compose file reference, container spec](https://docs.docker.com/reference/compose-file/container-spec/)
+  Use for: `command` menimpa `CMD` image, short syntax `volumes` (bind mount vs named volume).
+- [Docker Docs: `docker compose run`](https://docs.docker.com/reference/cli/docker/compose/run/), [`exec`](https://docs.docker.com/reference/cli/docker/compose/exec/), [`logs`](https://docs.docker.com/reference/cli/docker/compose/logs/), [`down`](https://docs.docker.com/reference/cli/docker/compose/down/)
+  Use for: container sekali pakai tanpa port service, perintah di container yang sedang jalan (tanpa entrypoint), mengikuti log, volume yang bertahan.
+- [Odoo 19.0 docs: Developer mode](https://github.com/odoo/documentation/blob/19.0/content/applications/general/developer_mode.rst) dan [Module Manifests](https://github.com/odoo/documentation/blob/19.0/content/developer/reference/backend/module.rst)
+  Use for: `?debug=1`, kunci `__manifest__.py` (dicek 2026-12-17).
+- [debugpy README](https://github.com/microsoft/debugpy/blob/main/README.md), [VS Code: Python debugging](https://code.visualstudio.com/docs/python/debugging), [paket `python3-debugpy` Ubuntu noble](https://packages.ubuntu.com/noble/python3-debugpy)
+  Use for: kotak opsional debugpy di 0007 (`--listen 0.0.0.0:5678`, attach + `pathMappings`).
+
 ### Komunitas (OCA)
 
 - [Odoo Community Association (OCA) di GitHub](https://github.com/OCA)

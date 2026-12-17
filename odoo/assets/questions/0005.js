@@ -1,0 +1,71 @@
+// Soal lesson 0005 (track Odoo, modul Setup & anatomi addon): Docker Compose dengan image resmi, odoo.conf, bind mount, --dev.
+// Sumber: github.com/odoo/docker 19.0 (Dockerfile, entrypoint.sh, odoo.conf), docs Docker Compose, docs CLI Odoo 19.0. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "setup-compose-image": "Setup: Docker Compose dan image resmi",
+  "setup-conf-mount": "Setup: odoo.conf, bind mount, volume, --dev",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0005-01", lesson: "0005", topic: "setup-compose-image", type: "mc",
+    prompt: "Di <code>compose.yaml</code> lab, service <code>odoo</code> punya <code>command: [\"--\", \"--dev=all\"]</code>. Apa yang dilakukan <code>entrypoint.sh</code> image dengan argumen itu?",
+    options: {
+      a: "Mengabaikannya, karena isi odoo.conf selalu lebih diutamakan",
+      b: "Menjalankan shell lalu meneruskan --dev=all ke bash",
+      c: "Membuang --, lalu menjalankan odoo dengan --dev=all",
+      d: "Menolaknya karena command harus diawali kata odoo",
+    },
+    answer: "c",
+    explain: "entrypoint.sh: kalau argumen pertama -- atau odoo, ia di-shift, lalu exec odoo \"$@\" ditambah argumen database. command di Compose menimpa CMD image." },
+  { id: "0005-02", lesson: "0005", topic: "setup-conf-mount", type: "mc",
+    prompt: "Baris <code>- ./m02-setup:/mnt/extra-addons</code> di <code>volumes</code> service odoo adalah apa?",
+    options: {
+      a: "Bind mount: folder host terlihat langsung di container",
+      b: "Named volume baru yang dikelola Docker bernama m02-setup",
+      c: "Salinan sekali jalan yang dibuat saat image dibangun",
+      d: "Port mapping dari folder host ke port 8069",
+    },
+    answer: "a",
+    explain: "Short syntax VOLUME:CONTAINER_PATH; path host relatif (diawali .) = bind mount. Mengubah file di host langsung terlihat di /mnt/extra-addons, yang juga addons_path di odoo.conf." },
+  { id: "0005-03", lesson: "0005", topic: "setup-compose-image", type: "mc",
+    prompt: "Kenapa lab memakai tag <code>odoo:19.0-20261215</code>, bukan <code>odoo:19.0</code>?",
+    options: {
+      a: "Tag 19.0 tidak tersedia untuk Mac Apple Silicon",
+      b: "Tag bertanggal memuat Enterprise, tag 19.0 hanya Community",
+      c: "Compose menolak tag tanpa tanggal untuk image resmi",
+      d: "Tag bertanggal menunjuk build nightly tertentu, bisa diulang",
+    },
+    answer: "d",
+    explain: "Image dibangun dari .deb nightly (ODOO_RELEASE di Dockerfile). Tag 19.0 bergerak mengikuti build terbaru; tag bertanggal tetap, jadi lingkungan bisa diulang persis." },
+  { id: "0005-04", lesson: "0005", topic: "setup-conf-mount", type: "mc",
+    prompt: "Container odoo dihapus lalu dibuat ulang. Di mana lampiran (filestore) tetap aman?",
+    options: {
+      a: "Di /mnt/extra-addons, bersama kode addon yang di-mount",
+      b: "Di named volume yang dipasang ke /var/lib/odoo",
+      c: "Di image, karena Odoo menulisnya saat build",
+      d: "Di odoo.conf, sebagai isi dari bagian [options]",
+    },
+    answer: "b",
+    explain: "data_dir = /var/lib/odoo (odoo.conf image) dan Dockerfile mendeklarasikan VOLUME /var/lib/odoo. Named volume odoo-data bertahan walau container dihapus; database sendiri ada di volume service db." },
+  { id: "0005-oral-1", lesson: "0005", topic: "setup-compose-image", type: "oral",
+    prompt: "\"Jelaskan isi <code>compose.yaml</code> lab: dua service, image, port, volume, dan bagaimana Odoo tahu harus menyambung ke database mana.\" (90 detik)",
+    sample: "Ada dua service. odoo memakai image resmi odoo:19.0-20261215, tag bertanggal supaya bisa diulang, port 8069 diteruskan ke host. db memakai postgres:16 dengan POSTGRES_USER dan POSTGRES_PASSWORD odoo. Kode addon di-bind-mount dari ./m02-setup ke /mnt/extra-addons, odoo.conf ke /etc/odoo/odoo.conf, dan filestore di named volume ke /var/lib/odoo. Koneksi database ditulis di odoo.conf: db_host = db, yaitu nama service di jaringan Compose, plus user dan password. command [\"--\", \"--dev=all\"] diteruskan entrypoint ke odoo.",
+    checklist: [
+      "dua service: odoo (image resmi bertanggal) dan db (postgres:16)",
+      "port 8069 diteruskan ke host",
+      "bind mount kode addon ke /mnt/extra-addons",
+      "odoo.conf di /etc/odoo/odoo.conf",
+      "filestore di named volume /var/lib/odoo",
+      "db_host = db (nama service) + user/password di odoo.conf",
+    ] },
+  { id: "0005-oral-2", lesson: "0005", topic: "setup-conf-mount", type: "oral",
+    prompt: "\"Rekan Anda mengubah kode Python addon di host, tetapi Odoo di Docker tetap menjalankan kode lama. Jelaskan mekanisme bind mount, peran <code>--dev=all</code>, dan langkah kalau tetap tidak berubah.\" (90 detik)",
+    sample: "Folder addon di host di-bind-mount ke /mnt/extra-addons, jadi file di container sama dengan file di host; tidak ada salinan. Python hanya dibaca saat server start. --dev=all mengaktifkan reload, yang me-restart server saat file Python berubah, dan xml, yang membaca view dari file. Tapi deteksi perubahan lewat bind mount di Docker Desktop macOS belum tentu andal. Kalau tidak berubah: docker compose restart odoo. Kalau yang berubah view XML atau field, jalankan -u addon itu.",
+    checklist: [
+      "bind mount = folder host yang sama, bukan salinan",
+      "kode Python dibaca saat server start",
+      "--dev=all memuat reload (restart saat file Python berubah)",
+      "deteksi perubahan lewat bind mount di macOS belum tentu andal",
+      "docker compose restart odoo sebagai langkah aman",
+      "perubahan data/XML/field butuh -u",
+    ] },
+]);
