@@ -284,3 +284,39 @@ Mode superuser: ACL, record rule, dan field `groups` dilewati, user tetap sama. 
 
 **Cek akses di method (`check_access`, `has_group`)**:
 Method publik bisa dipanggil lewat RPC dengan id apa pun. Sebelum `sudo()` atau efek samping lain, periksa `self.env.user.has_group(...)` dan/atau `records.check_access(operation)` (ACL + rule; `has_access` dan `_filtered_access` versi boolean dan subset). Pengganti `check_access_rights`/`check_access_rule` sejak 18.0 (lesson 0024).
+
+## Alur bisnis
+
+Slug topik bank soal modul ini: `flow-sale-confirm` (0026), `flow-sale-invoice` (0026), `flow-purchase-confirm` (0027), `flow-purchase-bill` (0027), `flow-stock-move` (0028), `flow-stock-replenish` (0028), `flow-account-move` (0029), `flow-account-payment` (0029).
+
+**Quote-to-cash**:
+Alur penjualan quotation (`draft`/`sent`) → sales order (`sale`, lewat `action_confirm`) → delivery (dibuat `sale_stock` di hook `_action_confirm`) → invoice (`_create_invoices`) → payment. Di 19.0 "terkunci" adalah field `locked`, bukan status (lesson 0026).
+
+**Invoicing policy (`invoice_policy`) / control policy (`purchase_method`)**:
+Kapan baris boleh ditagih: jumlah dipesan (`order` / `purchase`) atau jumlah terkirim/diterima (`delivery` / `receive`). Menentukan `qty_to_invoice` dan `invoice_status` (lesson 0026, 0027).
+
+**Procure-to-pay**:
+Alur pembelian RFQ → purchase order (`button_confirm` → `button_approve`, atau `to approve` kalau `_approval_allowed` gagal) → receipt (`_create_picking` dari `purchase_stock`) → vendor bill (`action_create_invoice`, `in_invoice`) (lesson 0027).
+
+**Titik override**:
+Method yang memang disediakan untuk di-extend: hook kosong (`_action_confirm`), method `_prepare_*` yang mengembalikan dict (`_prepare_invoice`, `_prepare_picking`), dan method yang docstring-nya menyebut "should be extended" / "may be overridden". Panggil `super()`, ubah hasilnya, kembalikan (lesson 0026–0029, `reference/titik-override.html`).
+_Avoid_: menyusun ulang dict dari nol; meng-override tombol (`action_*`) kalau ada method privat yang dipanggil dari semua jalur
+
+**Picking, move, move line, quant**:
+`stock.picking` = dokumen transfer; `stock.move` = permintaan satu produk antar lokasi (`draft` → `confirmed` → `assigned` → `done`); `stock.move.line` = reservasi/hasil nyata per lokasi, lot, package; `stock.quant` = stok yang ada (`quantity`, `reserved_quantity`). Stok hanya berubah lewat move yang selesai (`_action_done`) (lesson 0028).
+
+**Lokasi (`usage`) dan gudang**:
+`stock.location.usage`: `internal`, `transit` (dihitung sebagai stok), `supplier`, `customer`, `inventory`, `production`, `view`. `stock.warehouse` mengikat lokasi (`lot_stock_id` = WH/Stock), tipe operasi, dan jumlah langkah terima/kirim (lesson 0028).
+
+**Procurement, rule, route**:
+Procurement = "butuh produk X di lokasi L". `stock.rule.run` memilih rule (`_get_rule`) dan memanggil `_run_pull`/`_run_push`/`_run_buy`; `procure_method` = `make_to_stock`, `make_to_order`, `mts_else_mto`. `stock.route` = kumpulan rule. Di ≤ 18.0 `run` ada di `procurement.group` (lesson 0028).
+
+**Reordering rule (`stock.warehouse.orderpoint`) dan inventory adjustment**:
+Orderpoint memesan sampai `product_max_qty` kalau prakiraan di bawah `product_min_qty`, lewat `_procure_orderpoint_confirm`. Adjustment = isi `inventory_quantity` quant lalu `action_apply_inventory`, yang membuat move `is_inventory` dari/ke lokasi Inventory Loss (lesson 0028).
+
+**Journal entry (`account.move`) dan baris jurnal**:
+Satu model untuk invoice, bill, refund, dan jurnal umum (`move_type`); `state` `draft`/`posted`/`cancel`; satu `journal_id`. Baris (`account.move.line`) ber-`debit`/`credit`/`balance` harus seimbang (`_check_balanced`); baris pajak dan `payment_term` dibuat otomatis dari baris produk (lesson 0029).
+
+**Payment, rekonsiliasi, `payment_state`**:
+`account.payment` (lewat wizard `account.payment.register`) punya journal entry sendiri; `reconcile()` membuat `account.partial.reconcile` dan, kalau sisa nol, `account.full.reconcile`. `payment_state` invoice adalah compute tersimpan dari rekonsiliasi; di Community `_get_invoice_in_payment_state` memberi `paid`, modul accountant memberi `in_payment` (lesson 0029).
+_Avoid_: menulis `payment_state` langsung

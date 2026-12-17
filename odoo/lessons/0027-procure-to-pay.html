@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0027 · Procure-to-pay: dari RFQ sampai vendor bill</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0027 · Odoo · Modul Alur bisnis · ±20 menit + lab baca</div>
+  <h1>Procure-to-pay: dari RFQ sampai vendor bill</h1>
+  <p class="subtitle">Alur pembelian adalah cermin alur penjualan: RFQ menggantikan quotation, receipt menggantikan delivery, vendor bill menggantikan invoice. Bentuknya mirip, tetapi ada dua hal yang tidak ada di penjualan: persetujuan bertingkat dan pencocokan bill dengan barang yang benar-benar diterima.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menelusuri RFQ → purchase order → receipt → vendor bill sampai ke method <code>purchase.order</code> (<code>button_confirm</code>, <code>button_approve</code>, <code>_create_picking</code>, <code>action_create_invoice</code>), menjelaskan persetujuan bertingkat dan kontrol bill (<code>purchase_method</code>, <code>qty_received</code>, <code>qty_invoiced</code>), dan memilih titik override yang tepat.
+</div>
+
+<p>Sebelumnya, di <a href="0026-quote-to-cash.html">lesson 0026</a>: quote-to-cash, hook <code>_action_confirm</code>, dan rantai <code>_create_invoices</code> → <code>_prepare_invoice</code> → <code>_prepare_invoice_line</code>. Peta method modul ini: <a href="../reference/titik-override.html">reference titik override</a>.</p>
+
+<h2>1. Alur sisi pengguna</h2>
+<p>Staf pembelian membuat <strong>request for quotation</strong> (RFQ) ke vendor, mengirimnya, lalu menekan <em>Confirm Order</em>. RFQ menjadi <strong>purchase order</strong>, dan kalau Inventory terpasang, <strong>receipt</strong> untuk barang masuk langsung dibuat. Setelah barang datang dan receipt divalidasi, staf membuat <strong>vendor bill</strong> dari PO (<em>Create Bill</em>), mengisi tanggal bill, lalu mem-posting-nya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/rfq.rst#L2-L264">[1]</a></sup></p>
+<svg class="diagram" viewBox="0 0 640 170" role="img" aria-label="RFQ dikonfirmasi; kalau persetujuan diizinkan langsung menjadi purchase order, kalau tidak menunggu To Approve; purchase order melahirkan receipt lalu vendor bill">
+  <rect x="5" y="60" width="90" height="40" rx="6" fill="none" stroke="currentColor"/>
+  <text x="50" y="78" text-anchor="middle" font-size="12">RFQ</text>
+  <text x="50" y="93" text-anchor="middle" font-size="10">draft / sent</text>
+  <line x1="95" y1="80" x2="135" y2="80" stroke="currentColor"/>
+  <text x="140" y="70" font-size="10">button_confirm</text>
+  <line x1="135" y1="80" x2="175" y2="40" stroke="currentColor"/>
+  <line x1="135" y1="80" x2="175" y2="125" stroke="currentColor"/>
+  <text x="140" y="118" font-size="10">tidak diizinkan</text>
+  <rect x="175" y="105" width="100" height="40" rx="6" fill="none" stroke="currentColor"/>
+  <text x="225" y="123" text-anchor="middle" font-size="12">To Approve</text>
+  <text x="225" y="138" text-anchor="middle" font-size="10">'to approve'</text>
+  <rect x="175" y="20" width="110" height="40" rx="6" fill="none" stroke="currentColor"/>
+  <text x="230" y="38" text-anchor="middle" font-size="12">Purchase order</text>
+  <text x="230" y="53" text-anchor="middle" font-size="10">'purchase'</text>
+  <line x1="275" y1="115" x2="285" y2="60" stroke="currentColor" stroke-dasharray="4 3"/>
+  <text x="290" y="95" font-size="10">manajer: button_approve</text>
+  <line x1="285" y1="40" x2="380" y2="40" stroke="currentColor"/>
+  <rect x="380" y="20" width="100" height="40" rx="6" fill="none" stroke="currentColor"/>
+  <text x="430" y="38" text-anchor="middle" font-size="12">Receipt</text>
+  <text x="430" y="53" text-anchor="middle" font-size="10">stock.picking</text>
+  <line x1="480" y1="40" x2="525" y2="40" stroke="currentColor"/>
+  <rect x="525" y="20" width="110" height="40" rx="6" fill="none" stroke="currentColor"/>
+  <text x="580" y="38" text-anchor="middle" font-size="12">Vendor bill</text>
+  <text x="580" y="53" text-anchor="middle" font-size="10">in_invoice</text>
+</svg>
+<p>Status <code>purchase.order</code> di 19.0: <code>'draft'</code> (RFQ), <code>'sent'</code> (RFQ Sent), <code>'to approve'</code>, <code>'purchase'</code> (Purchase Order), dan <code>'cancel'</code>. Seperti sales order, "terkunci" kini field Boolean <code>locked</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L105-L116">[2]</a></sup> Cabang <code>'to approve'</code> muncul kalau company memakai persetujuan dua tingkat: setting <code>po_double_validation</code> (default <code>'one_step'</code>) dengan batas jumlah.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/res_company.py#L16-L20">[3]</a></sup></p>
+<p>Kapan bill boleh dibuat diatur <strong>control policy</strong> produk (<code>purchase_method</code>): <em>On ordered quantities</em> (<code>'purchase'</code>) atau <em>On received quantities</em> (<code>'receive'</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/product.py#L14-L24">[4]</a></sup> Docs juga menjelaskan <em>3-way matching</em>: bill dicocokkan dengan PO dan dengan jumlah yang diterima sebelum dibayar.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/control_bills.rst#L2-L97">[5]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 18:</strong> <code>purchase.order.state</code> masih punya <code>('done', 'Locked')</code>. Di 19.0 status itu hilang dan diganti field <code>locked</code>; domain atau kondisi view lama seperti <code>state in ('purchase', 'done')</code> perlu ditulis ulang saat porting.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/18.0/addons/purchase/models/purchase_order.py#L99-L106">[6]</a></sup>
+</aside>
+
+<h2>2. Model dan method di balik layar</h2>
+<p>Model utamanya <code>purchase.order</code> dan <code>purchase.order.line</code>. Harga baris diisi otomatis dari daftar vendor produk (<code>product.supplierinfo</code>); kalau tidak ada vendor yang cocok, dari <code>standard_price</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order_line.py#L421-L470">[7]</a></sup> Tombol <em>Confirm Order</em> memanggil <code>button_confirm</code>:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L621-L645">[8]</a></sup></p>
+<pre><code>def button_confirm(self):
+    for order in self:
+        if order.state not in ['draft', 'sent']:
+            continue
+        error_msg = order._confirmation_error_message()
+        if error_msg:
+            raise UserError(error_msg)
+        order.order_line._validate_analytic_distribution()
+        order._add_supplier_to_product()
+        # Deal with double validation process
+        if order._approval_allowed():
+            order.button_approve()
+        else:
+            order.write({'state': 'to approve'})
+    return True
+
+def button_approve(self, force=False):
+    self = self.filtered(lambda order: order._approval_allowed())
+    self.write({'state': 'purchase', 'date_approve': fields.Datetime.now()})
+    ...</code></pre>
+<p>Tiga hal perlu diperhatikan. Pertama, <code>_add_supplier_to_product</code> mendaftarkan vendor ke produk kalau belum ada, jadi konfirmasi PO ikut mengubah data master.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L676-L700">[9]</a></sup> Kedua, <code>_approval_allowed</code> mengembalikan <code>True</code> kalau company satu tingkat, atau jumlah di bawah batas, atau user punya group <code>purchase.group_purchase_manager</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L1258-L1268">[10]</a></sup> Ketiga, <code>button_approve</code> adalah satu-satunya jalan ke status <code>'purchase'</code>, baik langsung dari <code>button_confirm</code> maupun ditekan manajer pada PO <code>'to approve'</code>.</p>
+<p>Addon <code>purchase_stock</code> (terpasang otomatis bersama <code>purchase</code> dan stok) meng-override <code>button_approve</code>: sesudah <code>super()</code>, ia memanggil <code>_create_picking</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order.py#L179-L182">[11]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/__manifest__.py#L10-L36">[12]</a></sup> Berbeda dengan penjualan, picking ini <strong>tidak</strong> lewat <code>stock.rule</code>: <code>_create_picking</code> membuat receipt dari <code>_prepare_picking</code>, membuat move dari <code>order_line._create_stock_moves(picking)</code> (nilainya dari <code>_prepare_stock_moves</code>), lalu memanggil <code>_action_confirm</code> dan <code>_action_assign</code> pada move itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order.py#L360-L413">[13]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order_line.py#L206-L238">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order_line.py#L364-L371">[15]</a></sup> Setiap move menyimpan <code>purchase_line_id</code>, dan <code>qty_received_method</code> baris menjadi <code>'stock_moves'</code>: <code>qty_received</code> dihitung dari move yang sudah done.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_move.py#L12-L16">[16]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order_line.py#L25-L60">[17]</a></sup></p>
+<p>Arah sebaliknya juga ada. Kalau procurement (dari reordering rule atau pesanan pelanggan) jatuh pada rule ber-<code>action</code> <code>'buy'</code>, method <code>stock.rule._run_buy</code> membuat atau menambah RFQ ke vendor produk itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_rule.py#L59-L166">[18]</a></sup> Itulah cara kebutuhan stok berubah menjadi RFQ otomatis (lesson 0028).</p>
+<p>Untuk bill, baris PO menghitung <code>qty_invoiced</code> dari baris bill yang terhubung, dan <code>qty_to_invoice</code> dari policy: <code>'purchase'</code> → <code>product_qty - qty_invoiced</code>, <code>'receive'</code> → <code>qty_received - qty_invoiced</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order_line.py#L172-L185">[19]</a></sup> <code>invoice_status</code> PO bernilai <code>'no'</code>, <code>'to invoice'</code> (Waiting Bills), atau <code>'invoiced'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L127-L131">[20]</a></sup> Tombol <em>Create Bill</em> memanggil <code>action_create_invoice</code>: per PO, <code>_prepare_invoice</code> membuat header (default <code>move_type</code> <code>'in_invoice'</code>), lalu <code>_prepare_account_move_line</code> per baris yang perlu ditagih, dan bill dibuat dengan <code>create</code>. Bill bertotal negatif diubah menjadi credit note.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L766-L840">[21]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L931-L952">[22]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order_line.py#L630-L673">[23]</a></sup> Baris bill menyimpan <code>purchase_line_id</code> ke baris PO.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/account_invoice.py#L530-L535">[24]</a></sup></p>
+
+<h2>3. Titik yang biasa di-override</h2>
+<ul>
+  <li><strong>Aturan persetujuan:</strong> <code>_approval_allowed</code>. Ia dipakai oleh <code>button_confirm</code> dan <code>button_approve</code>, jadi aturan baru (mis. kategori produk tertentu selalu butuh manajer) cukup ditulis di satu tempat: <code>return super()._approval_allowed() and ...</code>.</li>
+  <li><strong>Validasi sebelum konfirmasi:</strong> <code>button_confirm</code> sebelum <code>super()</code>, atau <code>_confirmation_error_message</code>.</li>
+  <li><strong>Sesudah PO disetujui:</strong> <code>button_approve</code> sesudah <code>super()</code>, seperti <code>purchase_stock</code>.</li>
+  <li><strong>Isi receipt dan move:</strong> <code>_prepare_picking</code> (header) dan <code>_prepare_stock_moves</code> / <code>_prepare_stock_move_vals</code> (baris).</li>
+  <li><strong>Isi bill:</strong> <code>_prepare_invoice</code> (header) dan <code>_prepare_account_move_line</code> (baris).</li>
+  <li><strong>RFQ otomatis:</strong> <code>_prepare_purchase_order</code> di <code>stock.rule</code> (header RFQ dari procurement).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_rule.py#L326-L357">[25]</a></sup></li>
+</ul>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> gudang CV Sinar Teknik mengeluh PO genset tidak pernah punya receipt. PO itu berstatus <em>To Approve</em>: company memakai persetujuan dua tingkat, jumlahnya di atas batas, dan staf yang menekan Confirm bukan manajer pembelian. <code>button_confirm</code> hanya menulis <code>'to approve'</code>; receipt baru dibuat oleh <code>_create_picking</code> sesudah <code>button_approve</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L621-L645">[8]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order.py#L179-L182">[11]</a></sup> Jebakan kedua muncul saat bill dibuat dari kode: posting bill tanpa <code>invoice_date</code> ditolak dengan pesan "The Bill/Refund date is required to validate this document.", sedangkan invoice penjualan tanpa tanggal diisi hari ini secara otomatis.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5685-L5698">[26]</a></sup>
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Konfirmasi dan persetujuan PO</h2>
+  <div class="quiz" data-bank-lesson="0027" data-bank-topic="flow-purchase-confirm" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Receipt dan vendor bill</h2>
+  <div class="quiz" data-bank-lesson="0027" data-bank-topic="flow-purchase-bill" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: persetujuan untuk vendor baru</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0034.</p>
+  <blockquote>"Tulis kode: klien ingin setiap PO ke vendor yang belum pernah punya PO terkonfirmasi selalu butuh persetujuan manajer pembelian, berapa pun jumlahnya. Method apa yang Anda override, dan bagaimana?" (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class PurchaseOrder(models.Model):
+    _inherit = 'purchase.order'
+
+    def _approval_allowed(self):
+        allowed = super()._approval_allowed()
+        if self.env.user.has_group('purchase.group_purchase_manager'):
+            return allowed
+        known = self.search_count([
+            ('partner_id', '=', self.partner_id.id),
+            ('state', '=', 'purchase'),
+            ('id', '!=', self.id),
+        ], limit=1)
+        return allowed and bool(known)</code></pre>
+    <p>"Aturan persetujuan ada di <code>_approval_allowed</code>, dan method itu dipakai baik oleh <code>button_confirm</code> maupun <code>button_approve</code>, jadi cukup satu override. Saya panggil <code>super()</code> dulu supaya aturan batas jumlah tetap berlaku, manajer tetap selalu boleh, dan untuk user lain saya tambahkan syarat vendor sudah punya PO terkonfirmasi. Kalau <code>False</code>, <code>button_confirm</code> menulis <code>'to approve'</code> dan receipt belum dibuat sampai manajer menyetujui."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>titiknya <code>_approval_allowed</code>, bukan <code>button_confirm</code>?</li>
+      <li>dipakai oleh <code>button_confirm</code> dan <code>button_approve</code>?</li>
+      <li>memanggil <code>super()</code> dan menggabungkan hasilnya?</li>
+      <li>manajer pembelian tetap selalu boleh?</li>
+      <li>syarat vendor dicek dengan <code>search_count</code> atas PO <code>'purchase'</code>?</li>
+      <li>akibatnya status <code>'to approve'</code> dan receipt menunggu persetujuan?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Penjualan vs pembelian</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Bandingkan cara Odoo membuat delivery dari sales order dengan cara membuat receipt dari purchase order. Di mana bedanya, dan apa akibatnya untuk developer?" (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Delivery lahir dari <code>_action_confirm</code> milik <code>sale_stock</code>: baris menjadi procurement dan <code>stock.rule.run</code> memilih rule dan rute, jadi rute multi-langkah atau MTO ikut berlaku. Receipt lahir dari <code>button_approve</code> milik <code>purchase_stock</code>, yang memanggil <code>_create_picking</code>: picking dan move dibuat langsung dari <code>_prepare_picking</code> dan <code>_prepare_stock_moves</code>, lalu di-confirm dan di-assign. Akibatnya, untuk mengubah receipt saya override <code>_prepare_*</code> di <code>purchase.order</code>/line, sedangkan untuk delivery saya override <code>_prepare_procurement_values</code> atau rule. Keduanya menyimpan tautan baris di move: <code>sale_line_id</code> dan <code>purchase_line_id</code>, dipakai untuk jumlah terkirim/diterima."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>delivery lewat procurement dan <code>stock.rule.run</code>?</li>
+      <li>receipt lewat <code>button_approve</code> → <code>_create_picking</code>?</li>
+      <li>receipt dibuat langsung dari <code>_prepare_picking</code>/<code>_prepare_stock_moves</code>?</li>
+      <li>titik override berbeda untuk kedua sisi?</li>
+      <li>tautan <code>sale_line_id</code>/<code>purchase_line_id</code> di move?</li>
+      <li>tautan itu dipakai menghitung <code>qty_delivered</code>/<code>qty_received</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menelusuri satu PO di <code>odoo shell</code></h2>
+<p>Skrip lengkap: <a href="../lab/alur-bisnis/0027_procure_to_pay.py">alur-bisnis/0027_procure_to_pay.py</a>, di database demo yang sama dengan lab 0026 (<a href="../lab/alur-bisnis/README.md">README</a>). Vendornya partner demo Wood Corner.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/res_partner_demo.xml#L44-L45">[27]</a></sup></p>
+<pre><code>vendor = env.ref('base.res_partner_1')         # Wood Corner (demo base)
+box = env.ref('product.product_product_7')     # Storage Box
+po = env['purchase.order'].create({
+    'partner_id': vendor.id,
+    'order_line': [Command.create({'product_id': box.id, 'product_qty': 10})],
+})
+line = po.order_line
+print(po.name, po.state, line.price_unit)
+print(po.company_id.po_double_validation, po._approval_allowed())
+po.button_confirm()
+receipt = po.picking_ids
+print(po.state, receipt.name, receipt.location_id.usage, receipt.state)
+print(line.product_id.purchase_method, line.qty_received_method, line.qty_to_invoice)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nomor dan harga di mesin Anda berbeda)</p>
+<pre class="output"><code>P00011 draft 14.0
+one_step True
+purchase WH/IN/00007 supplier assigned
+receive stock_moves 0.0</code></pre>
+<p><code>env.ref</code> dan <code>create</code> sama seperti lab 0026. Harga 14,0 adalah <code>standard_price</code> Storage Box di data demo <code>product</code>, dengan asumsi tidak ada <code>product.supplierinfo</code> untuk Wood Corner.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/product/data/product_demo.xml#L263-L268">[28]</a></sup> <code>_approval_allowed</code> bernilai <code>True</code> karena company satu tingkat, jadi <code>button_confirm</code> langsung memanggil <code>button_approve</code>: status <code>purchase</code> dan receipt dari lokasi bertipe <code>supplier</code> sudah dibuat dan di-assign oleh <code>_create_picking</code>. Policy <code>receive</code> (default kalau produk tidak menyetelnya) membuat <code>qty_to_invoice</code> masih 0.</p>
+<pre><code>receipt.button_validate()
+print(receipt.state, line.qty_received, line.qty_to_invoice, po.invoice_status)
+po.action_create_invoice()
+bill = po.invoice_ids
+print(bill.move_type, bill.state, bill.invoice_line_ids.purchase_line_id == line)
+bill.invoice_date = fields.Date.today()        # wajib untuk bill sebelum posting
+bill.action_post()
+print(bill.state, line.qty_invoiced, po.invoice_status)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan)</p>
+<pre class="output"><code>done 10.0 10.0 to invoice
+in_invoice draft True
+posted 10.0 invoiced</code></pre>
+<p><code>button_validate</code> menyelesaikan receipt (lesson 0028); <code>qty_received</code> naik ke 10, sehingga PO <code>to invoice</code>. <code>action_create_invoice</code> membuat bill <code>in_invoice</code> berstatus draft (di UI ia mengembalikan action untuk membuka bill; di shell hasil itu diabaikan dan bill diambil dari <code>invoice_ids</code>). Baris bill terhubung ke baris PO lewat <code>purchase_line_id</code>. Tanpa baris <code>invoice_date</code>, <code>action_post</code> akan menolak bill ini; <code>fields.Date.today()</code> diimpor dari <code>odoo.fields</code> (lesson 0004).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L111-L117">[29]</a></sup> Sesudah posting, <code>qty_invoiced</code> = 10 dan PO <code>invoiced</code>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/control_bills.rst">Dokumentasi Odoo 19.0, Purchase: Control policies</a>, lalu baca <code>button_confirm</code> dan <code>action_create_invoice</code> di <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py">purchase_order.py</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0028-inventory-picking-dan-move.html">lesson 0028</a>: apa yang sebenarnya terjadi di dalam picking, move, dan quant.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Alur bisnis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a> · Peta: <a href="../reference/titik-override.html">titik override</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/rfq.rst#L2-L264">[1] Odoo 19.0 docs: Purchase, Requests for quotation</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L105-L116">[2] Odoo 19.0 source: purchase_order.py, state dan locked</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/res_company.py#L16-L20">[3] Odoo 19.0 source: purchase res_company.py, po_double_validation</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/product.py#L14-L24">[4] Odoo 19.0 source: purchase product.py, purchase_method</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/control_bills.rst#L2-L97">[5] Odoo 19.0 docs: Purchase, Control policies dan 3-way matching</a> ·
+  <a href="https://github.com/odoo/odoo/blob/18.0/addons/purchase/models/purchase_order.py#L99-L106">[6] Odoo 18.0 source: purchase_order.py, state dengan done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order_line.py#L421-L470">[7] Odoo 19.0 source: purchase_order_line.py, _compute_price_unit_and_date_planned_and_name</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L621-L645">[8] Odoo 19.0 source: purchase_order.py, button_approve dan button_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L676-L700">[9] Odoo 19.0 source: purchase_order.py, _prepare_supplier_info dan _add_supplier_to_product</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L1258-L1268">[10] Odoo 19.0 source: purchase_order.py, _approval_allowed</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order.py#L179-L182">[11] Odoo 19.0 source: purchase_stock purchase_order.py, button_approve</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/__manifest__.py#L10-L36">[12] Odoo 19.0 source: purchase_stock __manifest__.py, depends dan auto_install</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order.py#L360-L413">[13] Odoo 19.0 source: purchase_stock purchase_order.py, _prepare_picking dan _create_picking</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order_line.py#L206-L238">[14] Odoo 19.0 source: purchase_stock purchase_order_line.py, _prepare_stock_moves</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order_line.py#L364-L371">[15] Odoo 19.0 source: purchase_stock purchase_order_line.py, _create_stock_moves</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_move.py#L12-L16">[16] Odoo 19.0 source: purchase_stock stock_move.py, purchase_line_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/purchase_order_line.py#L25-L60">[17] Odoo 19.0 source: purchase_stock purchase_order_line.py, qty_received_method stock_moves</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_rule.py#L59-L166">[18] Odoo 19.0 source: purchase_stock stock_rule.py, _run_buy</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order_line.py#L172-L185">[19] Odoo 19.0 source: purchase_order_line.py, _compute_qty_invoiced</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L127-L131">[20] Odoo 19.0 source: purchase_order.py, invoice_status</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L766-L840">[21] Odoo 19.0 source: purchase_order.py, action_create_invoice</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order.py#L931-L952">[22] Odoo 19.0 source: purchase_order.py, _prepare_invoice</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/purchase_order_line.py#L630-L673">[23] Odoo 19.0 source: purchase_order_line.py, _prepare_account_move_line</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase/models/account_invoice.py#L530-L535">[24] Odoo 19.0 source: purchase account_invoice.py, account.move.line.purchase_line_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_rule.py#L326-L357">[25] Odoo 19.0 source: purchase_stock stock_rule.py, _prepare_purchase_order</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5685-L5698">[26] Odoo 19.0 source: account_move.py, _post (invoice_date)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/res_partner_demo.xml#L44-L45">[27] Odoo 19.0 source: base res_partner_demo.xml, Wood Corner</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/product/data/product_demo.xml#L263-L268">[28] Odoo 19.0 source: product_demo.xml, Storage Box</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/fields_temporal.py#L111-L117">[29] Odoo 19.0 source: fields_temporal.py, Date.today</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0026-quote-to-cash.html" rel="prev">← 0026 · Quote-to-cash: dari quotation sampai invoice</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0028-inventory-picking-dan-move.html" rel="next">0028 · Inventory: lokasi, gudang, picking, stock.move, reordering rule, route →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0027.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

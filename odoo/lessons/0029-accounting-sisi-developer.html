@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0029 · Accounting dari sisi developer: account.move, journal, pajak, payment, rekonsiliasi</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0029 · Odoo · Modul Alur bisnis · ±20 menit + lab baca</div>
+  <h1>Accounting dari sisi developer: account.move, journal, pajak, payment, rekonsiliasi</h1>
+  <p class="subtitle">Invoice dari lesson 0026 dan bill dari lesson 0027 berakhir di model yang sama dengan jurnal umum: <code>account.move</code>. Anda tidak perlu menjadi akuntan untuk mengkustomisasinya, tetapi Anda perlu tahu aturan yang dijaga Odoo: debit sama dengan kredit, baris pajak dan piutang dibuat otomatis, dan "lunas" adalah hasil rekonsiliasi, bukan field yang ditulis.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menjelaskan <code>account.move</code> dan <code>account.move.line</code> (<code>move_type</code>, <code>state</code>, <code>journal_id</code>, <code>debit</code>/<code>credit</code>/<code>balance</code>, <code>display_type</code>), membaca baris yang dihasilkan pajak, menelusuri posting, payment, dan rekonsiliasi sampai <code>payment_state</code>, dan memilih titik override yang aman.
+</div>
+
+<p>Sebelumnya, di <a href="0028-inventory-picking-dan-move.html">lesson 0028</a>: picking, move, quant, rule, dan reordering rule. Peta method modul ini: <a href="../reference/titik-override.html">reference titik override</a>.</p>
+
+<h2>1. Alur sisi pengguna</h2>
+<p>Bagi pengguna, alurnya: invoice (atau bill) dibuat sebagai <em>draft</em>, di-<em>Confirm</em> (posting) sehingga mendapat nomor, lalu <em>Register Payment</em> mencatat pembayaran. Invoice yang sudah dibayar penuh berstatus <em>Paid</em>. Bank statement kemudian dicocokkan dengan pembayaran di layar rekonsiliasi bank.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/payments.rst#L95-L162">[1]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/bank/reconciliation.rst#L2-L148">[2]</a></sup></p>
+<div class="flow">
+  <span class="box">Draft<br><code>state='draft'</code></span><span class="arrow">→</span>
+  <span class="box">Posted<br><code>action_post</code></span><span class="arrow">→</span>
+  <span class="box">Payment<br><code>account.payment</code></span><span class="arrow">→</span>
+  <span class="box">Rekonsiliasi<br><code>reconcile</code></span><span class="arrow">→</span>
+  <span class="box">Paid<br><code>payment_state</code></span>
+</div>
+<p>Satu model untuk semua dokumen akuntansi. <code>move_type</code> membedakannya: <code>entry</code> (journal entry biasa), <code>out_invoice</code>, <code>out_refund</code>, <code>in_invoice</code> (vendor bill), <code>in_refund</code>, <code>out_receipt</code>, <code>in_receipt</code>. <code>state</code> hanya <code>draft</code>, <code>posted</code>, <code>cancel</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L130-L160">[3]</a></sup> Setiap move masuk satu <code>journal_id</code> (<code>account.journal</code>) yang <code>type</code>-nya <code>sale</code>, <code>purchase</code>, <code>cash</code>, <code>bank</code>, <code>credit</code>, atau <code>general</code>; journal menentukan penomoran dan akun default.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L162-L182">[4]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_journal.py#L106-L113">[5]</a></sup></p>
+
+<h2>2. Model dan method di balik layar</h2>
+<p><strong>Baris jurnal.</strong> Setiap <code>account.move.line</code> punya <code>account_id</code>, <code>debit</code>, <code>credit</code>, dan <code>balance</code> (= debit − kredit).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L95-L130">[6]</a></sup> Akuntansi berpasangan berarti jumlah <code>balance</code> satu move harus nol; Odoo memeriksanya di <code>_check_balanced</code> setiap kali move dibuat atau diubah, dan menolak dengan "The entry is not balanced.".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L2824-L2840">[7]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/get_started/cheat_sheet.rst#L429-L460">[8]</a></sup></p>
+<p><strong>Baris yang dibuat otomatis.</strong> <code>invoice_line_ids</code> hanyalah subset <code>line_ids</code> (baris produk, section, note). Saat baris produk diubah, <code>_sync_dynamic_lines</code> membuat ulang baris lain: baris pajak dan baris piutang/utang (<code>payment_term</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L366-L372">[9]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L3807-L3915">[10]</a></sup> Jenis baris dibedakan <code>display_type</code>: <code>'product'</code>, <code>'tax'</code>, <code>'payment_term'</code>, <code>'rounding'</code>, <code>'line_section'</code>, <code>'line_note'</code>, dan beberapa lainnya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L334-L350">[11]</a></sup> Untuk invoice penjualan Rp 300 + pajak 11%, barisnya kira-kira:</p>
+<pre><code>display_type   akun                     debit    credit
+product        Pendapatan (income)          0       300
+tax            PPN keluaran (liability)     0        33
+payment_term   Piutang (receivable)       333         0
+                                         -----    ------
+                                          333       333   → balance total 0</code></pre>
+<p><strong>Pajak.</strong> Baris produk menyimpan pajak yang dikenakan di <code>tax_ids</code>; baris pajak menunjuk pajaknya lewat <code>tax_line_id</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L196-L228">[12]</a></sup> <code>account.tax</code> punya <code>amount_type</code> (<code>percent</code>, <code>fixed</code>, <code>division</code>, <code>group</code>) dan <code>price_include</code>, yang di 19.0 compute dari setting company dan override per pajak.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_tax.py#L83-L144">[13]</a></sup> Perhitungan dilakukan per "base line" (<code>_prepare_base_line_for_taxes_computation</code>, <code>_add_tax_details_in_base_line</code>); <code>compute_all</code> masih ada untuk menghitung pajak satu harga.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_tax.py#L1616-L1836">[14]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_tax.py#L5030-L5045">[15]</a></sup> Jangan menghitung pajak sendiri di addon; ubah konfigurasi pajak atau nilai base line.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/taxes.rst">[16]</a></sup></p>
+<p><strong>Posting.</strong> Tombol <em>Confirm</em> memanggil <code>action_post</code>, yang memanggil <code>_post(soft=False)</code>. <code>_post</code> menolak user tanpa group <code>account.group_account_invoice</code> (kecuali superuser), memeriksa kelengkapan (mis. partner untuk invoice, tanggal untuk bill), memberi nomor, lalu menulis <code>state='posted'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6244-L6266">[17]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5614-L5861">[18]</a></sup> Kembali ke draft lewat <code>button_draft</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6333-L6349">[19]</a></sup></p>
+<p><strong>Payment dan rekonsiliasi.</strong> <em>Register Payment</em> membuka wizard <code>account.payment.register</code>. <code>_create_payments</code> membuat <code>account.payment</code>, mem-posting-nya, lalu <code>_reconcile_payments</code> memanggil <code>reconcile()</code> pada baris piutang invoice dan baris lawan di journal entry payment.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/wizard/account_payment_register.py#L1189-L1303">[20]</a></sup> Status payment 19.0: <code>draft</code>, <code>in_process</code>, <code>paid</code>, <code>canceled</code>, <code>rejected</code>; journal entry payment dibuat <code>_generate_journal_entry</code> saat status menjadi <code>in_process</code>/<code>paid</code>, dan hanya kalau payment punya akun outstanding.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L36-L48">[21]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L950-L954">[22]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L1073-L1084">[23]</a></sup> <code>reconcile()</code> (lewat <code>_reconcile_plan</code>) membuat <code>account.partial.reconcile</code> antara baris debit dan kredit; kalau sisa semua baris nol, dibuat <code>account.full.reconcile</code> dan <code>full_reconcile_id</code> terisi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L2847-L2870">[24]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L3192-L3194">[25]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_full_reconcile.py#L5-L10">[26]</a></sup> Sisa yang belum terbayar ada di <code>amount_residual</code> baris dan invoice.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L247-L278">[27]</a></sup></p>
+<p><code>payment_state</code> invoice adalah compute tersimpan dari rekonsiliasi itu: <code>not_paid</code>, <code>partial</code>, <code>in_payment</code>, <code>paid</code>, <code>reversed</code>, dan lainnya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L49-L57">[28]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L1250-L1343">[29]</a></sup> Kalau sisa invoice nol dan pembayarannya belum dicocokkan dengan bank statement, statusnya diambil dari <code>_get_invoice_in_payment_state</code>. Di Community method itu mengembalikan <code>'paid'</code>; komentarnya menjelaskan bahwa modul accountant meng-override-nya agar status <code>in_payment</code> muncul.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L7432-L7436">[30]</a></sup></p>
+
+<h2>3. Titik yang biasa di-override</h2>
+<ul>
+  <li><strong>Sesudah posting:</strong> <code>_post</code> (bukan <code>action_post</code>), karena posting juga dipanggil dari payment, auto-post, dan kode lain. Ambil hasil <code>super()</code>: method itu mengembalikan move yang benar-benar di-posting.</li>
+  <li><strong>Validasi sebelum posting:</strong> <code>_post</code> sebelum <code>super()</code>, dengan <code>UserError</code>.</li>
+  <li><strong>Isi invoice dari dokumen lain:</strong> lebih aman di sumbernya (<code>_prepare_invoice</code> sale/purchase, lesson 0026–0027) daripada mengubah baris sesudah invoice dibuat.</li>
+  <li><strong>Payment:</strong> <code>_create_payment_vals_from_wizard</code> dan <code>_create_payments</code> di wizard, atau <code>_prepare_move_line_default_vals</code> di <code>account.payment</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L394-L418">[31]</a></sup></li>
+  <li><strong>Status pembayaran:</strong> <code>_get_invoice_in_payment_state</code>, seperti modul accountant.</li>
+</ul>
+<pre><code>class AccountMove(models.Model):
+    _inherit = 'account.move'
+
+    def _post(self, soft=True):
+        for move in self.filtered(lambda m: m.move_type == 'out_invoice'):
+            if move.amount_total &gt; 100_000_000 and not move.ref:
+                raise UserError(_("Invoice besar wajib punya referensi PO."))
+        return super()._post(soft=soft)</code></pre>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> addon lama CV Sinar Teknik menandai invoice lunas dengan <code>invoice.write({'payment_state': 'paid'})</code> setelah menerima notifikasi dari payment gateway. Statusnya kembali ke <em>Not Paid</em> begitu baris invoice dihitung ulang, dan laporan umur piutang tetap menampilkan invoice itu, karena <code>payment_state</code> adalah compute tersimpan dari rekonsiliasi dan piutangnya masih bersisa.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L1250-L1343">[29]</a></sup> Cara yang benar: buat <code>account.payment</code> (atau pakai wizard <code>account.payment.register</code>) dan biarkan rekonsiliasi yang mengubah status.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Move, baris, journal, pajak</h2>
+  <div class="quiz" data-bank-lesson="0029" data-bank-topic="flow-account-move" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Payment dan rekonsiliasi</h2>
+  <div class="quiz" data-bank-lesson="0029" data-bank-topic="flow-account-payment" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: catat siapa yang mem-posting invoice</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0034.</p>
+  <blockquote>"Tulis kode: setiap kali customer invoice di-posting dari mana pun (tombol, payment, kode lain), isi field kustom <code>x_posted_by</code> (Many2one ke <code>res.users</code>) dengan user saat ini. Di mana dan bagaimana?" (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class AccountMove(models.Model):
+    _inherit = 'account.move'
+
+    x_posted_by = fields.Many2one('res.users', readonly=True, copy=False)
+
+    def _post(self, soft=True):
+        posted = super()._post(soft=soft)
+        posted.filtered(lambda m: m.move_type == 'out_invoice').write({
+            'x_posted_by': self.env.user.id,
+        })
+        return posted</code></pre>
+    <p>"Titiknya <code>_post</code>, bukan <code>action_post</code>, karena <code>action_post</code> hanya jalur tombol, sedangkan payment dan auto-post memanggil <code>_post</code> langsung. Saya panggil <code>super()</code> dulu dan memakai nilai kembaliannya: dengan <code>soft=True</code>, move bertanggal masa depan dijadwalkan, tidak di-posting, jadi tidak semua <code>self</code> ikut. Hanya customer invoice yang ditandai, nilainya dari <code>self.env.user</code>, dan field-nya <code>copy=False</code> supaya duplikat tidak membawa nama pem-posting lama."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>titiknya <code>_post</code>, bukan <code>action_post</code>?</li>
+      <li><code>_post</code> dipanggil juga dari jalur selain tombol?</li>
+      <li>memanggil <code>super()</code> dan memakai move yang dikembalikan?</li>
+      <li><code>soft=True</code> bisa menunda posting move bertanggal masa depan?</li>
+      <li>filter <code>move_type == 'out_invoice'</code>?</li>
+      <li>field <code>copy=False</code>, nilai dari <code>self.env.user</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Dari Register Payment ke Paid</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan record apa saja yang lahir dan berubah sejak staf menekan Register Payment pada invoice yang sudah posted sampai invoice berstatus Paid." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Tombol membuka wizard <code>account.payment.register</code>. <code>_create_payments</code> membuat <code>account.payment</code> dan mem-posting-nya; saat statusnya <code>in_process</code>, payment mendapat journal entry sendiri: baris akun outstanding dan baris piutang. <code>_reconcile_payments</code> memanggil <code>reconcile()</code> pada baris piutang invoice dan baris piutang payment, yang membuat <code>account.partial.reconcile</code>, dan karena sisanya nol, <code>account.full.reconcile</code>. <code>amount_residual</code> invoice menjadi nol, dan compute <code>payment_state</code> memberi <code>in_payment</code> atau, di Community lewat <code>_get_invoice_in_payment_state</code>, langsung <code>paid</code>. Tidak ada yang menulis <code>payment_state</code> langsung."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>wizard <code>account.payment.register</code> → <code>_create_payments</code>?</li>
+      <li><code>account.payment</code> dengan journal entry sendiri?</li>
+      <li><code>reconcile()</code> pada baris piutang invoice dan payment?</li>
+      <li><code>account.partial.reconcile</code> lalu <code>account.full.reconcile</code>?</li>
+      <li><code>amount_residual</code> nol?</li>
+      <li><code>payment_state</code> compute, <code>in_payment</code> vs <code>paid</code> (Community)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Invoice, payment, dan rekonsiliasi di <code>odoo shell</code></h2>
+<p>Skrip lengkap: <a href="../lab/alur-bisnis/0029_accounting.py">alur-bisnis/0029_accounting.py</a>, di database demo yang sama (<a href="../lab/alur-bisnis/README.md">README</a>). Akun dan pajak yang muncul bergantung pada chart of accounts yang terpasang di database Anda, jadi nama akun di bawah hanya ilustrasi.</p>
+<pre><code>inv = env['account.move'].create({
+    'move_type': 'out_invoice',
+    'partner_id': partner.id,
+    'invoice_line_ids': [Command.create({'product_id': box.id, 'quantity': 3, 'price_unit': 100.0})],
+})
+print(inv.journal_id.type, inv.state, inv.amount_untaxed, inv.amount_tax, inv.amount_total)
+for aml in inv.line_ids:
+    print(aml.display_type, aml.account_id.account_type, aml.debit, aml.credit, aml.tax_ids.mapped('name'))
+print(sum(inv.line_ids.mapped('balance')))</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Pajak 15% hanya contoh, tergantung chart of accounts)</p>
+<pre class="output"><code>sale draft 300.0 45.0 345.0
+product income 0.0 300.0 ['15%']
+tax liability_current 0.0 45.0 []
+payment_term asset_receivable 345.0 0.0 []
+0.0</code></pre>
+<p><code>partner</code> dan <code>box</code> diambil dengan <code>env.ref</code> seperti lab 0026. <code>create</code> dengan <code>move_type</code> <code>out_invoice</code> memilih journal ber-<code>type</code> <code>sale</code>. Hanya satu baris produk yang ditulis, tetapi <code>line_ids</code> berisi tiga: baris pajak dan piutang dibuat <code>_sync_dynamic_lines</code>. <code>mapped('balance')</code> lalu <code>sum</code> membuktikan move seimbang.</p>
+<pre><code>inv.action_post()
+print(inv.name, inv.state, inv.payment_state, inv.amount_residual)
+wizard = env['account.payment.register'].with_context(active_model='account.move', active_ids=inv.ids).create({})
+payment = wizard._create_payments()
+print(payment.payment_type, payment.amount, payment.state)
+receivable = inv.line_ids.filtered(lambda aml: aml.display_type == 'payment_term')
+print(receivable.reconciled, receivable.amount_residual, bool(receivable.full_reconcile_id))
+print(inv.payment_state, inv.amount_residual)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Status payment bergantung pada akun outstanding journal bank)</p>
+<pre class="output"><code>INV/2026/00010 posted not_paid 345.0
+inbound 345.0 paid
+True 0.0 True
+paid 0.0</code></pre>
+<p><code>action_post</code> memberi nomor; shell berjalan sebagai superuser, jadi pemeriksaan group di <code>_post</code> lolos. Wizard dibuat dengan <code>with_context(active_model=..., active_ids=...)</code> (lesson 0016): <code>default_get</code> wizard membaca baris yang akan dibayar dari context itu, baik <code>active_model</code> <code>'account.move'</code> maupun <code>'account.move.line'</code>; tombol Register Payment mengirim bentuk kedua.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/wizard/account_payment_register.py#L936-L960">[32]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L1390-L1410">[33]</a></sup> <code>_create_payments</code> mengembalikan payment <code>inbound</code>, membuat journal entry-nya, dan me-rekonsiliasi; <code>filtered</code> mengambil baris piutang invoice, yang kini <code>reconciled</code> dengan sisa nol. Payment ikut <code>paid</code> begitu semua invoice yang direkonsiliasinya <code>paid</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L455-L471">[34]</a></sup> <code>payment_state</code> invoice <code>paid</code> karena di Community <code>_get_invoice_in_payment_state</code> tidak memakai <code>in_payment</code>.</p>
+<pre><code>try:
+    env['account.move'].create({'move_type': 'entry', 'line_ids': [
+        Command.create({'account_id': receivable.account_id.id, 'partner_id': partner.id, 'debit': 10.0}),
+    ]})
+except Exception as e:
+    print(type(e).__name__, e)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; teks pesan disalin dari <code>_check_balanced</code> 19.0)</p>
+<pre class="output"><code>UserError The entry is not balanced.</code></pre>
+<p>Journal entry dengan satu baris debit tanpa kredit ditolak oleh <code>_check_balanced</code> saat <code>create</code>, sebelum apa pun tersimpan.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/get_started/cheat_sheet.rst">Dokumentasi Odoo 19.0, Accounting cheat sheet</a>, bagian "Journal entries" dan "Reconciliation". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, lesson 0030 (modul Kustomisasi app standar, segera): menambah field ke model standar dengan <code>_inherit</code>, langkah pertama menulis override yang dipetakan di modul ini.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Alur bisnis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a> · Peta: <a href="../reference/titik-override.html">titik override</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/payments.rst#L95-L162">[1] Odoo 19.0 docs: Accounting, Registering payments from an invoice or bill</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/bank/reconciliation.rst#L2-L148">[2] Odoo 19.0 docs: Accounting, Bank reconciliation</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L130-L160">[3] Odoo 19.0 source: account_move.py, state dan move_type</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L162-L182">[4] Odoo 19.0 source: account_move.py, journal_id dan line_ids</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_journal.py#L106-L113">[5] Odoo 19.0 source: account_journal.py, type</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L95-L130">[6] Odoo 19.0 source: account_move_line.py, account_id, debit, credit, balance</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L2824-L2840">[7] Odoo 19.0 source: account_move.py, _check_balanced</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/get_started/cheat_sheet.rst#L429-L460">[8] Odoo 19.0 docs: Accounting cheat sheet, Journal entries</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L366-L372">[9] Odoo 19.0 source: account_move.py, invoice_line_ids</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L3807-L3915">[10] Odoo 19.0 source: account_move.py, _sync_dynamic_lines</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L334-L350">[11] Odoo 19.0 source: account_move_line.py, display_type</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L196-L228">[12] Odoo 19.0 source: account_move_line.py, tax_ids dan tax_line_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_tax.py#L83-L144">[13] Odoo 19.0 source: account_tax.py, amount_type dan price_include</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_tax.py#L1616-L1836">[14] Odoo 19.0 source: account_tax.py, base line dan tax details</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_tax.py#L5030-L5045">[15] Odoo 19.0 source: account_tax.py, compute_all</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/finance/accounting/taxes.rst">[16] Odoo 19.0 docs: Accounting, Taxes</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6244-L6266">[17] Odoo 19.0 source: account_move.py, action_post</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L5614-L5861">[18] Odoo 19.0 source: account_move.py, _post</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L6333-L6349">[19] Odoo 19.0 source: account_move.py, button_draft</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/wizard/account_payment_register.py#L1189-L1303">[20] Odoo 19.0 source: account_payment_register.py, _reconcile_payments dan _create_payments</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L36-L48">[21] Odoo 19.0 source: account_payment.py, state</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L950-L954">[22] Odoo 19.0 source: account_payment.py, write membuat journal entry</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L1073-L1084">[23] Odoo 19.0 source: account_payment.py, _generate_journal_entry</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L2847-L2870">[24] Odoo 19.0 source: account_move_line.py, _reconcile_plan</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L3192-L3194">[25] Odoo 19.0 source: account_move_line.py, reconcile</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_full_reconcile.py#L5-L10">[26] Odoo 19.0 source: account_full_reconcile.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L247-L278">[27] Odoo 19.0 source: account_move_line.py, amount_residual, reconciled, full_reconcile_id, matched_*</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L49-L57">[28] Odoo 19.0 source: account_move.py, PAYMENT_STATE_SELECTION</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L1250-L1343">[29] Odoo 19.0 source: account_move.py, _compute_payment_state</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py#L7432-L7436">[30] Odoo 19.0 source: account_move.py, _get_invoice_in_payment_state</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L394-L418">[31] Odoo 19.0 source: account_payment.py, _prepare_move_line_default_vals</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/wizard/account_payment_register.py#L936-L960">[32] Odoo 19.0 source: account_payment_register.py, default_get</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move_line.py#L1390-L1410">[33] Odoo 19.0 source: account_move_line.py, action_register_payment</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py#L455-L471">[34] Odoo 19.0 source: account_payment.py, _compute_state</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0028-inventory-picking-dan-move.html" rel="prev">← 0028 · Inventory: lokasi, gudang, picking, stock.move, reordering rule, route</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0030 · _inherit menambah field ke model standar, _inherits delegasi (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0029.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

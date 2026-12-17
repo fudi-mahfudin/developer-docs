@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0026 · Quote-to-cash: dari quotation sampai invoice</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0026 · Odoo · Modul Alur bisnis · ±20 menit + lab baca</div>
+  <h1>Quote-to-cash: dari quotation sampai invoice</h1>
+  <p class="subtitle">Hampir setiap permintaan klien Odoo menyentuh alur penjualan: "nomor PO pelanggan harus ikut ke invoice", "pesanan di atas plafon jangan bisa dikonfirmasi". Sebelum mengubahnya (modul 8), Anda perlu tahu tombol mana memanggil method apa, record apa yang lahir di tiap langkah, dan method mana yang memang disediakan untuk di-override.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menelusuri alur quotation → sales order → delivery → invoice dari tombol di UI sampai method di <code>sale.order</code>, menjelaskan kapan sebuah baris siap ditagih (<code>invoice_policy</code>, <code>qty_to_invoice</code>, <code>invoice_status</code>), dan memilih titik override yang tepat (<code>_action_confirm</code>, <code>_prepare_invoice</code>, <code>_prepare_invoice_line</code>).
+</div>
+
+<p>Sebelumnya, di <a href="0025-review-logic-view.html">Review 3 (0025)</a>: modul Logic ORM dan View &amp; UI. Modul ini berbeda dari modul sebelumnya: Anda tidak menulis addon, tetapi membaca app standar. Peta method yang dibahas di modul ini dikumpulkan di <a href="../reference/titik-override.html">reference titik override</a>.</p>
+
+<h2>1. Alur sisi pengguna</h2>
+<p>Di app Sales, staf membuat <strong>quotation</strong>, mengirimnya ke pelanggan, lalu menekan <em>Confirm</em> sehingga quotation menjadi <strong>sales order</strong>. Kalau Inventory terpasang, konfirmasi itu langsung melahirkan <strong>delivery order</strong>. Setelah barang dikirim (atau langsung, tergantung kebijakan), staf menekan <em>Create Invoice</em>, dan bagian Accounting mem-posting invoice-nya.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/sales/sales/sales_quotations/create_quotations.rst#L6-L130">[1]</a></sup></p>
+<div class="flow">
+  <span class="box">Quotation<br><code>draft</code></span><span class="arrow">→</span>
+  <span class="box">Terkirim<br><code>sent</code></span><span class="arrow">→</span>
+  <span class="box">Sales order<br><code>sale</code></span><span class="arrow">→</span>
+  <span class="box">Delivery<br><code>stock.picking</code></span><span class="arrow">→</span>
+  <span class="box">Invoice<br><code>account.move</code></span><span class="arrow">→</span>
+  <span class="box">Payment<br>(lesson 0029)</span>
+</div>
+<p>Status <code>sale.order</code> di 19.0 hanya empat: <code>'draft'</code> (Quotation), <code>'sent'</code> (Quotation Sent), <code>'sale'</code> (Sales Order), dan <code>'cancel'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L26-L31">[2]</a></sup> Pesanan yang "dikunci" bukan status tersendiri, melainkan field Boolean <code>locked</code> di samping <code>state</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L71-L80">[3]</a></sup></p>
+<p>Kapan sebuah baris boleh ditagih ditentukan <strong>invoicing policy</strong> produk (<code>invoice_policy</code>): <em>Ordered quantities</em> (<code>order</code>) menagih jumlah yang dipesan begitu pesanan dikonfirmasi, <em>Delivered quantities</em> (<code>delivery</code>) hanya menagih yang sudah dikirim.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/sales/sales/invoicing/invoicing_policy.rst#L7-L139">[4]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/product_template.py#L35-L47">[5]</a></sup> Tombol <em>Create Invoice</em> membuka wizard <code>sale.advance.payment.inv</code> (pilihan invoice biasa atau down payment), yang akhirnya memanggil <code>sale_orders._create_invoices(...)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance.py#L121-L141">[6]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 16:</strong> <code>sale.order.state</code> masih punya <code>('done', "Locked")</code>. Kode lama yang memeriksa <code>state == 'done'</code> atau <code>state in ('sale', 'done')</code> harus diubah ke <code>state == 'sale'</code> plus <code>locked</code> saat porting ke 19.0.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/16.0/addons/sale/models/sale_order.py#L74-L81">[7]</a></sup>
+</aside>
+
+<h2>2. Model dan method di balik layar</h2>
+<p>Dua model utama: <code>sale.order</code> (header) dan <code>sale.order.line</code> (baris, <code>order_id</code> required dengan <code>ondelete='cascade'</code>, lesson 0010). Tombol <em>Confirm</em> memanggil <code>action_confirm</code>. Inilah isinya, dipangkas:<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1181-L1250">[8]</a></sup></p>
+<pre><code>def action_confirm(self):
+    for order in self:
+        error_msg = order._confirmation_error_message()
+        if error_msg:
+            raise UserError(error_msg)
+    self.order_line._validate_analytic_distribution()
+    self.write(self._prepare_confirmation_values())   # state='sale', date_order=now
+    context = self.env.context.copy()
+    context.pop('default_name', None)
+    self.with_context(context)._action_confirm()
+    self.filtered(lambda so: so._should_be_locked()).action_lock()
+    if self.env.context.get('send_email'):
+        self._send_order_confirmation_mail()
+    return True
+
+def _action_confirm(self):
+    """ ... This method should be extended when the confirmation should generated
+        other documents. In this method, the SO are in 'sale' state (not yet 'done'). """</code></pre>
+<p>Urutannya penting. <code>_confirmation_error_message</code> menolak pesanan yang bukan <code>draft</code>/<code>sent</code> atau punya baris tanpa produk. <code>_prepare_confirmation_values</code> mengembalikan dict <code>{'state': 'sale', 'date_order': ...}</code>, jadi tanggal order diganti dengan waktu konfirmasi. Baru sesudah status tersimpan, <code>_action_confirm</code> dipanggil. Di addon <code>sale</code> method itu kosong; ia sengaja disediakan sebagai hook untuk addon lain.</p>
+<p>Addon penghubung <code>sale_stock</code> (terpasang otomatis kalau <code>sale</code> dan stok terpasang) meng-override hook itu dengan satu baris: <code>self.order_line._action_launch_stock_rule()</code> sebelum <code>super()</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order.py#L224-L226">[9]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/__manifest__.py#L22-L47">[10]</a></sup> Method baris itu membuat satu <em>procurement</em> per baris produk fisik (<code>type == 'consu'</code>) berisi produk, jumlah, lokasi tujuan, dan nilai dari <code>_prepare_procurement_values</code>, lalu menyerahkan semuanya ke <code>env['stock.rule'].run(procurements)</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L384-L420">[11]</a></sup> Rule stok memilih rute dan membuat <code>stock.move</code> di dalam picking (lesson 0028). Nilai procurement memuat <code>'sale_line_id'</code>, sehingga setiap move menyimpan baris asalnya di field <code>sale_line_id</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L287-L314">[12]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L15-L17">[13]</a></sup></p>
+<p>Tautan balik itu dipakai untuk menghitung <code>qty_delivered</code>: dengan <code>sale_stock</code>, <code>qty_delivered_method</code> baris produk fisik menjadi <code>'stock_move'</code>, artinya jumlah terkirim dihitung dari move yang sudah <em>done</em>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L184-L196">[14]</a></sup> Dari situ <code>qty_to_invoice</code> dihitung: policy <code>order</code> → <code>product_uom_qty - qty_invoiced</code>, policy <code>delivery</code> → <code>qty_delivered - qty_invoiced</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L1056-L1087">[15]</a></sup> <code>invoice_status</code> baris dan header diturunkan darinya: <code>'no'</code> (Nothing to Invoice), <code>'to invoice'</code>, <code>'invoiced'</code>, atau <code>'upselling'</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L19-L24">[16]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L1089-L1118">[17]</a></sup></p>
+<div class="flow">
+  <span class="box"><code>_create_invoices</code></span><span class="arrow">→</span>
+  <span class="box"><code>_get_invoiceable_lines</code></span><span class="arrow">→</span>
+  <span class="box"><code>_prepare_invoice</code></span><span class="arrow">→</span>
+  <span class="box"><code>_prepare_invoice_line</code><br>per baris</span><span class="arrow">→</span>
+  <span class="box"><code>_create_account_invoices</code></span>
+</div>
+<p><code>_create_invoices</code> mengikuti diagram di atas. Ia memeriksa hak membuat <code>account.move</code> (kalau tidak ada, cukup hak tulis atas pesanan), mengambil baris yang bisa ditagih lewat <code>_get_invoiceable_lines</code>, membangun dict header dengan <code>_prepare_invoice</code> (<code>'move_type': 'out_invoice'</code>, <code>ref</code>, mata uang, partner), lalu menambahkan <code>Command.create(...)</code> per baris dari <code>_prepare_invoice_lines_vals_list</code>, yang memanggil <code>_prepare_invoice_line</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1570-L1715">[18]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1431-L1471">[19]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L1544-L1601">[20]</a></sup> Kalau tidak ada baris yang bisa ditagih, ia melempar <code>UserError</code>. Pembuatan akhirnya terjadi di <code>_create_account_invoices</code>, dengan <code>sudo()</code>: komentarnya menjelaskan bahwa salesperson harus bisa membuat invoice dari pesanan tanpa hak billing, tetapi tidak boleh membuat invoice dari nol.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1564-L1568">[21]</a></sup> Ini contoh resmi pola lesson 0024: periksa dulu, baru <code>sudo()</code> di satu titik sempit.</p>
+
+<h2>3. Titik yang biasa di-override</h2>
+<p>Odoo tidak punya daftar resmi "method yang boleh di-override". Petunjuk terbaiknya ada di source: docstring yang menyebut <em>should be extended</em> atau <em>may be overridden</em>, dan method kecil <code>_prepare_*</code> yang hanya mengembalikan dict. Untuk alur ini:</p>
+<ul>
+  <li><strong>Validasi sebelum konfirmasi:</strong> override <code>_confirmation_error_message</code> (kembalikan pesan, jangan <code>raise</code>), atau <code>action_confirm</code> dengan pemeriksaan sebelum <code>super()</code>.</li>
+  <li><strong>Dokumen tambahan saat konfirmasi:</strong> <code>_action_confirm</code>, seperti yang dilakukan <code>sale_stock</code>. Statusnya sudah <code>'sale'</code> di titik ini.</li>
+  <li><strong>Nilai procurement atau move:</strong> <code>_prepare_procurement_values</code> di <code>sale.order.line</code> (addon <code>sale_stock</code>).</li>
+  <li><strong>Isi invoice:</strong> <code>_prepare_invoice</code> (docstring-nya: "This method may be overridden to implement custom invoice generation (making sure to call super() to establish a clean extension chain)") dan <code>_prepare_invoice_line</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1431-L1471">[19]</a></sup> Cara invoice dikelompokkan: <code>_get_invoice_grouping_keys</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1501-L1517">[22]</a></sup></li>
+  <li><strong>Sesudah invoice dibuat:</strong> <code>_create_account_invoices</code> ("Small method to allow overriding the behavior right after an invoice is created").</li>
+</ul>
+<pre><code>class SaleOrder(models.Model):
+    _inherit = 'sale.order'
+
+    def _prepare_invoice(self):
+        vals = super()._prepare_invoice()
+        vals['ref'] = self.client_order_ref or vals.get('ref')
+        return vals</code></pre>
+<p>Polanya selalu sama: panggil <code>super()</code>, ubah dict yang dikembalikan, kembalikan lagi. Jangan menyusun dict baru dari nol, karena addon lain (pembayaran online, fiscal position, analitik) juga menambahkan kuncinya lewat <code>super()</code>. Cara menulis override di addon sendiri (<code>_inherit</code>, urutan <code>depends</code>) dibahas modul 8.</p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> staf CV Sinar Teknik melapor tombol <em>Create Invoice</em> "rusak": wizard menolak dengan pesan tidak ada yang bisa ditagih, padahal pesanan sudah dikonfirmasi. Penyebabnya bukan bug. Produk itu ber-policy <code>delivery</code> dan delivery belum divalidasi, jadi <code>qty_to_invoice</code> = <code>qty_delivered - qty_invoiced</code> = 0.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L1056-L1087">[15]</a></sup> Data demo <code>sale</code> sendiri memberi Storage Box policy <code>delivery</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/product_demo.xml#L80-L82">[23]</a></sup> Sebelum menulis kode, periksa <code>invoice_policy</code> produk, <code>qty_delivered</code>, dan <code>invoice_status</code> baris di <code>odoo shell</code>, seperti di lab di bawah.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Konfirmasi pesanan</h2>
+  <div class="quiz" data-bank-lesson="0026" data-bank-topic="flow-sale-confirm" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Dari pesanan ke invoice</h2>
+  <div class="quiz" data-bank-lesson="0026" data-bank-topic="flow-sale-invoice" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: nomor PO pelanggan di baris invoice</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0034.</p>
+  <blockquote>"Tulis kode: klien ingin setiap baris invoice dari sales order memuat nomor PO pelanggan (<code>client_order_ref</code>) di depan deskripsinya, mis. <code>[PO-881] Storage Box</code>. Method apa yang Anda override, dan bagaimana?" (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class SaleOrderLine(models.Model):
+    _inherit = 'sale.order.line'
+
+    def _prepare_invoice_line(self, **optional_values):
+        vals = super()._prepare_invoice_line(**optional_values)
+        ref = self.order_id.client_order_ref
+        if ref and not self.display_type:
+            vals['name'] = f"[{ref}] {vals.get('name') or ''}"
+        return vals</code></pre>
+    <p>"Yang diubah isi baris invoice, jadi titiknya <code>_prepare_invoice_line</code> di <code>sale.order.line</code>, bukan <code>_create_invoices</code>. Saya memanggil <code>super()</code> dulu supaya nilai dari addon lain tetap ada, lalu hanya mengubah kunci <code>name</code> di dict hasilnya. Baris section/note (<code>display_type</code>) saya lewati. Method ini dipanggil per baris lewat <code>_prepare_invoice_lines_vals_list</code> dari <code>_create_invoices</code>, jadi berlaku juga untuk invoice yang dibuat dari wizard."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>titiknya <code>_prepare_invoice_line</code> di <code>sale.order.line</code>?</li>
+      <li><code>_inherit = 'sale.order.line'</code> tanpa <code>_name</code>?</li>
+      <li>memanggil <code>super()</code> dengan <code>**optional_values</code> dan memakai hasilnya?</li>
+      <li>hanya mengubah kunci <code>name</code>, tidak menyusun dict baru?</li>
+      <li>melewati baris section/note (<code>display_type</code>)?</li>
+      <li>dipanggil per baris dari <code>_create_invoices</code>, termasuk lewat wizard?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Apa yang terjadi saat Confirm?</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Jelaskan apa yang terjadi di server sejak staf menekan Confirm pada quotation sampai delivery order muncul. Sebutkan method dan record yang terlibat." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Tombol memanggil <code>action_confirm</code>. Ia menolak pesanan yang bukan draft/sent atau punya baris tanpa produk lewat <code>_confirmation_error_message</code>, lalu menulis <code>_prepare_confirmation_values</code>: state jadi <code>sale</code> dan <code>date_order</code> jadi waktu konfirmasi. Sesudah itu <code>_action_confirm</code>, hook yang di <code>sale</code> kosong; <code>sale_stock</code> meng-override-nya dengan <code>_action_launch_stock_rule</code> pada baris. Setiap baris produk fisik menjadi procurement, dan <code>stock.rule.run</code> memilih rule dan membuat <code>stock.move</code> di picking delivery. Move menyimpan <code>sale_line_id</code>, dan dari move yang done itulah <code>qty_delivered</code> dihitung."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>action_confirm</code> dan pemeriksaan <code>_confirmation_error_message</code>?</li>
+      <li>state <code>sale</code> dan <code>date_order</code> ditulis sebelum hook?</li>
+      <li><code>_action_confirm</code> sebagai hook yang di-extend addon lain?</li>
+      <li><code>sale_stock</code> → <code>_action_launch_stock_rule</code> per baris?</li>
+      <li>procurement diserahkan ke <code>stock.rule.run</code>, yang membuat move/picking?</li>
+      <li><code>sale_line_id</code> di move, dipakai untuk <code>qty_delivered</code>?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menelusuri satu pesanan di <code>odoo shell</code></h2>
+<p>Skrip lengkap: <a href="../lab/alur-bisnis/0026_quote_to_cash.py">alur-bisnis/0026_quote_to_cash.py</a>. Modul ini tidak menambah kode addon; lab memakai database terpisah dengan data demo <code>sale_management</code>, <code>purchase</code>, <code>stock</code>, dan <code>account</code> (cara membuatnya di <a href="../lab/alur-bisnis/README.md">README folder itu</a>). Data demo hanya dimuat untuk database baru yang dibuat dengan <code>--with-demo</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L238-L241">[24]</a></sup> Environment shell memakai user superuser (<code>SUPERUSER_ID</code>), dan untuk uid itu <code>Environment</code> otomatis menyalakan <code>su</code>; transaksinya di-rollback di akhir sesi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L128-L152">[25]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L64-L67">[26]</a></sup></p>
+<pre><code>$ docker compose exec odoo odoo shell -d alur
+partner = env.ref('base.res_partner_12')       # Azure Interior (demo base)
+box = env.ref('product.product_product_7')     # Storage Box: storable, stok demo 18 di WH/Stock
+so = env['sale.order'].create({
+    'partner_id': partner.id,
+    'order_line': [Command.create({'product_id': box.id, 'product_uom_qty': 3})],
+})
+line = so.order_line
+print(so.name, so.state, so.amount_untaxed)
+print(line.product_id.invoice_policy, line.qty_delivered_method)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nomor dan harga di mesin Anda berbeda)</p>
+<pre class="output"><code>S00023 draft 47.4
+delivery stock_move</code></pre>
+<p><code>env.ref</code> mengambil record lewat external ID: <code>base.res_partner_12</code> adalah partner demo Azure Interior, dan <code>product.product_product_7</code> adalah Storage Box, yang dijadikan storable dan diberi stok 18 oleh data demo <code>stock</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/res_partner_demo.xml#L145-L147">[27]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_demo_pre.xml#L53-L54">[28]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_demo.xml#L53-L57">[29]</a></sup> <code>create</code> membuat quotation berstatus <code>draft</code> dengan satu baris lewat <code>Command.create</code> (lesson 0011). Policy <code>delivery</code> berasal dari data demo <code>sale</code>, dan <code>stock_move</code> dari <code>sale_stock</code>. Harga 3 × 15,8 = 47,4 mengasumsikan pricelist default memakai harga jual produk.</p>
+<pre><code>so.action_confirm()
+print(so.state, so.picking_ids.mapped('name'), so.picking_ids.state)
+print(so.invoice_status, line.qty_to_invoice)
+picking = so.picking_ids
+picking.action_assign()
+print(picking.state, picking.move_ids.sale_line_id == line, picking.move_ids.quantity)
+picking.button_validate()
+print(picking.state, line.qty_delivered, line.qty_to_invoice, so.invoice_status)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan)</p>
+<pre class="output"><code>sale ['WH/OUT/00012'] assigned
+no 0.0
+assigned True 3.0
+done 3.0 3.0 to invoice</code></pre>
+<p><code>action_confirm</code> mengubah status ke <code>sale</code> dan, lewat <code>_action_confirm</code> milik <code>sale_stock</code>, melahirkan satu picking keluar; <code>mapped('name')</code> mengambil namanya sebagai list. Karena policy-nya <code>delivery</code>, belum ada yang bisa ditagih: <code>invoice_status</code> = <code>no</code>. <code>action_assign</code> memesan stok untuk move-nya (status <code>assigned</code> = Ready), dan <code>sale_line_id</code> move menunjuk ke baris pesanan. <code>button_validate</code> menyelesaikan picking; jumlah terkirim naik ke 3, sehingga <code>qty_to_invoice</code> = 3 dan pesanan menjadi <code>to invoice</code>. Detail reservasi dan validasi ada di lesson 0028.</p>
+<pre><code>invoice = so._create_invoices()
+print(invoice.move_type, invoice.state, invoice.invoice_line_ids.sale_line_ids == line)
+invoice.action_post()
+print(invoice.name, invoice.state, line.qty_invoiced, so.invoice_status)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan)</p>
+<pre class="output"><code>out_invoice draft True
+INV/2026/00009 posted 3.0 invoiced</code></pre>
+<p><code>_create_invoices</code> adalah method yang dipanggil wizard; dari shell ia bisa dipanggil langsung. Hasilnya <code>account.move</code> bertipe <code>out_invoice</code> berstatus <code>draft</code>, dan setiap baris invoice terhubung ke baris pesanan lewat <code>sale_line_ids</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/account_move_line.py#L8-L12">[30]</a></sup> <code>action_post</code> memberi nomor dan mengubah status ke <code>posted</code> (lesson 0029); <code>qty_invoiced</code> baris menjadi 3 dan pesanan <code>invoiced</code>.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/sales/sales/invoicing/invoicing_policy.rst">Dokumentasi Odoo 19.0, Sales: Invoicing policies</a>, lalu baca <code>action_confirm</code> dan <code>_create_invoices</code> di <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py">sale_order.py</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0027-procure-to-pay.html">lesson 0027</a>: alur kebalikannya, dari RFQ ke vendor bill.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Alur bisnis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a> · Peta: <a href="../reference/titik-override.html">titik override</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/sales/sales/sales_quotations/create_quotations.rst#L6-L130">[1] Odoo 19.0 docs: Sales, Create quotations</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L26-L31">[2] Odoo 19.0 source: sale_order.py, SALE_ORDER_STATE</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L71-L80">[3] Odoo 19.0 source: sale_order.py, field state dan locked</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/sales/sales/invoicing/invoicing_policy.rst#L7-L139">[4] Odoo 19.0 docs: Sales, Invoicing policies</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/product_template.py#L35-L47">[5] Odoo 19.0 source: sale product_template.py, invoice_policy</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/wizard/sale_make_invoice_advance.py#L121-L141">[6] Odoo 19.0 source: sale_make_invoice_advance.py, create_invoices</a> ·
+  <a href="https://github.com/odoo/odoo/blob/16.0/addons/sale/models/sale_order.py#L74-L81">[7] Odoo 16.0 source: sale_order.py, state dengan done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1181-L1250">[8] Odoo 19.0 source: sale_order.py, action_confirm sampai _action_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order.py#L224-L226">[9] Odoo 19.0 source: sale_stock sale_order.py, _action_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/__manifest__.py#L22-L47">[10] Odoo 19.0 source: sale_stock __manifest__.py, depends dan auto_install</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L384-L420">[11] Odoo 19.0 source: sale_stock sale_order_line.py, _create_procurements dan _action_launch_stock_rule</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L287-L314">[12] Odoo 19.0 source: sale_stock sale_order_line.py, _prepare_procurement_values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/stock.py#L15-L17">[13] Odoo 19.0 source: sale_stock stock.py, stock.move.sale_line_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order_line.py#L184-L196">[14] Odoo 19.0 source: sale_stock sale_order_line.py, qty_delivered_method stock_move</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L1056-L1087">[15] Odoo 19.0 source: sale_order_line.py, _compute_qty_to_invoice</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L19-L24">[16] Odoo 19.0 source: sale_order.py, INVOICE_STATUS</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L1089-L1118">[17] Odoo 19.0 source: sale_order_line.py, _compute_invoice_status</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1570-L1715">[18] Odoo 19.0 source: sale_order.py, _create_invoices</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1431-L1471">[19] Odoo 19.0 source: sale_order.py, _prepare_invoice</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py#L1544-L1601">[20] Odoo 19.0 source: sale_order_line.py, _prepare_invoice_lines_vals_list dan _prepare_invoice_line</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1564-L1568">[21] Odoo 19.0 source: sale_order.py, _create_account_invoices</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py#L1501-L1517">[22] Odoo 19.0 source: sale_order.py, _get_invoice_grouping_keys</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/data/product_demo.xml#L80-L82">[23] Odoo 19.0 source: sale product_demo.xml, Storage Box invoice_policy delivery</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/tools/config.py#L238-L241">[24] Odoo 19.0 source: tools/config.py, --with-demo dan --without-demo</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/cli/shell.py#L128-L152">[25] Odoo 19.0 source: cli/shell.py, shell</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/environments.py#L64-L67">[26] Odoo 19.0 source: environments.py, Environment.__new__ (uid 1 → su)</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/data/res_partner_demo.xml#L145-L147">[27] Odoo 19.0 source: base res_partner_demo.xml, Azure Interior</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_demo_pre.xml#L53-L54">[28] Odoo 19.0 source: stock_demo_pre.xml, Storage Box is_storable</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_demo.xml#L53-L57">[29] Odoo 19.0 source: stock_demo.xml, stok awal Storage Box</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/sale/models/account_move_line.py#L8-L12">[30] Odoo 19.0 source: sale account_move_line.py, sale_line_ids</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0025-review-logic-view.html" rel="prev">← 0025 · Review 3: Logic ORM + View &amp; UI</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0027-procure-to-pay.html" rel="next">0027 · Procure-to-pay: dari RFQ sampai vendor bill →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0026.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

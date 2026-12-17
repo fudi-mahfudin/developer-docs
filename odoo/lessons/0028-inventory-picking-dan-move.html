@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0028 · Inventory: lokasi, gudang, picking, stock.move, reordering rule, route</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0028 · Odoo · Modul Alur bisnis · ±20 menit + lab baca</div>
+  <h1>Inventory: lokasi, gudang, picking, stock.move, reordering rule, route</h1>
+  <p class="subtitle">Delivery di lesson 0026 dan receipt di lesson 0027 sama-sama <code>stock.picking</code>. Di dalamnya ada <code>stock.move</code>, <code>stock.move.line</code>, dan <code>stock.quant</code>, dan kustomisasi Inventory hampir selalu menyentuh salah satunya. Lesson ini membuka isinya: dari lokasi dan gudang, siklus hidup move, sampai rule dan reordering rule yang membuat move secara otomatis.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menjelaskan model stok inti (<code>stock.location</code>, <code>stock.warehouse</code>, <code>stock.picking</code>, <code>stock.move</code>, <code>stock.move.line</code>, <code>stock.quant</code>), menelusuri <code>action_confirm</code> → <code>action_assign</code> → <code>button_validate</code> sampai <code>_action_done</code>, dan menjelaskan bagaimana <code>stock.rule</code>, route, reordering rule, dan inventory adjustment membuat move.
+</div>
+
+<p>Sebelumnya, di <a href="0027-procure-to-pay.html">lesson 0027</a>: procure-to-pay, receipt dari <code>_create_picking</code>, dan RFQ otomatis dari <code>_run_buy</code>. Peta method modul ini: <a href="../reference/titik-override.html">reference titik override</a>.</p>
+
+<h2>1. Alur sisi pengguna</h2>
+<p>Di app Inventory, setiap perpindahan barang adalah <strong>transfer</strong> (receipt, delivery, internal) dengan status yang bisa dilihat staf gudang: <em>Draft</em>, <em>Waiting</em>, <em>Ready</em>, <em>Done</em>. Transfer dikonfirmasi, stoknya direservasi (Ready), lalu divalidasi dengan <em>Validate</em> saat barang benar-benar berpindah. Stok fisik dikoreksi lewat halaman <em>Physical Inventory</em>: isi jumlah hitungan, lalu <em>Apply</em>.<sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/shipping_receiving/daily_operations/receipts_delivery_one_step.rst">[1]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/warehouses_storage/inventory_management/count_products.rst#L2-L178">[2]</a></sup></p>
+<div class="flow">
+  <span class="box">Draft<br><code>draft</code></span><span class="arrow">→</span>
+  <span class="box">Waiting<br><code>confirmed</code></span><span class="arrow">→</span>
+  <span class="box">Ready<br><code>assigned</code></span><span class="arrow">→</span>
+  <span class="box">Done<br><code>done</code></span>
+</div>
+<p>Status picking 19.0: <code>draft</code>, <code>waiting</code> (menunggu operasi lain), <code>confirmed</code> (menunggu stok), <code>assigned</code> (Ready), <code>done</code>, <code>cancel</code>. Status ini compute dari status move-nya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L574-L586">[3]</a></sup></p>
+<p>Barang selalu berpindah <strong>dari satu lokasi ke lokasi lain</strong>, termasuk saat masuk dari vendor atau keluar ke pelanggan. Lokasi punya <code>usage</code>: <code>internal</code> (rak gudang), <code>supplier</code>, <code>customer</code>, <code>inventory</code> (Inventory Loss, lawan inventory adjustment), <code>production</code>, <code>transit</code>, dan <code>view</code> (hanya pengelompok).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L32-L39">[4]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/warehouses_storage/inventory_management/use_locations.rst#L2-L53">[5]</a></sup> Stok hanya dihitung di lokasi <code>internal</code> dan <code>transit</code>; lokasi vendor dan pelanggan adalah lokasi virtual. Sebuah <code>stock.warehouse</code> mengikat sekumpulan lokasi (<code>view_location_id</code>, <code>lot_stock_id</code> = WH/Stock), tipe operasi (<code>in_type_id</code>, <code>out_type_id</code>), dan jumlah langkah penerimaan/pengiriman (<code>reception_steps</code>, <code>delivery_steps</code>, default satu langkah).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_warehouse.py#L42-L76">[6]</a></sup></p>
+
+<h2>2. Model dan method di balik layar</h2>
+<p>Empat model bertingkat. <code>stock.picking</code> adalah dokumen. Setiap baris permintaan adalah <code>stock.move</code> (produk, <code>product_uom_qty</code>, lokasi asal/tujuan, <code>state</code>). Reservasi dan hasil kerja nyata dicatat di <code>stock.move.line</code> (lokasi persis, lot, package, <code>quantity</code>). Stok yang ada disimpan di <code>stock.quant</code>: satu baris per produk, lokasi, lot, package, pemilik, dengan <code>quantity</code> dan <code>reserved_quantity</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L107-L120">[7]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L78-L114">[8]</a></sup> Ketiga tombol picking hanya meneruskan ke move:</p>
+<svg class="diagram" viewBox="0 0 640 200" role="img" aria-label="Tombol picking memanggil method move: action_confirm ke _action_confirm, action_assign ke _action_assign yang membuat move line dan reservasi quant, button_validate ke _action_done yang memindahkan quant">
+  <text x="10" y="20" font-size="12">stock.picking</text>
+  <text x="250" y="20" font-size="12">stock.move</text>
+  <text x="470" y="20" font-size="12">efek</text>
+  <rect x="10" y="35" width="150" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="85" y="57" text-anchor="middle" font-size="11">action_confirm</text>
+  <line x1="160" y1="52" x2="240" y2="52" stroke="currentColor"/>
+  <rect x="240" y="35" width="170" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="325" y="57" text-anchor="middle" font-size="11">_action_confirm</text>
+  <line x1="410" y1="52" x2="460" y2="52" stroke="currentColor"/>
+  <text x="465" y="56" font-size="10">confirmed / waiting, procurement</text>
+  <rect x="10" y="85" width="150" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="85" y="107" text-anchor="middle" font-size="11">action_assign</text>
+  <line x1="160" y1="102" x2="240" y2="102" stroke="currentColor"/>
+  <rect x="240" y="85" width="170" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="325" y="107" text-anchor="middle" font-size="11">_action_assign</text>
+  <line x1="410" y1="102" x2="460" y2="102" stroke="currentColor"/>
+  <text x="465" y="106" font-size="10">move line + reserved_quantity</text>
+  <rect x="10" y="135" width="150" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="85" y="157" text-anchor="middle" font-size="11">button_validate</text>
+  <line x1="160" y1="152" x2="240" y2="152" stroke="currentColor"/>
+  <rect x="240" y="135" width="170" height="34" rx="6" fill="none" stroke="currentColor"/>
+  <text x="325" y="157" text-anchor="middle" font-size="11">_action_done</text>
+  <line x1="410" y1="152" x2="460" y2="152" stroke="currentColor"/>
+  <text x="465" y="156" font-size="10">quant dipindah, move done</text>
+  <text x="10" y="192" font-size="10">button_validate: _sanity_check → _pre_action_done_hook (wizard backorder) → picking._action_done → move._action_done</text>
+</svg>
+<p><code>action_confirm</code> memanggil <code>_action_confirm</code> pada move draft dan menjalankan scheduler untuk move yang stoknya kurang. <code>action_assign</code> mengurutkan move menurut prioritas dan tenggat lalu memanggil <code>_action_assign</code>; kalau tidak ada move yang bisa diperiksa, ia melempar "Nothing to check the availability for.".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1224-L1246">[9]</a></sup> <code>_action_confirm</code> di move menggabungkan move yang setara, membuat procurement untuk move <code>make_to_order</code>, dan menempatkan move ke picking (<code>_assign_picking</code>, nilai picking baru dari <code>_get_new_picking_values</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1706-L1802">[10]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1570-L1705">[11]</a></sup> <code>_action_assign</code> mereservasi quant dan membuat move line dengan nilai dari <code>_prepare_move_line_vals</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2068-L2207">[12]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1890-L1922">[13]</a></sup></p>
+<p><code>button_validate</code> mengonfirmasi picking draft, menjalankan <code>_sanity_check</code>, lalu <code>_pre_action_done_hook</code>. Hook itu menandai semua move sebagai <code>picked</code> kalau ada jumlah tetapi belum ada yang di-pick, dan mengembalikan wizard backorder kalau jumlah kurang dari permintaan. Baru sesudah itu <code>_action_done</code> picking dipanggil, yang memanggil <code>_action_done</code> move.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1543">[14]</a></sup> Move hanya diproses kalau <code>picked</code> dan jumlahnya positif (kecuali move inventory); move line yang selesai memindahkan quant lewat <code>_synchronize_quant</code> → <code>stock.quant._update_available_quantity</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2269-L2338">[15]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py#L603-L770">[16]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1046-L1114">[17]</a></sup></p>
+<p><strong>Rule dan route.</strong> Move otomatis lahir dari <em>procurement</em>: tuple <code>Procurement(product_id, product_qty, product_uom, location_id, name, origin, company_id, values)</code> yang berarti "butuh produk ini di lokasi ini".<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L31-L39">[18]</a></sup> <code>stock.rule.run</code> mencari rule untuk lokasi itu (<code>_get_rule</code>: rute dari procurement, lalu rute produk dan kategorinya, lalu rute gudang, naik ke lokasi induk kalau perlu) dan memanggil <code>_run_&lt;action&gt;</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L455-L509">[19]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L541-L643">[20]</a></sup> <code>action</code> bawaan stok adalah <code>pull</code>, <code>push</code>, <code>pull_push</code>; <code>purchase_stock</code> menambah <code>buy</code>, yang dijalankan <code>_run_buy</code> (lesson 0027).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_rule.py#L15-L20">[21]</a></sup> <code>procure_method</code> menentukan asal barang: <code>make_to_stock</code> (ambil dari stok), <code>make_to_order</code> (picu rule lain), atau <code>mts_else_mto</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L63-L85">[22]</a></sup> <code>_run_pull</code> membuat move dari <code>_get_stock_move_values</code> lalu mengonfirmasinya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L290-L388">[23]</a></sup> <code>stock.route</code> hanyalah kumpulan rule (<code>rule_ids</code>) yang bisa dipasang di produk atau gudang.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L517-L530">[24]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/shipping_receiving/daily_operations/use_routes.rst#L130-L170">[25]</a></sup> Dokumen yang saling terkait (pesanan, picking, move) kini dihubungkan oleh model <code>stock.reference</code> (Many2many ke move).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_reference.py#L4-L15">[26]</a></sup></p>
+<p><strong>Reordering rule</strong> (<code>stock.warehouse.orderpoint</code>) menyimpan <code>product_min_qty</code>, <code>product_max_qty</code>, <code>trigger</code> (<code>auto</code>/<code>manual</code>), dan <code>route_id</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L31-L87">[27]</a></sup> Kalau prakiraan stok di bawah minimum, <code>qty_to_order</code> = maksimum − prakiraan (dibulatkan ke kelipatan).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L421-L480">[28]</a></sup> Scheduler (<code>stock.rule.run_scheduler</code> → <code>_run_scheduler_tasks</code>) dan tombol <em>Order</em> (<code>action_replenish</code>) sama-sama memanggil <code>_procure_orderpoint_confirm</code>, yang membuat procurement dan menyerahkannya ke <code>stock.rule.run</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L695-L740">[29]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L346-L371">[30]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L696-L778">[31]</a></sup><sup class="cite"><a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/warehouses_storage/replenishment/reordering_rules.rst#L2-L137">[32]</a></sup></p>
+<p><strong>Inventory adjustment</strong> tidak punya model dokumen sendiri. Staf mengisi <code>inventory_quantity</code> di quant; <code>action_apply_inventory</code> memanggil <code>_apply_inventory</code>, yang membuat move bertanda <code>is_inventory</code> antara lokasi quant dan lokasi Inventory Loss produk (<code>property_stock_inventory</code>) sebesar selisihnya, lalu langsung menyelesaikannya.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L441-L459">[33]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1004-L1044">[34]</a></sup></p>
+
+<aside class="note">
+  <strong>Di versi ≤ 18:</strong> procurement dijalankan oleh model <code>procurement.group</code>: kode lama memanggil <code>self.env['procurement.group'].run(procurements)</code> dan <code>run_scheduler</code> juga ada di sana.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/18.0/addons/stock/models/stock_rule.py#L425-L472">[35]</a></sup> Di 19.0 model itu tidak ada lagi: <code>run</code> dan <code>run_scheduler</code> pindah ke <code>stock.rule</code>, dan pengelompokan dokumen memakai <code>stock.reference</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L455-L509">[19]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_reference.py#L4-L15">[26]</a></sup> Addon kustom yang meng-override <code>procurement.group</code> atau memakai <code>group_id</code> pada move perlu ditulis ulang saat porting.
+</aside>
+
+<h2>3. Titik yang biasa di-override</h2>
+<ul>
+  <li><strong>Sesudah barang benar-benar berpindah:</strong> <code>_action_done</code> di <code>stock.move</code> (per move, setelah <code>super()</code> move sudah <code>done</code>) atau di <code>stock.picking</code> (per dokumen). Validasi sebelum validate: <code>_pre_action_done_hook</code> atau <code>button_validate</code> sebelum <code>super()</code>.</li>
+  <li><strong>Reservasi:</strong> <code>_action_assign</code>, dan nilai move line baru lewat <code>_prepare_move_line_vals</code>.</li>
+  <li><strong>Nilai picking baru:</strong> <code>_get_new_picking_values</code> (mis. menyalin field dari pesanan ke picking).</li>
+  <li><strong>Nilai move dari rule:</strong> <code>_get_stock_move_values</code> di <code>stock.rule</code>, ditambah <code>_prepare_procurement_values</code> di sisi pemanggil (baris pesanan, orderpoint, move).</li>
+  <li><strong>Jumlah yang dipesan ulang:</strong> compute di orderpoint, jarang perlu; lebih sering cukup mengatur min/max dan rute.</li>
+</ul>
+<pre><code>class StockMove(models.Model):
+    _inherit = 'stock.move'
+
+    def _action_done(self, cancel_backorder=False):
+        moves = super()._action_done(cancel_backorder=cancel_backorder)
+        for move in moves.filtered(lambda m: m.location_dest_id.usage == 'customer'):
+            ...   # mis. catat nomor seri yang terkirim
+        return moves</code></pre>
+<p>Perhatikan nilai kembaliannya: <code>_action_done</code> mengembalikan move yang benar-benar selesai (bisa berbeda dari <code>self</code> karena split dan backorder), jadi kerja lanjutan memakai hasil <code>super()</code>, bukan <code>self</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2269-L2338">[15]</a></sup></p>
+
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> developer CV Sinar Teknik menulis "kurangi stok" di <code>button_validate</code> picking, lalu stok berkurang dua kali, sekali oleh kodenya dan sekali oleh Odoo, dan sama sekali tidak berkurang saat staf memilih <em>No Backorder</em> di wizard. Jumlah stok bukan field yang ditulis tangan: ia hasil quant yang dipindah oleh move line di <code>_action_done</code>, dan <code>button_validate</code> bisa berhenti di wizard backorder sebelum <code>_action_done</code> jalan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1543">[14]</a></sup> Kalau butuh efek sesudah barang berpindah, override <code>_action_done</code> move; kalau butuh mengoreksi stok, buat move atau pakai inventory adjustment.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Picking, move, dan quant</h2>
+  <div class="quiz" data-bank-lesson="0028" data-bank-topic="flow-stock-move" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Rule, route, reordering, adjustment</h2>
+  <div class="quiz" data-bank-lesson="0028" data-bank-topic="flow-stock-replenish" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: nomor pesanan pelanggan di picking</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan bisa ditarik review 0034.</p>
+  <blockquote>"Tulis kode: picking yang lahir dari sales order harus membawa nomor PO pelanggan (<code>client_order_ref</code>) di field <code>origin</code>-nya, mis. <code>S00023 / PO-881</code>. Picking dibuat oleh <code>stock.move._assign_picking</code>. Method apa yang Anda override?" (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>class StockMove(models.Model):
+    _inherit = 'stock.move'
+
+    def _get_new_picking_values(self):
+        vals = super()._get_new_picking_values()
+        ref = self.sale_line_id.order_id.client_order_ref
+        if ref:
+            vals['origin'] = f"{vals.get('origin') or ''} / {ref}"
+        return vals</code></pre>
+    <p>"Picking baru dibuat di <code>_assign_picking</code> dengan nilai dari <code>_get_new_picking_values</code>, jadi saya override method <code>_prepare</code>-gaya itu di <code>stock.move</code>, panggil <code>super()</code>, dan hanya mengubah kunci <code>origin</code>. Pesanan diambil lewat <code>sale_line_id</code> yang diisi <code>sale_stock</code>, jadi addon saya harus bergantung pada <code>sale_stock</code>. Untuk move tanpa pesanan, <code>ref</code> kosong dan nilai tidak diubah."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>titiknya <code>_get_new_picking_values</code> di <code>stock.move</code>?</li>
+      <li>dipanggil dari <code>_assign_picking</code> saat picking baru dibuat?</li>
+      <li>memanggil <code>super()</code> dan hanya mengubah kunci <code>origin</code>?</li>
+      <li>pesanan lewat <code>sale_line_id</code>?</li>
+      <li>addon harus bergantung pada <code>sale_stock</code>?</li>
+      <li>move tanpa pesanan tidak diubah?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Dari stok minimum ke RFQ</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Stok Storage Box jatuh di bawah minimum reordering rule. Jelaskan rantai yang membuat RFQ ke vendor muncul sendiri, dan apa yang harus dikonfigurasi agar rantai itu jalan." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Orderpoint menghitung <code>qty_to_order</code>: kalau prakiraan di bawah minimum, pesan sampai maksimum. Scheduler, lewat <code>run_scheduler</code> di <code>stock.rule</code>, atau tombol Order memanggil <code>_procure_orderpoint_confirm</code>. Itu membuat procurement 'butuh N di WH/Stock' dan memanggil <code>stock.rule.run</code>. <code>_get_rule</code> mencari rule untuk lokasi itu dari rute orderpoint, produk, kategori, atau gudang. Kalau rule-nya ber-action <code>buy</code>, <code>_run_buy</code> dari <code>purchase_stock</code> membuat atau menambah RFQ ke vendor pertama produk. Jadi produk harus punya vendor di tab Purchase dan rute Buy; tanpa rule yang cocok, procurement gagal dan tidak ada RFQ."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>qty_to_order</code> dari min/max dan prakiraan?</li>
+      <li>scheduler atau tombol Order → <code>_procure_orderpoint_confirm</code>?</li>
+      <li>procurement diserahkan ke <code>stock.rule.run</code>?</li>
+      <li><code>_get_rule</code> memilih rule dari rute?</li>
+      <li>rule <code>buy</code> → <code>_run_buy</code> membuat/menambah RFQ?</li>
+      <li>butuh vendor dan rute Buy di produk?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Picking, quant, dan rule di <code>odoo shell</code></h2>
+<p>Skrip lengkap: <a href="../lab/alur-bisnis/0028_inventory.py">alur-bisnis/0028_inventory.py</a>, di database demo yang sama (<a href="../lab/alur-bisnis/README.md">README</a>). Gudang demo <code>stock.warehouse0</code> berkode <code>WH</code>; lokasi Customers adalah data <code>stock</code> bertipe <code>customer</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_data.xml#L23-L57">[36]</a></sup></p>
+<pre><code>wh = env.ref('stock.warehouse0')               # gudang demo, kode WH
+stock_loc = wh.lot_stock_id                    # WH/Stock
+customers = env.ref('stock.stock_location_customers')
+box = env.ref('product.product_product_7')     # Storage Box, stok demo 18
+Quant = env['stock.quant']
+print(wh.code, stock_loc.complete_name, stock_loc.usage, customers.usage)
+print(wh.delivery_steps, wh.out_type_id.name)
+print(Quant._get_available_quantity(box, stock_loc))</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan)</p>
+<pre class="output"><code>WH WH/Stock internal customer
+ship_only Delivery Orders
+18.0</code></pre>
+<p><code>env.ref</code> mengambil gudang, lokasi, dan produk demo. <code>_get_available_quantity</code> adalah method privat quant yang menghitung stok di lokasi itu dikurangi yang sudah direservasi; dari shell boleh dipanggil karena larangan method privat hanya berlaku untuk RPC (lesson 0024).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L801-L840">[37]</a></sup> Angka 18 berasal dari quant demo yang di-apply dengan <code>action_apply_inventory</code> saat data demo dimuat.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_demo.xml#L53-L57">[38]</a></sup></p>
+<pre><code>picking = env['stock.picking'].create({
+    'picking_type_id': wh.out_type_id.id,
+    'location_id': stock_loc.id,
+    'location_dest_id': customers.id,
+    'move_ids': [Command.create({'product_id': box.id, 'product_uom_qty': 5})],
+})
+move = picking.move_ids
+print(picking.state, move.state)
+picking.action_confirm()
+print(picking.state, move.state)
+picking.action_assign()
+print(picking.state, move.state, move.quantity, len(move.move_line_ids))
+print(Quant._get_available_quantity(box, stock_loc))
+picking.button_validate()
+print(picking.state, move.state, move.picked)
+print(Quant._get_available_quantity(box, stock_loc))</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan)</p>
+<pre class="output"><code>draft draft
+confirmed confirmed
+assigned assigned 5.0 1
+13.0
+done done True
+13.0</code></pre>
+<p><code>create</code> membuat picking draft dengan satu move; lokasi move diturunkan dari picking. <code>action_confirm</code> → <code>confirmed</code>. <code>action_assign</code> mereservasi 5: satu move line dibuat dan stok yang tersedia turun ke 13 walau barang belum keluar. <code>button_validate</code> menandai move <code>picked</code> (karena belum ada yang di-pick) dan menyelesaikannya; quant WH/Stock kini 13 dan tidak ada reservasi tersisa, jadi angka tersedia tetap 13.</p>
+<pre><code>quant = Quant.search([('product_id', '=', box.id), ('location_id', '=', stock_loc.id)])
+quant.inventory_quantity = 20
+print(quant.quantity, quant.inventory_diff_quantity)
+quant.action_apply_inventory()
+adj = env['stock.move'].search([('product_id', '=', box.id), ('is_inventory', '=', True)], order='id desc', limit=1)
+print(quant.quantity, adj.location_id.usage, adj.location_dest_id.complete_name)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan)</p>
+<pre class="output"><code>13.0 7.0
+20.0 inventory WH/Stock</code></pre>
+<p><code>search</code> mengambil quant Storage Box di WH/Stock (lesson 0011). Mengisi <code>inventory_quantity</code> belum mengubah stok; <code>inventory_diff_quantity</code> menunjukkan selisihnya. <code>action_apply_inventory</code> membuat move inventory dari lokasi Inventory Loss (<code>usage</code> <code>inventory</code>) ke WH/Stock sebesar 7 dan langsung menyelesaikannya.</p>
+<pre><code>rule = env['stock.rule']._get_rule(box, customers, {'warehouse_id': wh})
+print(rule.route_id.name, rule.action, rule.procure_method, rule.location_src_id.complete_name)
+op = env['stock.warehouse.orderpoint'].create({
+    'product_id': box.id, 'location_id': stock_loc.id, 'warehouse_id': wh.id,
+    'product_min_qty': 25, 'product_max_qty': 40,
+})
+print(op.trigger, op.qty_forecast, op.qty_to_order)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Nama rute bisa berbeda)</p>
+<pre class="output"><code>WH: Deliver pull make_to_stock WH/Stock
+auto 20.0 20.0</code></pre>
+<p><code>_get_rule</code> menjawab "rule mana yang dipakai kalau ada kebutuhan Storage Box di Customers": rule <code>pull</code> dari rute pengiriman gudang yang mengambil dari WH/Stock (<code>make_to_stock</code>). Itulah rule yang dipakai delivery lab 0026. Orderpoint baru ber-<code>trigger</code> <code>auto</code>; prakiraan 20 di bawah minimum 25, jadi <code>qty_to_order</code> = 40 − 20 = 20. Lab ini tidak memanggil <code>action_replenish</code>: tanpa vendor dan rute Buy pada produk, belum tentu ada rule yang bisa memenuhi procurement itu.</p>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/shipping_receiving/daily_operations/use_routes.rst">Dokumentasi Odoo 19.0, Inventory: Routes and push/pull rules</a>, bagian "Advanced: how routes work". ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0029-accounting-sisi-developer.html">lesson 0029</a>: invoice dan bill dari tiga lesson ini dilihat dari sisi akuntansi.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Alur bisnis") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a> · Peta: <a href="../reference/titik-override.html">titik override</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/shipping_receiving/daily_operations/receipts_delivery_one_step.rst">[1] Odoo 19.0 docs: Inventory, Receipts and deliveries in one step</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/warehouses_storage/inventory_management/count_products.rst#L2-L178">[2] Odoo 19.0 docs: Inventory, Inventory adjustments</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L574-L586">[3] Odoo 19.0 source: stock_picking.py, state</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L32-L39">[4] Odoo 19.0 source: stock_location.py, usage</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/warehouses_storage/inventory_management/use_locations.rst#L2-L53">[5] Odoo 19.0 docs: Inventory, Locations</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_warehouse.py#L42-L76">[6] Odoo 19.0 source: stock_warehouse.py, lokasi, steps, tipe operasi</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L107-L120">[7] Odoo 19.0 source: stock_move.py, state</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L78-L114">[8] Odoo 19.0 source: stock_quant.py, quantity, reserved_quantity, inventory_quantity</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1224-L1246">[9] Odoo 19.0 source: stock_picking.py, action_confirm dan action_assign</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1706-L1802">[10] Odoo 19.0 source: stock_move.py, _action_confirm</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1570-L1705">[11] Odoo 19.0 source: stock_move.py, _assign_picking dan _get_new_picking_values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2068-L2207">[12] Odoo 19.0 source: stock_move.py, _action_assign</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L1890-L1922">[13] Odoo 19.0 source: stock_move.py, _prepare_move_line_vals</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1543">[14] Odoo 19.0 source: stock_picking.py, button_validate dan _pre_action_done_hook</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2269-L2338">[15] Odoo 19.0 source: stock_move.py, _action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py#L603-L770">[16] Odoo 19.0 source: stock_move_line.py, _action_done dan _synchronize_quant</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1046-L1114">[17] Odoo 19.0 source: stock_quant.py, _update_available_quantity</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L31-L39">[18] Odoo 19.0 source: stock_rule.py, Procurement</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L455-L509">[19] Odoo 19.0 source: stock_rule.py, run</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L541-L643">[20] Odoo 19.0 source: stock_rule.py, _search_rule dan _get_rule</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/purchase_stock/models/stock_rule.py#L15-L20">[21] Odoo 19.0 source: purchase_stock stock_rule.py, action buy</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L63-L85">[22] Odoo 19.0 source: stock_rule.py, action dan procure_method</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L290-L388">[23] Odoo 19.0 source: stock_rule.py, _run_pull dan _get_stock_move_values</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L517-L530">[24] Odoo 19.0 source: stock_location.py, stock.route</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/shipping_receiving/daily_operations/use_routes.rst#L130-L170">[25] Odoo 19.0 docs: Inventory, Routes and push/pull rules</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_reference.py#L4-L15">[26] Odoo 19.0 source: stock_reference.py, stock.reference</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L31-L87">[27] Odoo 19.0 source: stock_orderpoint.py, field orderpoint</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L421-L480">[28] Odoo 19.0 source: stock_orderpoint.py, _compute_qty_to_order_computed</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_rule.py#L695-L740">[29] Odoo 19.0 source: stock_rule.py, _run_scheduler_tasks dan run_scheduler</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L346-L371">[30] Odoo 19.0 source: stock_orderpoint.py, action_replenish</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_orderpoint.py#L696-L778">[31] Odoo 19.0 source: stock_orderpoint.py, _procure_orderpoint_confirm</a> ·
+  <a href="https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/warehouses_storage/replenishment/reordering_rules.rst#L2-L137">[32] Odoo 19.0 docs: Inventory, Reordering rules</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L441-L459">[33] Odoo 19.0 source: stock_quant.py, action_apply_inventory</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1004-L1044">[34] Odoo 19.0 source: stock_quant.py, _apply_inventory</a> ·
+  <a href="https://github.com/odoo/odoo/blob/18.0/addons/stock/models/stock_rule.py#L425-L472">[35] Odoo 18.0 source: stock_rule.py, ProcurementGroup.run</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_data.xml#L23-L57">[36] Odoo 19.0 source: stock_data.xml, lokasi Vendors/Customers dan warehouse0</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L801-L840">[37] Odoo 19.0 source: stock_quant.py, _get_available_quantity</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/data/stock_demo.xml#L53-L57">[38] Odoo 19.0 source: stock_demo.xml, quant demo Storage Box</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0027-procure-to-pay.html" rel="prev">← 0027 · Procure-to-pay: dari RFQ sampai vendor bill</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <a href="0029-accounting-sisi-developer.html" rel="next">0029 · Accounting dari sisi developer: account.move, journal, pajak, payment, rekonsiliasi →</a>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0028.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

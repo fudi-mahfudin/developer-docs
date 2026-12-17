@@ -32,6 +32,6 @@ Review adalah **seam penguasaan**: hanya hasil review yang dicatat sebagai bukti
 
 Judul dan jumlah lesson per modul boleh bergeser sedikit saat ditulis, asalkan ROADMAP, `index.html`, dan `tests/odoo/track.test.js` diperbarui bersama.
 
-Reference: [perintah harian lab](reference/setup-lab.html) (`-u`, shell, test, log, debug; dari modul Setup & anatomi addon) · [ORM cheatsheet](reference/orm-cheatsheet.html) (recordset, domain, decorator `api`, context; versi awal dari modul Logic ORM, dilengkapi modul berikutnya).
+Reference: [perintah harian lab](reference/setup-lab.html) (`-u`, shell, test, log, debug; dari modul Setup & anatomi addon) · [ORM cheatsheet](reference/orm-cheatsheet.html) (recordset, domain, decorator `api`, context; versi awal dari modul Logic ORM, dilengkapi modul berikutnya) · [titik override per alur bisnis](reference/titik-override.html) (method Sales, Purchase, Inventory, Accounting yang biasa di-override; dari modul Alur bisnis).
 
 Snapshot `lab/mNN-…/` adalah keadaan addon di akhir modul NN, untuk dibaca utuh. Cara membaca dan (opsional) menjalankannya: [lab/README.md](./lab/README.md).

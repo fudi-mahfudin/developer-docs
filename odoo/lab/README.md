@@ -19,7 +19,8 @@ Benang merahnya **CV Sinar Teknik** (fiktif), distributor peralatan listrik. Add
 | `m04-logic-orm/` | snapshot akhir modul 4: `sinar_service` dengan compute biaya dan tenggat, status garansi, constraint SQL (`models.Constraint`, `models.UniqueIndex` nomor seri) dan Python, override `create`/`write` (nomor urut sementara `SRV/…`) dan `@api.ondelete`; masih tanpa view dan ACL (lesson 0013–0016) |
 | `m05-view/` | snapshot akhir modul 5: `sinar_service` dengan form, list, search, kanban, action window, menu, tombol status (`action_start`/`action_done`/`action_cancel`/`action_draft`), ACL minimal di `security/ir.model.access.csv` (dibahas lengkap di modul 6), dan view turunan form kontak (tab Servis + smart button, `_inherit = 'res.partner'`) (lesson 0018–0021) |
 | `m06-security/` | snapshot akhir modul 6: `sinar_service` dengan group Teknisi/Manajer Servis (`security/sinar_service_security.xml`), ACL per group, record rule (teknisi hanya melihat tugasnya, multi-company), `company_id` + `check_company`, field `manager_note` ber-`groups`, dan tombol status yang memeriksa akses sebelum `sudo()` (lesson 0022–0024) |
-| `m07-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson) |
+| `alur-bisnis/` | modul 7 (Alur bisnis, lesson 0026–0029) **tidak punya snapshot**: modul itu tidak menambah kode addon. Isinya skrip `odoo shell` atas data demo `sale_management`/`purchase`/`stock`/`account` yang dipotong menjadi transkrip di Lab (baca) |
+| `m08-…/`, … | snapshot di **akhir** tiap modul teknis berikutnya, berisi semua addon pada titik itu (ditambahkan bersama lesson); m08 melanjutkan dari `m06-security/` |
 | `kasus/<addon>/` | satu addon kecil per kasus nyata (modul 12) |
 | `capstone-brief.md`, `capstone-solusi/` | brief capstone dan contoh solusinya (terpisah, buka setelah mencoba sendiri) |
 

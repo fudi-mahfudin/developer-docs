@@ -1,0 +1,73 @@
+// Soal lesson 0028 (track Odoo, modul Alur bisnis): inventory. Picking, move, move line, quant (action_confirm,
+// action_assign, button_validate, _action_done, picked) dan rule/route/reordering/adjustment (stock.rule.run,
+// procure_method, orderpoint, inventory_quantity, action_apply_inventory). Sumber: addons/stock, addons/purchase_stock
+// 19.0 dan 18.0; docs 19.0 Inventory. Lihat assets/README.md di root.
+QuestionBank.labelTopics({
+  "flow-stock-move": "Alur bisnis: picking, stock.move, dan quant",
+  "flow-stock-replenish": "Alur bisnis: rule, route, reordering rule, dan adjustment",
+});
+// Urutan registrasi diselang-seling antar topik; posisi jawaban bervariasi dan tidak berulang berturut-turut.
+QuestionBank.register([
+  { id: "0028-01", lesson: "0028", topic: "flow-stock-move", type: "mc",
+    prompt: "Picking delivery berstatus Ready (<code>assigned</code>) untuk 5 unit, belum divalidasi. Apa yang sudah berubah di <code>stock.quant</code> WH/Stock?",
+    options: {
+      a: "<code>quantity</code> sudah turun 5, karena barang dianggap keluar",
+      b: "Tidak ada yang berubah sampai picking selesai divalidasi",
+      c: "Quant baru dibuat di lokasi Customers sejumlah lima",
+      d: "<code>reserved_quantity</code> naik 5, <code>quantity</code> belum berubah sama sekali",
+    },
+    answer: "d",
+    explain: "action_assign → stock.move._action_assign mereservasi quant dan membuat move line; quantity baru dipindah di _action_done lewat move line (_synchronize_quant → _update_available_quantity)." },
+  { id: "0028-02", lesson: "0028", topic: "flow-stock-replenish", type: "mc",
+    prompt: "Di Odoo 19.0, method apa yang menerima daftar procurement dan memilih rule untuk masing-masing?",
+    options: {
+      a: "<code>env['stock.rule'].run(procurements)</code>",
+      b: "<code>env['procurement.group'].run(procurements)</code>",
+      c: "<code>env['stock.route'].run(procurements)</code>",
+      d: "<code>env['stock.picking'].run(procurements)</code>",
+    },
+    answer: "a",
+    explain: "stock_rule.py 19.0: StockRule.run(procurements, raise_user_error=True) memanggil _get_rule lalu _run_<action>. procurement.group.run ada sampai 18.0 dan modelnya tidak ada lagi di 19.0." },
+  { id: "0028-03", lesson: "0028", topic: "flow-stock-move", type: "mc",
+    prompt: "Developer ingin mengirim notifikasi setiap kali barang benar-benar keluar ke pelanggan. Titik override mana yang paling tepat?",
+    options: {
+      a: "<code>button_validate</code> di <code>stock.picking</code>, sebelum memanggil <code>super()</code>",
+      b: "<code>action_assign</code> di <code>stock.picking</code>, sesudah memanggil <code>super()</code>",
+      c: "<code>_action_done</code> di <code>stock.move</code>, memakai hasil <code>super()</code>",
+      d: "<code>_action_confirm</code> di <code>stock.move</code>, sebelum memanggil <code>super()</code>",
+    },
+    answer: "c",
+    explain: "button_validate bisa berhenti di wizard backorder sebelum _action_done; _action_done move mengembalikan move yang benar-benar selesai (bisa berbeda dari self karena split/backorder)." },
+  { id: "0028-04", lesson: "0028", topic: "flow-stock-replenish", type: "mc",
+    prompt: "Staf mengisi <code>inventory_quantity</code> = 20 pada quant ber-<code>quantity</code> 13, lalu menekan Apply. Record apa yang dibuat Odoo?",
+    options: {
+      a: "Dokumen <code>stock.inventory</code> baru berisi satu baris hitungan stok",
+      b: "Move <code>is_inventory</code> 7 unit dari lokasi Inventory Loss",
+      c: "Tidak ada; field <code>quantity</code> quant langsung ditulis ulang",
+      d: "Picking receipt dari lokasi Vendors yang menunggu validasi",
+    },
+    answer: "b",
+    explain: "stock_quant.py 19.0 action_apply_inventory → _apply_inventory: move dari _get_inventory_move_values antara property_stock_inventory (Inventory Loss) dan lokasi quant sebesar inventory_diff_quantity, langsung _action_done." },
+  { id: "0028-oral-1", lesson: "0028", topic: "flow-stock-move", type: "oral",
+    prompt: "\"Tulis kode: picking yang lahir dari sales order harus membawa nomor PO pelanggan (<code>client_order_ref</code>) di field <code>origin</code>-nya, mis. <code>S00023 / PO-881</code>. Picking dibuat oleh <code>stock.move._assign_picking</code>. Method apa yang Anda override?\" (tulis di kertas, lalu jelaskan 90 detik)",
+    sample: "class StockMove(models.Model):\n    _inherit = 'stock.move'\n\n    def _get_new_picking_values(self):\n        vals = super()._get_new_picking_values()\n        ref = self.sale_line_id.order_id.client_order_ref\n        if ref:\n            vals['origin'] = f\"{vals.get('origin') or ''} / {ref}\"\n        return vals\n\nPicking baru dibuat di _assign_picking dengan nilai dari _get_new_picking_values, jadi saya override method itu di stock.move, panggil super(), dan hanya mengubah origin. Pesanan diambil lewat sale_line_id dari sale_stock, jadi addon harus bergantung pada sale_stock. Move tanpa pesanan tidak diubah.",
+    checklist: [
+      "titiknya _get_new_picking_values di stock.move",
+      "dipanggil dari _assign_picking saat picking baru dibuat",
+      "memanggil super() dan hanya mengubah kunci origin",
+      "pesanan lewat sale_line_id",
+      "addon harus bergantung pada sale_stock",
+      "move tanpa pesanan tidak diubah",
+    ] },
+  { id: "0028-oral-2", lesson: "0028", topic: "flow-stock-replenish", type: "oral",
+    prompt: "\"Stok Storage Box jatuh di bawah minimum reordering rule. Jelaskan rantai yang membuat RFQ ke vendor muncul sendiri, dan apa yang harus dikonfigurasi agar rantai itu jalan.\" (90 detik)",
+    sample: "Orderpoint menghitung qty_to_order: kalau prakiraan di bawah minimum, pesan sampai maksimum. Scheduler (run_scheduler di stock.rule) atau tombol Order memanggil _procure_orderpoint_confirm, yang membuat procurement dan memanggil stock.rule.run. _get_rule mencari rule dari rute orderpoint, produk, kategori, atau gudang. Rule ber-action buy → _run_buy dari purchase_stock membuat atau menambah RFQ ke vendor pertama produk. Jadi produk butuh vendor dan rute Buy; tanpa rule yang cocok, procurement gagal.",
+    checklist: [
+      "qty_to_order dari min/max dan prakiraan",
+      "scheduler atau tombol Order → _procure_orderpoint_confirm",
+      "procurement diserahkan ke stock.rule.run",
+      "_get_rule memilih rule dari rute",
+      "rule buy → _run_buy membuat/menambah RFQ",
+      "butuh vendor dan rute Buy di produk",
+    ] },
+]);
