@@ -9,7 +9,7 @@ Semua komponen jalan langsung dari `file://` (tanpa server, tanpa `import`/`fetc
 | `style.css` | Stylesheet bersama untuk lesson, reference, dan indeks (termasuk aturan cetak). |
 | `quiz.js` | Kuis pilihan ganda dari markup `.quiz > .q` (skor + tombol Ulangi). Tidak berubah. |
 | `bank.js` | Bank soal bersama: global `QuestionBank` (logic murni, diuji di `tests/shared/bank.test.js`). |
-| `<track>/assets/questions/NNNN.js` | **Satu file per lesson** yang mendaftarkan soal lesson itu ke bank. Ada di folder track (`sysdesign/`, `nodejs/`, `soledev/`), bukan di sini. |
+| `<track>/assets/questions/NNNN.js` | **Satu file per lesson** yang mendaftarkan soal lesson itu ke bank. Ada di folder track (`sysdesign/`, `nodejs/`, `soledev/`, `odoo/`), bukan di sini. |
 | `bank-quiz.js` | Merender soal kuis dari bank ke markup `quiz.js` di halaman lesson. |
 | `review.js` | Review campuran: tarik + acak soal dari beberapa lesson/topik, ringkasan per topik. |
 | `order.js` | Latihan "susun urutan" (↑/↓ + Periksa, tandai posisi benar/salah). Logic diuji di `tests/shared/order.test.js`. |
@@ -124,4 +124,4 @@ node --test                          # dari root repo; menjalankan semua *.test.
 node --test "tests/nodejs/*.test.js"  # satu track saja: pakai glob, bukan folder (node --test tests/nodejs/ memperlakukan folder sebagai file dan gagal)
 ```
 
-Test memakai `tests/helpers.js`. `forTrack("<track>")` mengikat loader ke satu track: `loadLesson(...nums)`, `runAsBrowserScripts([...])` (seperti `<script>` di satu global scope), `lessonQuestions(num)`, `readLesson(num)`, `assertModuleTopics(lessons, prefix)`, `read(file)`, `section(file, "## Judul")`, dan `assertListedAsTersedia(lessons)`. Aturan teach diekspor langsung: `assertEqualOptionWords`, `assertAnswerPositionsVary`, `assertOralFormat`, `assertCitesNumbered(html, label)`. `helpers.js` tidak cocok dengan pola nama test `node --test`, jadi tidak dijalankan sebagai test.
+Test memakai `tests/helpers.js`. Untuk test lintas track: `ROOT` (root repo), `TRACKS` (semua folder track; track baru ditambahkan di sini sekali), dan `pages(track, sub)` (halaman HTML satu subfolder track, mis. `pages("nodejs", "lessons")`). `forTrack("<track>")` mengikat loader ke satu track: `loadLesson(...nums)`, `runAsBrowserScripts([...])` (seperti `<script>` di satu global scope), `lessonQuestions(num)`, `readLesson(num)`, `assertModuleTopics(lessons, prefix)`, `read(file)`, `section(file, "## Judul")`, dan `assertListedAsTersedia(lessons)`. Aturan teach diekspor langsung: `words(html)` (jumlah kata opsi), `assertEqualOptionWords`, `assertAnswerPositionsVary`, `assertOralFormat`, `assertCitesNumbered(html, label)`. `helpers.js` tidak cocok dengan pola nama test `node --test`, jadi tidak dijalankan sebagai test.
