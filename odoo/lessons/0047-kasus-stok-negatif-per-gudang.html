@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0047 · Kasus: larangan stok negatif per gudang</title>
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="crumb"><a href="../index.html">← Indeks</a></nav>
+
+<header class="lesson-head">
+  <div class="kicker">Lesson 0047 · Odoo · Modul Kasus nyata · ±20 menit + lab baca</div>
+  <h1>Kasus: larangan stok negatif per gudang</h1>
+  <p class="subtitle">Di kasus 0046, semua jalur konfirmasi bertemu di satu method. Stok tidak punya satu tombol: transfer, penyesuaian inventaris, scrap, dan addon lain semuanya mengubahnya. Kasus ini melatih langkah analisis yang paling sering dilewati: cari titik tempat semua jalur bertemu sebelum memilih method yang di-override.</p>
+</header>
+
+<div class="win">
+  <strong>Target lesson ini:</strong> Anda bisa menelusuri jalur perubahan stok sampai <code>stock.quant</code>, memilih <code>@api.constrains</code> di quant dibandingkan override <code>button_validate</code>, membatasi aturan ke gudang tertentu lewat flag opt-in, dan menyebut jebakan saat aturan dinyalakan di database yang sudah berjalan.
+</div>
+
+<p>Sebelumnya, di <a href="0046-kasus-approval-diskon.html">lesson 0046</a>: aturan "belum boleh dikonfirmasi" diletakkan di hook yang dilewati semua jalur. Prinsip yang sama dipakai di sini, hanya titik temunya lebih dalam. Dasarnya ada di lesson 0028 (lokasi, quant, <code>stock.move</code>) dan 0015 (constraint).</p>
+
+<h2>1. Permintaan klien</h2>
+<aside class="note">
+  <strong>Kasus fiktif.</strong> CV Sinar Teknik dan permintaannya rekaan. Fakta teknisnya bersumber dari source 19.0.
+</aside>
+<blockquote>"Di gudang Surabaya stok sering minus karena admin memvalidasi pengiriman sebelum barang masuk dicatat. Akibatnya laporan stok dan nilai persediaan kacau. Untuk gudang Surabaya, sistem harus menolak transaksi apa pun yang membuat stok minus. Gudang Jakarta jangan diubah dulu, karena di sana tim masih sering mencatat penerimaan belakangan." (Kepala Gudang, fiktif)</blockquote>
+
+<h2>2. Analisis</h2>
+<ul>
+  <li><strong>Apa itu "stok"?</strong> Jumlah fisik per produk dan lokasi disimpan di <code>stock.quant</code> (lesson 0028). Odoo sengaja mengizinkan quant negatif. <code>_update_available_quantity</code> menjumlahkan perubahan ke quant yang ada tanpa memeriksa tanda, dan source-nya bahkan punya cabang khusus untuk quant negatif.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1046-L1113">[1]</a></sup> Di source 19.0 Community tidak ada field konfigurasi untuk melarang stok negatif. Satu-satunya <code>allow_negative</code> adalah parameter <code>_get_available_quantity</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L801-L840">[2]</a></sup></li>
+  <li><strong>Jalur mana yang mengubah quant?</strong> Validasi transfer (<code>button_validate</code>) berakhir di <code>stock.move._action_done</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1511">[3]</a></sup><sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2269-L2338">[4]</a></sup> Penyesuaian inventaris (<code>_apply_inventory</code>) juga membuat move lalu memanggil <code>_action_done</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1004-L1036">[5]</a></sup> Begitu pula scrap (<code>do_scrap</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_scrap.py#L152-L158">[6]</a></sup> Di setiap move line, <code>_action_done</code> memanggil <code>_synchronize_quant</code> untuk lokasi asal dan tujuan.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py#L714-L725">[7]</a></sup> <code>_synchronize_quant</code> melewati produk yang tidak <code>is_storable</code>, lalu memanggil <code>_update_available_quantity</code>.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py#L743-L763">[8]</a></sup> Titik temunya: <code>write</code> atau <code>create</code> pada <code>stock.quant</code>.</li>
+  <li><strong>Bagaimana tahu quant milik gudang mana?</strong> <code>stock.location.warehouse_id</code> adalah compute tersimpan dari lokasi view gudang di atasnya,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L159-L172">[9]</a></sup> dan <code>stock.quant.warehouse_id</code> adalah related ke field itu.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L61">[10]</a></sup> Yang dihitung hanya lokasi <code>usage</code> <code>internal</code>. Lokasi pelanggan dan pemasok memang selalu negatif atau positif sebagai lawan transaksi.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L32-L39">[11]</a></sup></li>
+  <li><strong>"Gudang Jakarta jangan diubah"</strong> berarti aturannya opt-in per gudang, dengan default mati.</li>
+</ul>
+
+<h2>3. Pilihan desain</h2>
+<p><strong>Dipilih:</strong> Boolean <code>sinar_block_negative</code> di <code>stock.warehouse</code> (default <code>False</code>) dan satu <code>@api.constrains('quantity', 'location_id')</code> di <code>stock.quant</code>. Constraint dijalankan setiap kali field itu ditulis lewat <code>create</code> atau <code>write</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L127">[12]</a></sup> apa pun jalurnya. <code>_validate_fields</code> menjalankannya dalam <code>sudo</code>,<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1253-L1268">[13]</a></sup> jadi constraint tetap berjalan meskipun <code>_update_available_quantity</code> bekerja sebagai <code>self.sudo()</code>. <code>ValidationError</code> membatalkan seluruh transaksi (rollback): cursor hanya di-commit kalau tidak ada exception.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/odoo/sql_db.py#L228-L245">[14]</a></sup> Pengiriman yang ditolak tidak meninggalkan move setengah selesai.</p>
+<p><strong>Ditolak:</strong> override <code>button_validate</code> atau <code>stock.picking._action_done</code>. Cara itu hanya menutup satu jalur. Penyesuaian inventaris, scrap, dan addon lain (MRP, POS) yang memanggil <code>stock.move._action_done</code> langsung tetap lolos. Memeriksa ketersediaan sebelum validasi juga rumit: reservasi, lot, dan paket harus dihitung ulang, padahal hasil akhirnya sudah tersedia di quant.</p>
+<p><strong>Ditolak:</strong> memasang modul OCA <code>stock_no_negative</code> apa adanya. Modul itu berbasis constraint di quant juga, tetapi aturannya terbalik: semua lokasi internal dilarang negatif <em>kecuali</em> produk, kategori, atau lokasinya diberi izin.<sup class="cite"><a href="https://github.com/OCA/stock-logistics-workflow/blob/19.0/stock_no_negative/models/stock_quant.py#L13-L54">[15]</a></sup> Memasangnya langsung mengubah perilaku gudang Jakarta, padahal klien memintanya tidak diubah. Kalau aturan klien sudah cocok dengan modul OCA, memakai modul itu biasanya lebih baik daripada menulis sendiri. Bandingkan aturannya dulu.</p>
+<div class="flow">
+  <span class="box">transfer / penyesuaian / scrap</span><span class="arrow">→</span>
+  <span class="box">stock.move._action_done</span><span class="arrow">→</span>
+  <span class="box">move line: _synchronize_quant</span><span class="arrow">→</span>
+  <span class="box">_update_available_quantity: write/create quant</span><span class="arrow">→</span>
+  <span class="box">@api.constrains: negatif di gudang terlarang? ValidationError</span>
+</div>
+
+<h2>4. Solusi</h2>
+<p>Addon <a href="../lab/kasus/sinar_stock_no_negative/__manifest__.py"><code>sinar_stock_no_negative</code></a> hanya bergantung pada <code>stock</code>. Seluruh logikanya ada di satu method:</p>
+<pre><code>class StockQuant(models.Model):
+    _inherit = 'stock.quant'
+
+    @api.constrains('quantity', 'location_id')
+    def _check_sinar_negative_stock(self):
+        for quant in self:
+            if (quant.location_id.usage == 'internal'
+                    and quant.warehouse_id.sinar_block_negative
+                    and quant.product_uom_id.compare(quant.quantity, 0) &lt; 0):
+                raise ValidationError(_(
+                    "Stok %(product)s di %(location)s akan menjadi %(qty)s. Gudang %(warehouse)s "
+                    "tidak mengizinkan stok negatif.",
+                    product=quant.product_id.display_name, location=quant.location_id.complete_name,
+                    qty=quant.quantity, warehouse=quant.warehouse_id.name))</code></pre>
+<p>Perbandingannya memakai <code>product_uom_id.compare</code>, bukan <code>&lt; 0</code> mentah, sama seperti source stock sendiri.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1066-L1077">[16]</a></sup> Sisa pembulatan seperti <code>-0.0000001</code> tidak dianggap negatif. Produk yang tidak <code>is_storable</code> tidak punya quant (lihat <code>_synchronize_quant</code>), jadi tidak terkena aturan ini. Flag tampil di form gudang sesudah field alamat (<code>//field[@name='partner_id']</code>).<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_warehouse_views.xml#L4-L34">[17]</a></sup> File lengkap: <a href="../lab/kasus/sinar_stock_no_negative/models/stock_quant.py">models/stock_quant.py</a>, <a href="../lab/kasus/sinar_stock_no_negative/models/stock_warehouse.py">models/stock_warehouse.py</a>, <a href="../lab/kasus/sinar_stock_no_negative/views/stock_warehouse_views.xml">views/stock_warehouse_views.xml</a>.</p>
+
+<h2>5. Di lapangan</h2>
+<aside class="note">
+  <strong>Di lapangan (kasus fiktif):</strong> flag dinyalakan untuk Surabaya pada Senin pagi. Siangnya, admin tidak bisa memvalidasi <em>penerimaan</em> barang, padahal penerimaan menambah stok. Penyebabnya, di gudang itu sudah ada quant -5 dari bulan lalu. Penerimaan 3 unit menulis quant itu menjadi -2, nilai yang masih negatif, sehingga constraint menolaknya. Constraint hanya melihat nilai akhir, bukan arah perubahan. Urutan go-live yang benar: cari quant negatif di gudang itu, rapikan dengan penyesuaian inventaris, baru nyalakan flag. Tulis langkah itu di checklist go-live.
+</aside>
+<aside class="note">
+  <strong>Di lapangan:</strong> dua hal lain. (1) Untuk produk dengan lot, <code>_synchronize_quant</code> kadang mengurangi quant ber-lot sampai negatif dulu, lalu menutupnya dengan stok tanpa lot di langkah berikutnya. Constraint sudah terpicu di langkah pertama, sehingga pengiriman yang secara total tidak minus bisa ikut ditolak. Uji skenario lot ini saat UAT. (2) Modul OCA di atas melewati pemeriksaannya ketika server berjalan dengan <code>test_enable</code>, kecuali ada context khusus, supaya test addon lain yang sengaja membuat stok negatif tidak gagal. Flag opt-in dengan default <code>False</code> menghindari masalah itu tanpa pengecualian khusus test.
+</aside>
+
+<section class="exercise">
+  <h2>Latihan 1 — Stok negatif per gudang</h2>
+  <div class="quiz" data-bank-lesson="0047" data-bank-topic="kasus-stok-negatif" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan 2 — Constraint di stock.quant</h2>
+  <div class="quiz" data-bank-lesson="0047" data-bank-topic="kasus-constraint-quant" data-stack></div>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Tulis kode: constraint stok negatif</h2>
+  <p>Tulis di kertas dulu, lalu jelaskan dengan suara keras. Soal ini juga ada di bank soal dan akan dipakai lagi di capstone 0051.</p>
+  <blockquote>"Tulis kode: <code>stock.warehouse</code> sudah punya Boolean <code>sinar_block_negative</code>. Tolak setiap perubahan stok yang membuat stok produk di lokasi internal gudang itu negatif, dari jalur mana pun." (tulis di kertas, lalu jelaskan 90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+<pre><code>from odoo import _, api, models
+from odoo.exceptions import ValidationError
+
+
+class StockQuant(models.Model):
+    _inherit = 'stock.quant'
+
+    @api.constrains('quantity', 'location_id')
+    def _check_sinar_negative_stock(self):
+        for quant in self:
+            if (quant.location_id.usage == 'internal'
+                    and quant.warehouse_id.sinar_block_negative
+                    and quant.product_uom_id.compare(quant.quantity, 0) &lt; 0):
+                raise ValidationError(_("Stok %s di %s akan negatif.",
+                                        quant.product_id.display_name,
+                                        quant.location_id.complete_name))</code></pre>
+    <p>"Semua jalur perubahan stok, yaitu transfer, penyesuaian, scrap, dan addon lain, berakhir di <code>_update_available_quantity</code> yang menulis atau membuat <code>stock.quant</code>. Karena itu saya pasang <code>@api.constrains</code> di quant, bukan di tombol validasi. Saya batasi ke lokasi internal dan gudang yang flag-nya menyala, lalu membandingkan dengan pembulatan satuan produk. <code>ValidationError</code> membatalkan seluruh transaksi, jadi tidak ada move setengah selesai. Constraint jalan dalam sudo, jadi tetap aktif meski kode stock memakai sudo."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li><code>_inherit = 'stock.quant'</code>, bukan picking atau move?</li>
+      <li><code>@api.constrains</code> dengan <code>quantity</code>?</li>
+      <li>syarat lokasi <code>internal</code> dan flag di <code>warehouse_id</code>?</li>
+      <li>perbandingan lewat <code>product_uom_id.compare</code> (pembulatan)?</li>
+      <li><code>raise ValidationError</code> membatalkan seluruh transaksi?</li>
+      <li>alasan: semua jalur bertemu di quant (transfer, penyesuaian, scrap, addon lain)?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<section class="exercise">
+  <h2>Latihan lisan — Rencana go-live</h2>
+  <p>Soal ini juga ada di bank soal.</p>
+  <blockquote>"Klien ingin flag larangan stok negatif dinyalakan besok pagi di gudang yang sudah berjalan setahun. Jelaskan apa yang Anda periksa dan lakukan sebelum dan sesudah menyalakannya." (90 detik)</blockquote>
+  <details>
+    <summary>Bandingkan dengan jawaban contoh dan checklist-nya</summary>
+    <p>"Constraint memeriksa nilai akhir quant, bukan arah perubahan. Kalau masih ada quant negatif, penerimaan yang membuatnya kurang negatif pun akan ditolak. Jadi sebelum go-live saya cari quant negatif di lokasi internal gudang itu, misalnya lewat laporan stok dengan filter kuantitas negatif, lalu merapikannya dengan penyesuaian inventaris bersama tim gudang. Saya uji di salinan database yang sudah di-neutralize: pengiriman melebihi stok harus ditolak, penerimaan dan pengiriman normal harus lolos, dan skenario produk ber-lot diuji khusus karena kompensasi lot bisa memicu constraint terlalu cepat. Gudang lain tidak tersentuh karena flag-nya default mati. Sesudah menyalakan, saya pantau pesan error di hari pertama dan menjelaskan ke admin bahwa solusinya mencatat penerimaan dulu, bukan meminta flag dimatikan."</p>
+    <p><strong>Checklist:</strong> apakah Anda menyebut…</p>
+    <ul>
+      <li>constraint melihat nilai akhir, jadi quant negatif lama memblokir penerimaan?</li>
+      <li>cari dan rapikan quant negatif dengan penyesuaian inventaris sebelum flag dinyalakan?</li>
+      <li>uji di salinan database (neutralize) sebelum produksi?</li>
+      <li>skenario lot diuji khusus?</li>
+      <li>gudang lain aman karena flag opt-in (default mati)?</li>
+      <li>pantau sesudah go-live dan jelaskan alur yang benar ke admin?</li>
+    </ul>
+    <p class="note">Lulus kalau minimal 4 dari 6.</p>
+  </details>
+</section>
+
+<h2>Lab (baca) — Menolak pengiriman yang membuat stok minus</h2>
+<p>Dengan <code>SNAPSHOT=kasus</code> di <code>.env</code> (lab 0046), pasang addon ke database <code>kasus</code> yang sama. Database itu dibuat dengan data demo, jadi gudang demo <code>stock.warehouse0</code> tersedia.</p>
+<pre><code>docker compose run --rm odoo -- -d kasus -i stock,sinar_stock_no_negative --stop-after-init
+docker compose exec odoo odoo shell -d kasus</code></pre>
+<pre><code>wh = env.ref('stock.warehouse0')
+wh.sinar_block_negative = True
+product = env['product.product'].create({'name': 'Genset lab', 'type': 'consu', 'is_storable': True})
+Quant = env['stock.quant']
+Quant._update_available_quantity(product, wh.lot_stock_id, 2)
+Quant._update_available_quantity(product, wh.lot_stock_id, -3)</code></pre>
+<p class="output-label">Contoh hasil (ilustrasi; Odoo tidak dijalankan. Pesan dari constraint addon; nama lokasi dan gudang mengikuti data demo dan bisa berbeda)</p>
+<pre class="output"><code>(2.0, datetime.datetime(...))
+odoo.exceptions.ValidationError: Stok Genset lab di WH/Stock akan menjadi -1.0. Gudang ... tidak mengizinkan stok negatif.</code></pre>
+<p>Baris pertama adalah nilai kembalian <code>_update_available_quantity</code>: jumlah tersedia dan tanggal masuk.<sup class="cite"><a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1113">[18]</a></sup> Di UI, langkah yang sama terasa seperti ini: buat pengiriman 3 unit dari gudang itu, isi kuantitas 3, lalu Validate. Pesan yang sama muncul dan pengiriman tetap di state sebelumnya. Keluar dari shell tanpa <code>env.cr.commit()</code> supaya data tidak berubah. Test addon (<a href="../lab/kasus/sinar_stock_no_negative/tests/test_no_negative.py">tests/test_no_negative.py</a>, ditulis tetapi belum dijalankan) membuat dua gudang sendiri dan menguji jalur quant langsung serta jalur <code>button_validate</code>:</p>
+<pre><code>docker compose run --rm odoo -- -d kasus_test -i sinar_stock_no_negative --test-tags /sinar_stock_no_negative --stop-after-init</code></pre>
+
+<div class="source">
+  <span class="kicker">Bacaan utama</span>
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py#L603-L763">Source Odoo 19.0, stock_move_line.py: _action_done sampai _synchronize_quant</a>. ±15 menit. Opsional, tidak dihitung dalam durasi.
+</div>
+
+<p>Berikutnya, <a href="0048-kasus-nomor-dokumen-per-cabang.html">lesson 0048</a>: nomor dokumen per cabang. Di kasus itu, solusi terbaiknya hampir tanpa kode.</p>
+
+<p class="ask">Ada yang belum jelas? Tanyakan ke agent. Agent adalah guru Anda di track ini.</p>
+
+<p>Istilah: <a href="../GLOSSARY.md">GLOSSARY.md</a> (bagian "Kasus nyata") · Sumber: <a href="../RESOURCES.md">RESOURCES.md</a></p>
+
+<p class="note sources">
+  Sumber:
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1046-L1113">[1] Odoo 19.0 source: stock_quant.py, _update_available_quantity</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L801-L840">[2] Odoo 19.0 source: stock_quant.py, _get_available_quantity</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py#L1450-L1511">[3] Odoo 19.0 source: stock_picking.py, button_validate</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move.py#L2269-L2338">[4] Odoo 19.0 source: stock_move.py, _action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1004-L1036">[5] Odoo 19.0 source: stock_quant.py, _apply_inventory</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_scrap.py#L152-L158">[6] Odoo 19.0 source: stock_scrap.py, do_scrap</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py#L714-L725">[7] Odoo 19.0 source: stock_move_line.py, _action_done</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py#L743-L763">[8] Odoo 19.0 source: stock_move_line.py, _synchronize_quant</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L159-L172">[9] Odoo 19.0 source: stock_location.py, _compute_warehouse_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L61">[10] Odoo 19.0 source: stock_quant.py, warehouse_id</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_location.py#L32-L39">[11] Odoo 19.0 source: stock_location.py, usage</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/decorators.py#L92-L127">[12] Odoo 19.0 source: decorators.py, api.constrains</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/orm/models.py#L1253-L1268">[13] Odoo 19.0 source: models.py, _validate_fields</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/odoo/sql_db.py#L228-L245">[14] Odoo 19.0 source: sql_db.py, cursor sebagai context manager</a> ·
+  <a href="https://github.com/OCA/stock-logistics-workflow/blob/19.0/stock_no_negative/models/stock_quant.py#L13-L54">[15] OCA stock-logistics-workflow 19.0: stock_no_negative, stock_quant.py</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1066-L1077">[16] Odoo 19.0 source: stock_quant.py, compare dengan satuan produk</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/views/stock_warehouse_views.xml#L4-L34">[17] Odoo 19.0 source: stock_warehouse_views.xml, view_warehouse</a> ·
+  <a href="https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_quant.py#L1113">[18] Odoo 19.0 source: stock_quant.py, nilai kembalian _update_available_quantity</a>
+</p>
+
+<nav class="lesson-nav">
+  <a href="0046-kasus-approval-diskon.html" rel="prev">← 0046 · Kasus: diskon di atas batas butuh approval manajer</a>
+  <a class="nav-index" href="../index.html">← Indeks</a>
+  <span class="disabled">0048 · Kasus: nomor dokumen custom per cabang (segera) →</span>
+</nav>
+
+</main>
+<script src="../../assets/bank.js"></script>
+<script src="../assets/questions/0047.js"></script>
+<script src="../../assets/bank-quiz.js"></script>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/reader.js"></script>
+</body>
+</html>

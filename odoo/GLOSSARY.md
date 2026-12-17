@@ -505,7 +505,7 @@ Kumpulan file JS/CSS/XML yang dimuat bersama, didefinisikan di kunci `'assets'` 
 
 ## Kasus nyata
 
-Slug topik bank soal modul ini: `kasus-approval-diskon` (0046), `kasus-hook-konfirmasi` (0046).
+Slug topik bank soal modul ini: `kasus-approval-diskon` (0046), `kasus-hook-konfirmasi` (0046), `kasus-stok-negatif` (0047), `kasus-constraint-quant` (0047).
 
 **Format kasus**:
 Setiap lesson modul ini: permintaan klien (fiktif) → analisis (pertanyaan yang dijawab dari source) → pilihan desain (yang dipilih + alternatif yang ditolak beserta alasannya) → solusi (satu addon kecil di `odoo/lab/kasus/<addon>/`) → "Di lapangan". Addon kasus hanya bergantung pada addon standar, jadi bisa di-mount dengan `SNAPSHOT=kasus` (lesson 0046).
@@ -516,3 +516,10 @@ _Avoid_: state baru lewat `selection_add` di `sale.order.state`; menyembunyikan 
 
 **Approval diskon**:
 Status compute tersimpan (`not_needed`/`to_approve`/`approved`) dari diskon baris tertinggi, batas di `res.company`, dan diskon yang terakhir disetujui. Approval = siapa + diskon yang disetujui (`copy=False`); kenaikan diskon membuat status kembali `to_approve`. Hak approval diperiksa di server (`has_group`), dan `write` menjaga field approval karena `readonly` hanya berlaku di UI (lesson 0046).
+
+**Quant negatif**:
+`stock.quant` boleh bernilai negatif di Odoo standar: `_update_available_quantity` menjumlahkan perubahan tanpa memeriksa tanda. Semua jalur perubahan stok (transfer, penyesuaian inventaris, scrap, addon lain) berakhir di `stock.move._action_done` → `_synchronize_quant` move line → `_update_available_quantity` → `write`/`create` quant (lesson 0047).
+
+**Constraint di `stock.quant`**:
+`@api.constrains('quantity', ...)` di quant menangkap semua jalur itu sekaligus; constraint dijalankan `_validate_fields` dalam sudo, dan `ValidationError` membatalkan seluruh transaksi. Aturan opt-in per gudang lewat `quant.warehouse_id` dan `location_id.usage == 'internal'`. Constraint melihat nilai akhir, jadi quant negatif lama harus dirapikan sebelum aturan dinyalakan (lesson 0047).
+_Avoid_: override `button_validate` sebagai satu-satunya pengaman stok

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flag di form gudang. Anchor partner_id dicek di addons/stock/views/stock_warehouse_views.xml 19.0
+     (view_warehouse: field itu muncul sekali di form). -->
+<odoo>
+    <record id="view_warehouse_block_negative" model="ir.ui.view">
+        <field name="name">stock.warehouse.form.sinar.block.negative</field>
+        <field name="model">stock.warehouse</field>
+        <field name="inherit_id" ref="stock.view_warehouse"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="sinar_block_negative"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

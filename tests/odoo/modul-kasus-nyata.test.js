@@ -19,6 +19,7 @@ const GLOSSARY_SECTION = "## Kasus nyata";
 const PREFIX = "kasus-";
 const LESSONS = {
   "0046": { file: "0046-kasus-approval-diskon.html", topics: ["kasus-approval-diskon", "kasus-hook-konfirmasi"], addon: "sinar_discount_approval" },
+  "0047": { file: "0047-kasus-stok-negatif-per-gudang.html", topics: ["kasus-stok-negatif", "kasus-constraint-quant"], addon: "sinar_stock_no_negative" },
 };
 // 0046 datang dari 0045 (modul Produksi); sesudah 0049 adalah Review 6 (0050).
 const PREV_FILE = "0045-owl-asset-dan-patch.html";
@@ -29,6 +30,9 @@ const KEYWORDS = {
     "AccessError", "has_group", "sales_team.group_sale_manager", "activity_schedule", "mail.activity.type",
     "res.company", "@api.depends", "store=True", "write", "selection_add", "groups=", "team_id.user_id",
     "SNAPSHOT=kasus", "-i sinar_discount_approval", "--test-tags"],
+  "0047": ["fiktif", "stock.quant", "_update_available_quantity", "_synchronize_quant", "is_storable", "_action_done",
+    "button_validate", "_apply_inventory", "do_scrap", "@api.constrains", "ValidationError", "sudo", "warehouse_id",
+    "usage", "internal", "compare", "stock_no_negative", "test_enable", "rollback", "lot", "-i sinar_stock_no_negative"],
 };
 // -----------------------------------------------------------------------------------------------------------------
 
@@ -275,4 +279,41 @@ test("0046 sinar_discount_approval: tests cover block, approve, salesman refused
   assert.match(src, /with_user\(/);
   assert.match(src, /action_sinar_approve_discount\(\)/);
   assert.match(src, /'to_approve'/);
+});
+
+// --- 0047: larangan stok negatif per gudang ----------------------------------------------------------------------
+const NEG = "sinar_stock_no_negative";
+
+test("0047 sinar_stock_no_negative: opt-in flag per warehouse, constraint on stock.quant quantity", { skip }, () => {
+  assert.deepEqual(addon(NEG).manifest.depends, ["stock"]);
+  const wh = byName(NEG, "stock.warehouse");
+  assert.equal(wh.fields.sinar_block_negative.type, "Boolean");
+  assert.ok(!wh.fields.sinar_block_negative.kwargs.default, "default False: gudang lain dan test addon lain tidak terpengaruh");
+  const quant = byName(NEG, "stock.quant");
+  const checks = Object.values(quant.methods).filter(m => m.decorators.some(d => d.startsWith("api.constrains")));
+  assert.equal(checks.length, 1, "satu method @api.constrains di stock.quant");
+  const c = checks[0];
+  assert.ok(c.decorators[0].includes("'quantity'"), "constraint dipicu oleh quantity");
+  assert.match(c.src, /usage == 'internal'/);
+  assert.match(c.src, /warehouse_id\.sinar_block_negative/);
+  assert.match(c.src, /product_uom_id\.compare\(quant\.quantity, 0\) < 0/, "pembulatan satuan produk, bukan < 0 mentah");
+  assert.match(c.src, /raise ValidationError/);
+  ["button_validate", "_action_done"].forEach(m => assert.ok(!Object.values(addon(NEG).classes).some(k => k.methods[m]), `${m} tidak di-override`));
+});
+
+// XPath dicek ke addons/stock/views/stock_warehouse_views.xml 19.0 (partner_id muncul sekali di form gudang).
+test("0047 sinar_stock_no_negative: warehouse form shows the flag after partner_id", { skip }, () => {
+  const v = rec(NEG, "view_warehouse_block_negative");
+  assert.equal(v.fields.inherit_id, "stock.view_warehouse");
+  assert.match(v.arch, /<xpath expr="\/\/field\[@name='partner_id'\]" position="after">/);
+  assert.match(v.arch, /<field name="sinar_block_negative"/);
+});
+
+test("0047 sinar_stock_no_negative: tests cover the blocked warehouse, another warehouse, and a validated delivery", { skip }, () => {
+  const src = testSrc(NEG).map(c => Object.values(c.methods).map(m => m.src).join("\n")).join("\n");
+  assert.match(src, /assertRaises\(ValidationError\)/);
+  assert.match(src, /_update_available_quantity\(/);
+  assert.match(src, /button_validate\(\)/);
+  assert.match(src, /'is_storable': True/);
+  assert.match(src, /sinar_block_negative/);
 });
